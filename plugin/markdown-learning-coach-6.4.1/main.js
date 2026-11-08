@@ -1,0 +1,10119 @@
+// Built from readable source files. Edit src/*, then run: npm run build
+// Logo is embedded to avoid Obsidian resource-path resolution issues.
+const MLL_COACH_LOGO_DATA_URL = "data:image/webp;base64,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";
+
+// ---- 00-runtime-and-core.js ----
+// Markdown Learning Coach 5.8.0 — smarter context targeting + adaptive guidance + celebration
+const { Plugin, Component, ItemView, Notice, Modal, MarkdownView, TFile, TFolder, MarkdownRenderer, PluginSettingTab, Setting, setIcon } = require('obsidian');
+
+const { normalizeState, normalizeSettings, createSaveQueue, remapPath, createExerciseSection, locateExercise, validateLesson, splitFences, DemoBuffer } = (() => { const module = { exports: {} };
+'use strict';
+
+// Pure helpers: no Obsidian, DOM, network, or filesystem dependency.
+const STAGES = new Set(['QUESTION', 'CONTEXT', 'DEMO_READY', 'DEMO_RUNNING', 'DEMO_REVIEW', 'EXERCISE', 'COMPLETE', 'FINISHED']);
+const DEFAULT_SETTINGS = { demoSpeed: 'slow', autoResume: true, fixedPosition: false, librarySide: 'right' };
+const copy = value => JSON.parse(JSON.stringify(value));
+const record = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+const pathValue = value => typeof value === 'string' && value.length > 0 && !value.startsWith('/') && !value.split('/').includes('..') ? value : null;
+
+function normalizeState(saved, defaults, lessonIds) {
+  const input = record(saved), state = copy(defaults);
+  state.active = input.active === true;
+  state.lessonIndex = Number.isInteger(input.lessonIndex) && input.lessonIndex >= 0 && input.lessonIndex < lessonIds.length ? input.lessonIndex : 0;
+  state.stage = STAGES.has(input.stage) ? input.stage : 'QUESTION';
+  if (state.lessonIndex !== input.lessonIndex) state.stage = 'QUESTION';
+  if (state.stage === 'DEMO_RUNNING') state.stage = 'DEMO_READY';
+  for (const key of ['answers', 'demoDone', 'assisted']) {
+    state[key] = Object.fromEntries(Object.entries(record(input[key])).filter(([id, value]) => lessonIds.includes(id) &&
+      (key === 'answers' ? typeof value === 'string' : key === 'demoDone' ? typeof value === 'boolean' : Array.isArray(value)))
+      .map(([id, value]) => [id, Array.isArray(value) ? value.filter(x => typeof x === 'string') : value]));
+  }
+  state.completed = [...new Set(Array.isArray(input.completed) ? input.completed.filter(id => lessonIds.includes(id)) : [])];
+  state.bindings = Object.fromEntries(Object.entries(record(input.bindings)).filter(([key, value]) => pathValue(key) && pathValue(value)));
+  state.courseFolderPath = pathValue(input.courseFolderPath);
+  // Legacy v5.7 candidate paths were inferred heuristically; never migrate them into a write target.
+  state.candidateVerified = input.candidateVerified === true;
+  state.createdCandidate = state.candidateVerified ? pathValue(input.createdCandidate) : null;
+  state.candidateVerified = !!state.createdCandidate;
+  const ex = record(input.exercise);
+  if (ex.lessonId === lessonIds[state.lessonIndex] && pathValue(ex.notePath)) {
+    state.exercise = { lessonId: ex.lessonId, notePath: ex.notePath, start: Number.isInteger(ex.start) && ex.start >= 0 ? ex.start : 0,
+      anchor: typeof ex.anchor === 'string' && ex.anchor.length <= 2048 ? ex.anchor : null };
+  }
+  if (state.stage === 'EXERCISE' && !state.exercise) state.stage = 'CONTEXT';
+  return state;
+}
+
+function normalizeSettings(value) {
+  const v = record(value);
+  return { demoSpeed: ['slow', 'normal', 'instant'].includes(v.demoSpeed) ? v.demoSpeed : 'slow',
+    autoResume: typeof v.autoResume === 'boolean' ? v.autoResume : true,
+    fixedPosition: typeof v.fixedPosition === 'boolean' ? v.fixedPosition : false,
+    librarySide: v.librarySide === 'left' ? 'left' : 'right' };
+}
+
+// Every write owns an immutable snapshot and runs after the previous one.
+function createSaveQueue(save) {
+  let tail = Promise.resolve();
+  return value => {
+    const snapshot = copy(value);
+    const pending = tail.catch(() => {}).then(() => save(snapshot));
+    tail = pending;
+    return pending;
+  };
+}
+
+function remapPath(path, oldPath, newPath, folder = false) {
+  if (typeof path !== 'string') return path;
+  if (path === oldPath) return newPath;
+  return folder && path.startsWith(`${oldPath}/`) ? newPath + path.slice(oldPath.length) : path;
+}
+
+function createExerciseSection(content, lesson) {
+  let number = 1, anchor;
+  do { anchor = `## تمرین ${number++} · ${lesson.title}\n\n`; } while (content.includes(anchor));
+  const addition = (content.endsWith('\n\n') || !content ? '' : content.endsWith('\n') ? '\n' : '\n\n') + anchor;
+  return { addition, anchor, start: content.length + addition.length };
+}
+
+function locateExercise(content, exercise) {
+  if (!exercise?.anchor) return { valid: false, reason: 'legacy' };
+  // Line endings can change when syncing notes between operating systems.
+  const anchor = content.includes(exercise.anchor) ? exercise.anchor : exercise.anchor.replace(/\n/g, '\r\n');
+  const at = content.indexOf(anchor);
+  if (at < 0 || content.indexOf(anchor, at + 1) !== -1 || (at > 0 && content[at - 1] !== '\n')) return { valid: false, reason: 'anchor' };
+  if (!stripComments(content).includes(anchor) || splitFences(content.slice(0, at)).openFence) return { valid: false, reason: 'formatting' };
+  const start = at + anchor.length;
+  // Later coach sections cannot count as the learner's answer.
+  const tail = content.slice(start);
+  const end = tail.search(/^## (?:نمونه · |تمرین \d+ · )/m);
+  return { valid: true, start, text: end < 0 ? tail : tail.slice(0, end), end: end < 0 ? content.length : start + end };
+}
+
+function stripComments(text) {
+  return text.replace(/<!--[\s\S]*?(?:-->|$)/g, '').replace(/%%[\s\S]*?(?:%%|$)/g, '');
+}
+function splitFences(text) {
+  let fence = null, body = [], prose = [], blocks = [];
+  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const open = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (!fence && open && !(open[1][0] === '`' && open[2].includes('`'))) {
+      fence = open[1]; body = []; prose.push(''); continue;
+    }
+    if (fence) {
+      const close = line.match(/^ {0,3}(`+|~+)[ \t]*$/);
+      if (close && close[1][0] === fence[0] && close[1].length >= fence.length) {
+        blocks.push(body.join('\n')); fence = null;
+      } else body.push(line);
+      prose.push('');
+    } else prose.push(/^(?: {4}|\t)/.test(line) ? '' : line);
+  }
+  return { prose: prose.join('\n'), blocks, openFence: fence };
+}
+function withoutInlineCode(text) { return text.replace(/(`+)(?!`)([\s\S]*?[^`])\1(?!`)/g, ''); }
+function unescapedMarkup(text) { return text.replace(/\\[!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]/g, '\uFFFD'); }
+function hasQuestion(text) {
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const callout = lines[i].match(/^ {0,3}>[ \t]*\[!question\][+-]?(?:[ \t]+(.*))?$/i);
+    if (!callout) continue;
+    let body = callout[1] || '';
+    for (let j = i + 1; j < lines.length && /^ {0,3}>/.test(lines[j]); j++) body += '\n' + lines[j].replace(/^ {0,3}>[ \t]?/, '');
+    if (/[?؟]/.test(body) && /[\p{L}\p{N}]/u.test(body)) return true;
+  }
+  return false;
+}
+function tableCells(line) {
+  let clean = line.trim();
+  if (!clean.includes('|')) return null;
+  if (clean.startsWith('|')) clean = clean.slice(1);
+  if (clean.endsWith('|') && !clean.endsWith('\\|')) clean = clean.slice(0, -1);
+  return clean.split(/(?<!\\)\|/).map(cell => cell.trim());
+}
+function hasTable(text) {
+  const lines = text.split('\n');
+  for (let i = 1; i + 1 < lines.length; i++) {
+    const head = tableCells(lines[i - 1]), sep = tableCells(lines[i]), row = tableCells(lines[i + 1]);
+    if (head?.length >= 2 && sep?.length === head.length && row?.length === head.length &&
+        head.every(Boolean) && sep.every(cell => /^:?-{2,}:?$/.test(cell)) &&
+        row.every(Boolean) && !row.every(cell => /^:?-+:?$/.test(cell))) return true;
+  }
+  return false;
+}
+function hasFootnote(text) {
+  const definitions = [...text.matchAll(/^ {0,3}\[\^([^\]\s]+)\]:[ \t]*\S.*$/gm)].map(match => match[1]);
+  const prose = text.replace(/^ {0,3}\[\^[^\]\s]+\]:.*$/gm, '');
+  return [...prose.matchAll(/\[\^([^\]\s]+)\](?!:)/g)].some(match => definitions.includes(match[1]));
+}
+function hasInternalLink(text) {
+  return [...text.matchAll(/(^|[^!\[])\[\[([^\[\]\n]+)\]\]/gm)].some(match => match[2].split('|')[0].trim().length > 0);
+}
+function hasExternalLink(text) {
+  return [...text.matchAll(/(^|[^!])\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/gm)].some(match => {
+    if (!match[2].trim()) return false;
+    try { const url = new URL(match[3]); return url.protocol === 'https:' && !!url.hostname; } catch { return false; }
+  });
+}
+function validateLesson(id, input) {
+  const raw = String(input || '').replace(/\r\n?/g, '\n');
+  const parsed = splitFences(stripComments(raw));
+  const text = unescapedMarkup(withoutInlineCode(parsed.prose));
+  const h2 = /^ {0,3}##[ \t]+[^\s#].*$/m.test(text);
+  const bullets = (text.match(/^ {0,3}[-*+][ \t]+(?!\[[^\]\n]\])\S.*$/gm) || []).length;
+  const ordered = (text.match(/^ {0,3}[0-9]{1,9}[.)][ \t]+\S.*$/gm) || []).length;
+  const tasks = (text.match(/^ {0,3}[-*+][ \t]+\[[ xX]\][ \t]+\S.*$/gm) || []).length;
+  const ok = (complete, next) => ({ complete, next: complete ? 'ساختار تمرین درست است؛ ادامه را بزن.' : next });
+  switch (id) {
+    case 'intro': return ok(text.trim().length >= 12, 'یک جمله درباره هدف یادگیری‌ات بنویس.');
+    case 'note': return ok(text.replace(/[#>*_`\-]/g, '').trim().length >= 8, 'یک موضوع واقعی برای یادگیری بنویس.');
+    case 'headings': return ok(h2, 'یک خط با ##، فاصله و عنوان بساز.');
+    case 'emphasis': {
+      const bold = /(^|[^*])\*\*[^*\s](?:[^*\n]*[^*\s])?\*\*(?!\*)|(^|[^\p{L}\p{N}_])__[^_\s](?:[^_\n]*[^_\s])?__(?![\p{L}\p{N}_])/mu;
+      const rest = text.replace(/\*\*[^*\n]+\*\*|__[^_\n]+__/g, ' ');
+      const italic = /(^|[^*])\*[^*\s](?:[^*\n]*[^*\s])?\*(?!\*)|(^|[^\p{L}\p{N}_])_[^_\s](?:[^_\n]*[^_\s])?_(?![\p{L}\p{N}_])/mu;
+      return ok(bold.test(text) && italic.test(rest), 'یک عبارت Bold و یک عبارت جداگانه Italic بساز.');
+    }
+    case 'bullets': return ok(bullets >= 3, `سه Bullet با متن لازم است؛ اکنون ${bullets} مورد داری.`);
+    case 'ordered': return ok(ordered >= 3, 'سه مرحله با ارقام انگلیسی، نقطه یا پرانتز و فاصله بساز.');
+    case 'self-explain': return ok(/^ {0,3}>[ \t]+(?!\[!).{12,}$/m.test(text), 'یک جمله از خودت پس از > و فاصله بنویس.');
+    case 'question-callout': return ok(hasQuestion(text), 'داخل همان Question Callout، سؤال دارای متن و ؟ بنویس.');
+    case 'spacing': return ok(tasks >= 3, `سه Task با متن لازم است؛ اکنون ${tasks} مورد داری.`);
+    case 'table': return ok(hasTable(parsed.prose), 'سربرگ، جداکننده و یک ردیف داده با تعداد ستون یکسان بساز.');
+    case 'links': return ok(hasInternalLink(text), 'یک لینک [[نام مفهوم]] با مقصد غیرخالی بساز.');
+    case 'source-link': return ok(hasExternalLink(text), 'یک عنوان غیرخالی و آدرس معتبر با https بساز.');
+    case 'footnote': return ok(hasFootnote(text), 'هم ارجاع داخل متن و هم تعریف غیرخالی با همان شناسه لازم است.');
+    case 'code': return ok(/(^|[^`])(`+)(?!`)[^\n]+?\2(?!`)/m.test(unescapedMarkup(parsed.prose)) && parsed.blocks.some(block => block.trim()), 'یک Inline Code و یک بلوک بسته با محتوای غیرخالی بساز.');
+    case 'final': {
+      const checks = [[h2, 'H2 با عنوان'], [hasQuestion(text), 'Question Callout با سؤال'], [tasks >= 1, 'Task با متن'], [hasInternalLink(text), 'Internal Link با مقصد']];
+      const missing = checks.filter(([passed]) => !passed).map(([, label]) => label);
+      return ok(!missing.length, `هنوز لازم است: ${missing.join('، ')}.`);
+    }
+    default: return ok(false, 'این درس شناخته نشد.');
+  }
+}
+
+// A small in-memory editor drives the typewriter. It never writes to the vault.
+class DemoBuffer {
+  constructor(onChange = () => {}) { this.value = ''; this.cursor = { line: 0, ch: 0 }; this.selection = null; this.onChange = onChange; }
+  getValue() { return this.value; }
+  getCursor() { return { ...this.cursor }; }
+  posToOffset(pos) { const lines = this.value.split('\n'); return lines.slice(0, pos.line).reduce((sum, line) => sum + line.length + 1, 0) + pos.ch; }
+  offsetToPos(offset) { const lines = this.value.slice(0, offset).split('\n'); return { line: lines.length - 1, ch: lines.at(-1).length }; }
+  replaceRange(text, pos) { const at = this.posToOffset(pos); this.value = this.value.slice(0, at) + text + this.value.slice(at); this.cursor = this.offsetToPos(at + text.length); this.selection = null; this.onChange(this); }
+  setCursor(pos) { this.cursor = { ...pos }; this.selection = null; this.onChange(this); }
+  setSelection(start, end) { this.cursor = { ...end }; this.selection = [this.posToOffset(start), this.posToOffset(end)]; this.onChange(this); }
+  getRange(start, end) { return this.value.slice(this.posToOffset(start), this.posToOffset(end)); }
+}
+
+module.exports = { DEFAULT_SETTINGS, normalizeState, normalizeSettings, createSaveQueue, remapPath, createExerciseSection,
+  locateExercise, validateLesson, splitFences, DemoBuffer };
+
+return module.exports; })();
+
+const COURSE_FOLDER = 'آموزش Markdown';
+const NOTES = {
+  structure: `${COURSE_FOLDER}/آموزش 01 - ساختار متن.md`,
+  retrieval: `${COURSE_FOLDER}/آموزش 02 - بازیابی فعال.md`,
+  spacing: `${COURSE_FOLDER}/آموزش 03 - مرور فاصله‌دار.md`,
+  links: `${COURSE_FOLDER}/آموزش 04 - اتصال مفاهیم.md`,
+  final: `${COURSE_FOLDER}/سؤال‌های مرور من.md`,
+};
+
+const DEFAULT_STATE = {
+  active: false,
+  lessonIndex: 0,
+  stage: 'QUESTION',
+  answers: {},
+  completed: [],
+  demoDone: {},
+  exercise: null,
+  createdCandidate: null,
+  candidateVerified: false,
+  assisted: {},
+  bindings: {},
+  courseFolderPath: null,
+};
+
+// ---- 05-course-registry.js ----
+// ============================================================================
+// Course catalog — add new courses here. Only enabled entries are launchable.
+// A new interactive course also needs a lesson builder and its own lesson rules.
+// ============================================================================
+const COURSE_HUB_VIEW_TYPE = 'learning-coach-course-library';
+const COURSE_CATALOG = Object.freeze([
+  {
+    id: 'markdown', title: 'آموزش Markdown', subtitle: 'از اولین یادداشت تا ساختاردهی حرفه‌ای',
+    description: '۱۵ گام تعاملی با نمایش زنده، تمرین داخل Editor و راهنمای مرحله‌به‌مرحله.',
+    icon: 'file-text', status: 'available', group: 'آموزش‌های فعال', lessonBuilder: buildLessons,
+    lengthLabel: '۱۵ گام',
+  },
+  {
+    id: 'obsidian-basics', title: 'شروع کار با Obsidian', subtitle: 'Vault، پوشه‌ها و مدیریت یادداشت',
+    description: 'فضای آماده برای دوره بعدی؛ هنوز محتوای اجرایی آن منتشر نشده است.',
+    icon: 'folder-open', status: 'planned', group: 'در راه', lengthLabel: 'به‌زودی',
+  },
+  {
+    id: 'knowledge-links', title: 'لینک‌ها و نمای گراف', subtitle: 'ارتباط‌دادن ایده‌ها و دیدن شبکه دانش',
+    description: 'فضای آماده برای آموزش پیوندهای داخلی و Graph View.',
+    icon: 'network', status: 'planned', group: 'در راه', lengthLabel: 'به‌زودی',
+  },
+  {
+    id: 'canvas-lab', title: 'کارگاه Canvas', subtitle: 'چیدمان بصری سؤال‌ها و مفهوم‌ها',
+    description: 'فضای آماده برای یک دوره تعاملی Canvas.',
+    icon: 'layout-dashboard', status: 'planned', group: 'در راه', lengthLabel: 'به‌زودی',
+  },
+]);
+function getCourseDefinition(id) { return COURSE_CATALOG.find(course => course.id === id) || null; }
+function isCourseAvailable(id) {
+  const course = getCourseDefinition(id);
+  return !!course && course.status === 'available' && typeof course.lessonBuilder === 'function';
+}
+
+// ---- 08-auto-updater-core.js ----
+// Pure helpers for the signed, idle-safe updater. Kept separate for unit tests.
+const AutoUpdaterCore = (() => {
+  const ALLOWED_FILES = Object.freeze([
+    'main.js',
+    'manifest.json',
+    'styles.css',
+    'telemetry-v4-worker.js',
+  ]);
+
+  function parseVersion(value) {
+    const match = String(value ?? '').trim().match(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/);
+    if (!match) return null;
+    return {
+      major: Number(match[1]),
+      minor: Number(match[2]),
+      patch: Number(match[3]),
+      prerelease: match[4] ?? null,
+    };
+  }
+
+  function comparePrerelease(left, right) {
+    if (left === right) return 0;
+    if (left == null) return 1;
+    if (right == null) return -1;
+    const a = left.split('.');
+    const b = right.split('.');
+    const length = Math.max(a.length, b.length);
+    for (let index = 0; index < length; index += 1) {
+      if (a[index] == null) return -1;
+      if (b[index] == null) return 1;
+      if (a[index] === b[index]) continue;
+      const an = /^\d+$/.test(a[index]);
+      const bn = /^\d+$/.test(b[index]);
+      if (an && bn) return Number(a[index]) < Number(b[index]) ? -1 : 1;
+      if (an !== bn) return an ? -1 : 1;
+      return a[index] < b[index] ? -1 : 1;
+    }
+    return 0;
+  }
+
+  function compareVersions(left, right) {
+    const a = parseVersion(left);
+    const b = parseVersion(right);
+    if (!a || !b) throw new Error('Invalid semantic version.');
+    for (const key of ['major', 'minor', 'patch']) {
+      if (a[key] !== b[key]) return a[key] < b[key] ? -1 : 1;
+    }
+    return comparePrerelease(a.prerelease, b.prerelease);
+  }
+
+  function rolloutBucket(identity, salt) {
+    const input = `${String(identity ?? '')}:${String(salt ?? '')}`;
+    // FNV-1a 32-bit: deterministic cohort assignment without sending an ID to the server.
+    let hash = 0x811c9dc5;
+    for (let index = 0; index < input.length; index += 1) {
+      hash ^= input.charCodeAt(index);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash % 100;
+  }
+
+  function isRolloutEligible(identity, salt, percentage) {
+    const amount = Number(percentage);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 100) return false;
+    if (amount >= 100) return true;
+    if (amount <= 0) return false;
+    if (!String(identity ?? '').trim()) return false;
+    return rolloutBucket(identity, salt) < amount;
+  }
+
+  function isSafeReleasePath(value) {
+    return ALLOWED_FILES.includes(String(value ?? ''));
+  }
+
+  function validateReleasePayload(payload, options = {}) {
+    const pluginId = String(options.pluginId ?? '');
+    const channel = String(options.channel ?? 'stable');
+    const baseUrl = String(options.baseUrl ?? 'https://updates.biotron.ir');
+    const currentMinAppVersion = String(options.currentMinAppVersion ?? '');
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { ok: false, reason: 'payload_invalid' };
+    if (payload.plugin_id !== pluginId) return { ok: false, reason: 'plugin_id_mismatch' };
+    if (payload.channel !== channel) return { ok: false, reason: 'channel_mismatch' };
+    if (!parseVersion(payload.version)) return { ok: false, reason: 'version_invalid' };
+    if (!/^[A-Za-z0-9._-]{1,100}$/.test(String(payload.release_id ?? ''))) return { ok: false, reason: 'release_id_invalid' };
+    if (typeof payload.rollback !== 'boolean') return { ok: false, reason: 'rollback_flag_invalid' };
+    if (!payload.min_app_version || !parseVersion(payload.min_app_version)) return { ok: false, reason: 'min_app_version_invalid' };
+    // The updater deliberately fails closed if a release raises the Obsidian minimum.
+    // A future updater can relax this after reliable app-version detection is added.
+    if (currentMinAppVersion && payload.min_app_version !== currentMinAppVersion) return { ok: false, reason: 'min_app_version_changed' };
+
+    const rollout = payload.rollout;
+    if (!rollout || typeof rollout !== 'object' || !Number.isFinite(Number(rollout.percentage)) || Number(rollout.percentage) < 0 || Number(rollout.percentage) > 100) {
+      return { ok: false, reason: 'rollout_invalid' };
+    }
+    if (typeof rollout.salt !== 'string' || rollout.salt.length < 4 || rollout.salt.length > 128) return { ok: false, reason: 'rollout_salt_invalid' };
+
+    if (!Array.isArray(payload.files) || payload.files.length !== ALLOWED_FILES.length) return { ok: false, reason: 'file_list_invalid' };
+    const seen = new Set();
+    let origin;
+    try { origin = new URL(baseUrl).origin; } catch (_error) { return { ok: false, reason: 'base_url_invalid' }; }
+    for (const file of payload.files) {
+      if (!file || typeof file !== 'object' || !isSafeReleasePath(file.path) || seen.has(file.path)) return { ok: false, reason: 'file_path_invalid' };
+      seen.add(file.path);
+      if (!Number.isInteger(file.size) || file.size < 1 || file.size > 5 * 1024 * 1024) return { ok: false, reason: 'file_size_invalid' };
+      if (!/^[a-f0-9]{64}$/.test(String(file.sha256 ?? ''))) return { ok: false, reason: 'file_hash_invalid' };
+      try {
+        const url = new URL(String(file.url ?? ''), baseUrl);
+        if (url.protocol !== 'https:' || url.origin !== origin || url.pathname !== `/releases/${payload.version}/${file.path}` || url.search || url.hash) {
+          return { ok: false, reason: 'file_url_invalid' };
+        }
+      } catch (_error) { return { ok: false, reason: 'file_url_invalid' }; }
+    }
+    if (ALLOWED_FILES.some(file => !seen.has(file))) return { ok: false, reason: 'file_list_incomplete' };
+    return { ok: true, reason: null };
+  }
+
+  function isIdleEligible(input = {}) {
+    const now = Number(input.now ?? Date.now());
+    const lastActivityAt = Number(input.lastActivityAt ?? 0);
+    const windowBlurAt = Number(input.windowBlurAt ?? 0);
+    if (input.windowFocused !== false) return false;
+    if (!windowBlurAt || !lastActivityAt) return false;
+    const minIdleMs = Number(input.minIdleMs ?? 10 * 60 * 1000);
+    const minBlurMs = Number(input.minBlurMs ?? 2 * 60 * 1000);
+    return now - lastActivityAt >= minIdleMs && now - windowBlurAt >= minBlurMs;
+  }
+
+  function evaluateSafety(input = {}) {
+    const blockers = [];
+    if (input.tutorialActive) blockers.push('learning_active');
+    if (input.controllerBusy) blockers.push('controller_busy');
+    if (input.telemetrySafe !== true) blockers.push('telemetry_not_drained');
+    if (input.saveQueueSafe === false) blockers.push('plugin_state_not_saved');
+    return { safe: blockers.length === 0, blockers };
+  }
+
+  return {
+    ALLOWED_FILES,
+    parseVersion,
+    compareVersions,
+    rolloutBucket,
+    isRolloutEligible,
+    isSafeReleasePath,
+    validateReleasePayload,
+    isIdleEligible,
+    evaluateSafety,
+  };
+})();
+
+if (typeof module !== 'undefined') module.exports = AutoUpdaterCore;
+
+// ---- 09-auto-updater.js ----
+// Signed, idle-safe self updater for the integrated Learning Coach + Telemetry plugin.
+// No UI, no status-bar indicator, and no learner interaction are added.
+const PluginAutoUpdater = (() => {
+  const { FileSystemAdapter } = require('obsidian');
+  const fs = require('fs');
+  const fsp = fs.promises;
+  const path = require('path');
+  const https = require('https');
+  const crypto = require('crypto');
+  const vm = require('vm');
+
+  const UPDATE_BASE_URL = 'https://updates.biotron.ir';
+  const DEFAULT_UPDATE_CHANNEL = 'stable';
+  const UPDATE_PUBLIC_KEY_PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAN2FC7tTv6sTtNrtniefQ2rL+v3zFr3CgwB95cRDxFP4=\n-----END PUBLIC KEY-----";
+  const UPDATE_LEGACY_PUBLIC_KEY_PEM = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAN2FC7tTv6sTtNrtniefQ2rL+v3zFr3CgwB95cRDxFP4=\n-----END PUBLIC KEY-----";
+  const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
+  const IDLE_POLL_INTERVAL_MS = 60 * 1000;
+  const MIN_IDLE_MS = 10 * 60 * 1000;
+  const MIN_WINDOW_BLUR_MS = 2 * 60 * 1000;
+  const REQUEST_TIMEOUT_MS = 45 * 1000;
+  const MAX_MANIFEST_BYTES = 64 * 1024;
+  const MAX_FILE_BYTES = 5 * 1024 * 1024;
+  const JOURNAL_NAME = '.pkm-update-journal.json';
+  const STAGING_DIR_NAME = '.pkm-update-staging';
+  const BACKUP_DIR_NAME = '.pkm-update-backups';
+  const MAX_BACKUPS = 2;
+
+  function getPluginDirectory(host) {
+    const adapter = host?.app?.vault?.adapter;
+    if (!(adapter instanceof FileSystemAdapter) || typeof adapter.getBasePath !== 'function') {
+      throw new Error('desktop_filesystem_unavailable');
+    }
+    const base = adapter.getBasePath();
+    const configDir = String(host.app.vault.configDir || '.obsidian');
+    const pluginId = String(host.manifest?.id || '');
+    if (!/^[A-Za-z0-9._-]+$/.test(pluginId)) throw new Error('plugin_id_invalid');
+    return path.resolve(base, configDir, 'plugins', pluginId);
+  }
+
+  async function exists(filePath) {
+    try { await fsp.access(filePath); return true; } catch (_error) { return false; }
+  }
+
+  async function atomicWriteJson(filePath, value) {
+    const temporary = `${filePath}.tmp`;
+    await fsp.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+    const handle = await fsp.open(temporary, 'r+');
+    try { await handle.sync(); } finally { await handle.close(); }
+    await fsp.rename(temporary, filePath);
+  }
+
+  async function readJson(filePath) {
+    return JSON.parse(await fsp.readFile(filePath, 'utf8'));
+  }
+
+  async function hashFile(filePath) {
+    return await new Promise((resolve, reject) => {
+      const hash = crypto.createHash('sha256');
+      const stream = fs.createReadStream(filePath);
+      stream.on('data', chunk => hash.update(chunk));
+      stream.on('error', reject);
+      stream.on('end', () => resolve(hash.digest('hex')));
+    });
+  }
+
+  function verifyEnvelope(envelope) {
+    if (!envelope || envelope.format !== 'pkm-plugin-update-manifest-v1' || envelope.signature_alg !== 'Ed25519') {
+      throw new Error('manifest_envelope_invalid');
+    }
+    if (typeof envelope.payload_b64 !== 'string' || typeof envelope.signature_b64 !== 'string') {
+      throw new Error('manifest_signature_missing');
+    }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(envelope.payload_b64) || !/^[A-Za-z0-9+/]+={0,2}$/.test(envelope.signature_b64)) {
+      throw new Error('manifest_base64_invalid');
+    }
+    const payloadBytes = Buffer.from(envelope.payload_b64, 'base64');
+    const signature = Buffer.from(envelope.signature_b64, 'base64');
+    if (!payloadBytes.length || payloadBytes.length > MAX_MANIFEST_BYTES || signature.length !== 64) {
+      throw new Error('manifest_size_invalid');
+    }
+    const trustedKeys = [UPDATE_PUBLIC_KEY_PEM, UPDATE_LEGACY_PUBLIC_KEY_PEM].filter(value => typeof value === 'string' && value.includes('BEGIN PUBLIC KEY'));
+    const verified = trustedKeys.some(publicKey => crypto.verify(null, payloadBytes, publicKey, signature));
+    if (!verified) throw new Error('manifest_signature_invalid');
+    let payload;
+    try { payload = JSON.parse(payloadBytes.toString('utf8')); }
+    catch (_error) { throw new Error('manifest_payload_invalid'); }
+    return payload;
+  }
+
+  function requestBuffer(urlValue, maxBytes, headers = {}) {
+    return new Promise((resolve, reject) => {
+      let url;
+      try { url = new URL(urlValue); } catch (_error) { reject(new Error('url_invalid')); return; }
+      if (url.protocol !== 'https:' || url.hostname !== 'updates.biotron.ir' || url.port) {
+        reject(new Error('update_host_not_allowed'));
+        return;
+      }
+      const request = https.get(url, {
+        headers: {
+          Accept: 'application/json, application/octet-stream',
+          'User-Agent': 'Markdown-Learning-Coach-Updater/1',
+          ...headers,
+        },
+      }, response => {
+        if (response.statusCode !== 200) {
+          response.resume();
+          reject(new Error(`http_status_${response.statusCode || 0}`));
+          return;
+        }
+        const contentLength = Number(response.headers['content-length'] || 0);
+        if (contentLength > maxBytes) {
+          response.destroy(new Error('response_too_large'));
+          reject(new Error('response_too_large'));
+          return;
+        }
+        const chunks = [];
+        let total = 0;
+        response.on('data', chunk => {
+          total += chunk.length;
+          if (total > maxBytes) {
+            response.destroy(new Error('response_too_large'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        response.on('error', reject);
+        response.on('end', () => resolve(Buffer.concat(chunks, total)));
+      });
+      request.setTimeout(REQUEST_TIMEOUT_MS, () => request.destroy(new Error('request_timeout')));
+      request.on('error', reject);
+    });
+  }
+
+  async function downloadResumable(urlValue, partPath, expectedSize) {
+    const parsed = new URL(urlValue);
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'updates.biotron.ir' || parsed.port) throw new Error('download_host_not_allowed');
+    let offset = 0;
+    if (await exists(partPath)) {
+      const stat = await fsp.stat(partPath);
+      offset = stat.size;
+      if (offset > expectedSize) {
+        await fsp.unlink(partPath);
+        offset = 0;
+      }
+      if (offset === expectedSize) return;
+    }
+
+    await new Promise((resolve, reject) => {
+      const headers = { Accept: 'application/octet-stream', 'User-Agent': 'Markdown-Learning-Coach-Updater/1' };
+      if (offset > 0) headers.Range = `bytes=${offset}-`;
+      const request = https.get(parsed, { headers }, response => {
+        let writeOffset = offset;
+        let flags = offset > 0 ? 'a' : 'w';
+        if (offset > 0 && response.statusCode === 206) {
+          const range = String(response.headers['content-range'] || '').match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+          if (!range || Number(range[1]) !== offset || Number(range[3]) !== expectedSize) {
+            response.resume();
+            reject(new Error('range_response_invalid'));
+            return;
+          }
+        } else if (response.statusCode === 200) {
+          writeOffset = 0;
+          flags = 'w';
+        } else if (response.statusCode === 416 && offset === expectedSize) {
+          response.resume();
+          resolve();
+          return;
+        } else {
+          const status = response.statusCode || 0;
+          response.resume();
+          reject(new Error(`download_http_status_${status}`));
+          return;
+        }
+
+        const stream = fs.createWriteStream(partPath, { flags, mode: 0o600 });
+        let received = 0;
+        let settled = false;
+        const fail = error => {
+          if (settled) return;
+          settled = true;
+          stream.destroy();
+          reject(error);
+        };
+        response.on('data', chunk => {
+          received += chunk.length;
+          if (writeOffset + received > expectedSize || writeOffset + received > MAX_FILE_BYTES) {
+            response.destroy(new Error('download_size_limit_exceeded'));
+            fail(new Error('download_size_limit_exceeded'));
+          }
+        });
+        response.on('error', fail);
+        stream.on('error', fail);
+        stream.on('finish', () => {
+          if (settled) return;
+          settled = true;
+          stream.close(error => error ? reject(error) : resolve());
+        });
+        response.pipe(stream);
+      });
+      request.setTimeout(REQUEST_TIMEOUT_MS, () => request.destroy(new Error('download_timeout')));
+      request.on('error', reject);
+    });
+
+    const stat = await fsp.stat(partPath);
+    if (stat.size !== expectedSize) throw new Error('download_incomplete');
+  }
+
+  async function verifyFileSyntax(filePath, fileName) {
+    if (fileName !== 'main.js' && fileName !== 'telemetry-v4-worker.js') return;
+    const source = await fsp.readFile(filePath, 'utf8');
+    new vm.Script(source, { filename: fileName });
+  }
+
+  async function restoreFromBackup(pluginDir, journal) {
+    const backupDir = path.resolve(pluginDir, String(journal.backup_dir || ''));
+    const allowedRoot = path.resolve(pluginDir, BACKUP_DIR_NAME);
+    if (!backupDir.startsWith(`${allowedRoot}${path.sep}`)) throw new Error('rollback_path_invalid');
+    for (const fileName of AutoUpdaterCore.ALLOWED_FILES) {
+      const backupFile = path.join(backupDir, fileName);
+      if (!(await exists(backupFile))) throw new Error(`rollback_backup_missing_${fileName}`);
+      const target = path.join(pluginDir, fileName);
+      const temporary = `${target}.rollback.tmp`;
+      await fsp.copyFile(backupFile, temporary);
+      await fsp.rename(temporary, target);
+    }
+  }
+
+  async function pruneBackups(pluginDir) {
+    const backupRoot = path.join(pluginDir, BACKUP_DIR_NAME);
+    if (!(await exists(backupRoot))) return;
+    const entries = await fsp.readdir(backupRoot, { withFileTypes: true });
+    const directories = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const fullPath = path.join(backupRoot, entry.name);
+      const stat = await fsp.stat(fullPath);
+      directories.push({ fullPath, mtimeMs: stat.mtimeMs });
+    }
+    directories.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    for (const entry of directories.slice(MAX_BACKUPS)) await fsp.rm(entry.fullPath, { recursive: true, force: true });
+  }
+
+  async function cleanupStage(pluginDir, releaseId) {
+    if (!/^[A-Za-z0-9._-]{1,100}$/.test(String(releaseId || ''))) return;
+    const stageRoot = path.join(pluginDir, STAGING_DIR_NAME);
+    const stageDir = path.resolve(stageRoot, releaseId);
+    if (stageDir.startsWith(`${path.resolve(stageRoot)}${path.sep}`)) {
+      await fsp.rm(stageDir, { recursive: true, force: true });
+    }
+  }
+
+  async function recoverInterruptedInstall(host) {
+    let pluginDir;
+    try { pluginDir = getPluginDirectory(host); }
+    catch (_error) { return { recovered: false, reason: 'filesystem_unavailable' }; }
+    const journalPath = path.join(pluginDir, JOURNAL_NAME);
+    if (!(await exists(journalPath))) return { recovered: false, reason: 'no_journal' };
+    const journal = await readJson(journalPath);
+    if (!journal || journal.schema !== 1 || !['prepared', 'applying', 'installed'].includes(journal.phase)) {
+      throw new Error('update_journal_invalid');
+    }
+    const manifestPath = path.join(pluginDir, 'manifest.json');
+    let diskVersion = null;
+    try { diskVersion = (await readJson(manifestPath)).version ?? null; } catch (_error) { diskVersion = null; }
+    let installedHashesMatch = journal.phase === 'installed' && diskVersion === journal.to_version && host.manifest?.version === journal.to_version;
+    if (installedHashesMatch) {
+      for (const fileName of AutoUpdaterCore.ALLOWED_FILES) {
+        const expected = journal.file_hashes?.[fileName];
+        if (!/^[a-f0-9]{64}$/.test(String(expected || '')) || !(await exists(path.join(pluginDir, fileName))) || await hashFile(path.join(pluginDir, fileName)) !== expected) {
+          installedHashesMatch = false;
+          break;
+        }
+      }
+    }
+    if (installedHashesMatch) {
+      await fsp.unlink(journalPath);
+      await cleanupStage(pluginDir, journal.release_id);
+      await pruneBackups(pluginDir);
+      return { recovered: true, reason: 'committed', version: diskVersion };
+    }
+    await restoreFromBackup(pluginDir, journal);
+    await fsp.unlink(journalPath).catch(() => {});
+    await cleanupStage(pluginDir, journal.release_id);
+    return { recovered: true, reason: 'rolled_back', version: journal.from_version };
+  }
+
+  class AutoUpdater {
+    constructor(host) {
+      this.host = host;
+      this.stopped = false;
+      this.busy = false;
+      this.checkInFlight = false;
+      this.checkPromise = null;
+      this.manualCheckRequested = false;
+      this.processPromise = null;
+      this.pendingRelease = null;
+      this.lastActivityAt = Date.now();
+      this.windowBlurAt = this.windowIsFocused() ? null : Date.now();
+      this.failureCount = 0;
+      this.checkFailureCount = 0;
+      this.nextAttemptAt = 0;
+      this.initialTimer = null;
+      this.checkTimer = null;
+      this.checkRetryTimer = null;
+      this.idleTimer = null;
+      this.onlineHandler = null;
+      this.activityHandler = null;
+      this.blurHandler = null;
+      this.focusHandler = null;
+      this.pluginDir = null;
+      this.channel = DEFAULT_UPDATE_CHANNEL;
+    }
+
+    async onload() {
+      if (this.stopped) return;
+      try { this.pluginDir = getPluginDirectory(this.host); }
+      catch (error) {
+        console.warn('[Learning Coach Updater] Disabled on this platform:', error.message);
+        return;
+      }
+      await fsp.mkdir(this.pluginDir, { recursive: true });
+      this.host.data.updater = this.host.data.updater && typeof this.host.data.updater === 'object'
+        ? this.host.data.updater : { schema: 1 };
+      this.channel = ['stable', 'pilot'].includes(this.host.data.updater.channel)
+        ? this.host.data.updater.channel : DEFAULT_UPDATE_CHANNEL;
+      this.host.data.updater.channel = this.channel;
+      await this.host.saveQueued(this.host.data);
+      this.attachActivityTracking();
+      const initialDelay = 60 * 1000 + Math.floor(Math.random() * 120 * 1000);
+      this.initialTimer = window.setTimeout(() => void this.checkForUpdates(), initialDelay);
+      this.checkTimer = window.setInterval(() => void this.checkForUpdates(), CHECK_INTERVAL_MS);
+      this.idleTimer = window.setInterval(() => void this.processPendingUpdate(), IDLE_POLL_INTERVAL_MS);
+      this.onlineHandler = () => {
+        if (!this.stopped) {
+          this.nextAttemptAt = 0;
+          void this.checkForUpdates();
+          void this.processPendingUpdate();
+        }
+      };
+      window.addEventListener('online', this.onlineHandler);
+    }
+
+    onunload() {
+      this.stopped = true;
+      for (const timer of [this.initialTimer, this.checkTimer, this.checkRetryTimer, this.idleTimer]) {
+        if (timer) window.clearTimeout(timer);
+        if (timer) window.clearInterval(timer);
+      }
+      this.initialTimer = this.checkTimer = this.checkRetryTimer = this.idleTimer = null;
+      if (this.onlineHandler) window.removeEventListener('online', this.onlineHandler);
+      if (this.activityHandler) {
+        for (const eventName of ['keydown', 'pointerdown', 'mousedown', 'wheel', 'touchstart', 'input', 'change', 'scroll']) {
+          window.removeEventListener(eventName, this.activityHandler, true);
+        }
+      }
+      if (this.blurHandler) window.removeEventListener('blur', this.blurHandler);
+      if (this.focusHandler) window.removeEventListener('focus', this.focusHandler);
+      this.onlineHandler = this.activityHandler = this.blurHandler = this.focusHandler = null;
+    }
+
+    attachActivityTracking() {
+      this.activityHandler = () => this.markActivity();
+      for (const eventName of ['keydown', 'pointerdown', 'mousedown', 'wheel', 'touchstart', 'input', 'change', 'scroll']) {
+        window.addEventListener(eventName, this.activityHandler, { capture: true, passive: true });
+      }
+      this.blurHandler = () => { this.windowBlurAt = Date.now(); };
+      this.focusHandler = () => { this.windowBlurAt = null; this.markActivity(); };
+      window.addEventListener('blur', this.blurHandler);
+      window.addEventListener('focus', this.focusHandler);
+      for (const eventName of ['file-open', 'active-leaf-change', 'layout-change']) {
+        try {
+          this.host.registerEvent(this.host.app.workspace.on(eventName, () => this.markActivity()));
+        } catch (_error) { /* Event availability differs across Obsidian versions. */ }
+      }
+    }
+
+    markActivity() {
+      this.lastActivityAt = Date.now();
+      if (this.windowIsFocused()) this.windowBlurAt = null;
+    }
+
+    windowIsFocused() {
+      try {
+        if (typeof window.hasFocus === 'function') return window.hasFocus();
+        return document.hasFocus();
+      } catch (_error) { return true; }
+    }
+
+    isIdleNow() {
+      const focused = this.windowIsFocused();
+      if (focused) {
+        this.windowBlurAt = null;
+        return false;
+      }
+      if (this.windowBlurAt == null) this.windowBlurAt = Date.now();
+      return AutoUpdaterCore.isIdleEligible({
+        now: Date.now(),
+        lastActivityAt: this.lastActivityAt,
+        windowBlurAt: this.windowBlurAt,
+        windowFocused: false,
+        minIdleMs: MIN_IDLE_MS,
+        minBlurMs: MIN_WINDOW_BLUR_MS,
+      });
+    }
+
+    isLearningActive() {
+      const state = this.host.data?.tutorial ?? {};
+      const active = Boolean(state.active && state.stage !== 'FINISHED');
+      const controllerState = this.host.controller?.state;
+      const controllerActive = Boolean(controllerState?.active && controllerState.stage !== 'FINISHED');
+      return active || controllerActive || Boolean(this.host.controller?.isBusy);
+    }
+
+    async persistState(patch) {
+      const current = this.host.data.updater && typeof this.host.data.updater === 'object' ? this.host.data.updater : { schema: 1 };
+      this.host.data.updater = { ...current, ...patch, schema: 1, updated_at_utc: new Date().toISOString() };
+      await this.host.saveQueued(this.host.data);
+      const report = this.host.telemetry?.reportPluginStatus?.();
+      if (report && typeof report.catch === 'function') {
+        void report.catch(error => console.debug('[Learning Coach Updater] Status report deferred:', error?.message || error));
+      }
+    }
+
+    async fetchSignedManifest() {
+      const url = `${UPDATE_BASE_URL}/v1/channels/${this.channel}.json`;
+      const bytes = await requestBuffer(url, MAX_MANIFEST_BYTES, { Accept: 'application/json' });
+      let envelope;
+      try { envelope = JSON.parse(bytes.toString('utf8')); }
+      catch (_error) { throw new Error('manifest_json_invalid'); }
+      const payload = verifyEnvelope(envelope);
+      const validation = AutoUpdaterCore.validateReleasePayload(payload, {
+        pluginId: this.host.manifest.id,
+        channel: this.channel,
+        baseUrl: UPDATE_BASE_URL,
+        currentMinAppVersion: this.host.manifest.minAppVersion,
+      });
+      if (!validation.ok) throw new Error(validation.reason);
+      return payload;
+    }
+
+    async checkForUpdates({ manual = false } = {}) {
+      if (this.stopped || !this.pluginDir) return { status: 'unavailable' };
+      if (this.busy) {
+        if (manual && this.pendingRelease) return await this.processPendingUpdate({ manual: true });
+        return { status: 'busy' };
+      }
+      if (this.checkPromise) {
+        // A user click upgrades an already-running scheduled check to the manual
+        // path. Both callers await the same manifest request and installation.
+        if (manual) this.manualCheckRequested = true;
+        return await this.checkPromise;
+      }
+
+      this.manualCheckRequested = Boolean(manual);
+      this.checkInFlight = true;
+      const checkTask = this.performUpdateCheck();
+      this.checkPromise = checkTask;
+      try {
+        return await checkTask;
+      } finally {
+        if (this.checkPromise === checkTask) this.checkPromise = null;
+        this.checkInFlight = false;
+        this.manualCheckRequested = false;
+      }
+    }
+
+    async performUpdateCheck() {
+      try {
+        await this.persistState({ channel: this.channel, update_status: 'checking', last_error_code: null });
+        const payload = await this.fetchSignedManifest();
+        this.checkFailureCount = 0;
+        if (this.checkRetryTimer) window.clearTimeout(this.checkRetryTimer);
+        this.checkRetryTimer = null;
+        const currentVersion = String(this.host.manifest.version || '0.0.0');
+        const comparison = AutoUpdaterCore.compareVersions(payload.version, currentVersion);
+        const shouldApply = payload.rollback ? comparison < 0 : comparison > 0;
+        const identity = this.host.telemetry?.settings?.deviceId || this.host.telemetry?.settings?.participantId || '';
+        const eligible = AutoUpdaterCore.isRolloutEligible(identity, payload.rollout.salt, payload.rollout.percentage);
+        await this.persistState({ channel: this.channel, last_check_utc: new Date().toISOString(), last_error_code: null });
+        if (!shouldApply || !eligible) {
+          this.pendingRelease = null;
+          const status = eligible ? 'up_to_date' : 'outside_rollout';
+          await this.persistState({ pending_version: null, update_status: status });
+          return { status };
+        }
+
+        this.pendingRelease = payload;
+        await this.persistState({ pending_version: payload.version, update_status: 'available' });
+        if (this.manualCheckRequested) {
+          return await this.processPendingUpdate({ manual: true });
+        }
+        void this.processPendingUpdate();
+        return { status: 'available', version: payload.version };
+      } catch (error) {
+        const code = String(error?.message || 'update_check_failed').slice(0, 80);
+        this.checkFailureCount += 1;
+        const backoff = Math.min(6 * 60 * 60 * 1000, 5 * 60 * 1000 * (2 ** Math.min(this.checkFailureCount - 1, 6)));
+        console.warn('[Learning Coach Updater] Update check deferred:', code);
+        await this.persistState({ last_check_utc: new Date().toISOString(), last_error_code: code, update_status: 'deferred' }).catch(() => {});
+        if (!this.stopped && !this.checkRetryTimer) {
+          this.checkRetryTimer = window.setTimeout(() => {
+            this.checkRetryTimer = null;
+            void this.checkForUpdates();
+          }, backoff);
+        }
+        return { status: 'deferred', error: code };
+      }
+    }
+
+    async telemetrySafetySnapshot({ allowPendingUploads = false } = {}) {
+      const telemetry = this.host.telemetry;
+      if (!telemetry) return { safe: true, blockers: [] };
+      if (typeof telemetry.getUpdateSafetySnapshot !== 'function') return { safe: false, blockers: ['telemetry_guard_unavailable'] };
+      return await telemetry.getUpdateSafetySnapshot({ flushLocalQueue: true, allowPendingUploads });
+    }
+
+    async processPendingUpdate({ manual = false } = {}) {
+      if (this.stopped || !this.pendingRelease) return { status: 'busy' };
+      if (this.busy) {
+        if (!manual || !this.processPromise) return { status: 'busy' };
+        // Let a scheduled attempt finish its current safety check. If it deferred
+        // because telemetry/tutorial was active, immediately retry through the
+        // explicit manual path rather than making the user click a second time.
+        await this.processPromise.catch(() => {});
+        await new Promise(resolve => window.setTimeout(resolve, 0));
+        if (this.stopped || !this.pendingRelease) return { status: 'already_handled' };
+        if (this.busy) return { status: 'busy' };
+        return await this.processPendingUpdate({ manual: true });
+      }
+      if (!manual && Date.now() < this.nextAttemptAt) return { status: 'backoff' };
+      if (!manual && (!this.isIdleNow() || this.isLearningActive())) return { status: 'waiting_for_idle' };
+      if (manual) this.nextAttemptAt = 0;
+
+      this.busy = true;
+      const processTask = this.runPendingUpdateProcess({ manual });
+      this.processPromise = processTask;
+      try {
+        return await processTask;
+      } finally {
+        if (this.processPromise === processTask) this.processPromise = null;
+        this.busy = false;
+      }
+    }
+
+    async runPendingUpdateProcess({ manual = false } = {}) {
+      let pauseState = null;
+      try {
+        const telemetry = this.host.telemetry;
+        if (!telemetry || typeof telemetry.pauseForUpdate !== 'function') {
+          throw new Error('telemetry_update_pause_unavailable');
+        }
+        // Telemetry 6.4 records for the whole Obsidian session, not only while a
+        // lesson is open. Both scheduled and manual installs must seal that session.
+        // Pending uploads may remain on disk; the updater never replaces logs/spools.
+        pauseState = await telemetry.pauseForUpdate();
+
+        const snapshot = await this.telemetrySafetySnapshot({ allowPendingUploads: true });
+        const safety = AutoUpdaterCore.evaluateSafety({
+          tutorialActive: manual ? false : this.isLearningActive(),
+          controllerBusy: manual ? false : Boolean(this.host.controller?.isBusy),
+          telemetrySafe: snapshot.safe === true,
+          saveQueueSafe: true,
+        });
+        if (!safety.safe) {
+          throw new Error(`${manual ? 'manual_' : ''}update_safety_blocked_${safety.blockers.join('_')}`);
+        }
+
+        await this.host.saveQueued(this.host.data);
+        if (!manual && (!this.isIdleNow() || this.isLearningActive())) {
+          throw new Error('idle_gate_changed_before_download');
+        }
+
+        const release = this.pendingRelease;
+        await this.persistState({ update_status: 'downloading', pending_version: release.version, last_attempt_utc: new Date().toISOString() });
+        const stageDir = await this.downloadAndVerifyRelease(release);
+        if (!manual && (!this.isIdleNow() || this.isLearningActive())) {
+          throw new Error('idle_gate_changed_after_download');
+        }
+
+        const finalSnapshot = await this.telemetrySafetySnapshot({ allowPendingUploads: true });
+        if (!finalSnapshot.safe) {
+          throw new Error(`update_final_safety_blocked_${(finalSnapshot.blockers || []).join('_')}`);
+        }
+        if (!manual && (!this.isIdleNow() || this.isLearningActive())) {
+          throw new Error('idle_gate_changed_before_install');
+        }
+
+        const applyResult = await this.applyRelease(release, stageDir, { manual, pauseState });
+        return { status: applyResult?.status || 'updated', version: release.version, manual };
+      } catch (error) {
+        this.failureCount += 1;
+        const backoff = Math.min(6 * 60 * 60 * 1000, 60 * 1000 * (2 ** Math.min(this.failureCount, 8)));
+        this.nextAttemptAt = Date.now() + backoff;
+        const code = String(error?.message || 'update_apply_failed').slice(0, 80);
+        console.warn('[Learning Coach Updater] Update deferred safely:', code);
+        await this.persistState({ update_status: 'deferred', last_error_code: code, pending_version: this.pendingRelease?.version ?? null }).catch(() => {});
+        if (pauseState && !this.stopped && !this.host.unloading) {
+          const courseState = this.host.data?.courses?.[this.host.activeCourseId] || this.host.data?.tutorial;
+          if (pauseState.tutorialWasActive && !this.host.controller &&
+              courseState?.active && courseState?.stage !== 'FINISHED') {
+            try {
+              if (typeof this.host.startCourse === 'function') await this.host.startCourse(this.host.activeCourseId || 'markdown', false);
+              else if (typeof this.host.start === 'function') await this.host.start(false);
+            } catch (resumeError) {
+              console.error('[Learning Coach Updater] Tutorial resume after deferred update was deferred.', resumeError);
+            }
+          }
+          await this.host.telemetry?.resumeAfterUpdate?.(pauseState, manual ? 'manual_update_failed' : 'scheduled_update_deferred');
+        }
+        return { status: 'deferred', error: code, manual };
+      }
+    }
+
+    async downloadAndVerifyRelease(release) {
+      const stageRoot = path.join(this.pluginDir, STAGING_DIR_NAME);
+      const stageDir = path.join(stageRoot, release.release_id);
+      await fsp.mkdir(stageDir, { recursive: true, mode: 0o700 });
+      for (const file of release.files) {
+        const finalPath = path.join(stageDir, file.path);
+        const partPath = `${finalPath}.part`;
+        if (await exists(finalPath)) {
+          const stat = await fsp.stat(finalPath);
+          if (stat.size === file.size && await hashFile(finalPath) === file.sha256) continue;
+          await fsp.unlink(finalPath);
+        }
+        await downloadResumable(file.url, partPath, file.size);
+        const actualHash = await hashFile(partPath);
+        if (actualHash !== file.sha256) {
+          await fsp.unlink(partPath).catch(() => {});
+          throw new Error(`file_hash_mismatch_${file.path}`);
+        }
+        await fsp.rename(partPath, finalPath);
+        await verifyFileSyntax(finalPath, file.path);
+      }
+
+      const downloadedManifest = await readJson(path.join(stageDir, 'manifest.json'));
+      if (downloadedManifest.id !== this.host.manifest.id || downloadedManifest.version !== release.version || downloadedManifest.minAppVersion !== release.min_app_version || downloadedManifest.isDesktopOnly !== true) {
+        throw new Error('release_manifest_mismatch');
+      }
+      await verifyFileSyntax(path.join(stageDir, 'main.js'), 'main.js');
+      await verifyFileSyntax(path.join(stageDir, 'telemetry-v4-worker.js'), 'telemetry-v4-worker.js');
+      return stageDir;
+    }
+
+    async createBackupDirectory(release) {
+      const backupRoot = path.join(this.pluginDir, BACKUP_DIR_NAME);
+      await fsp.mkdir(backupRoot, { recursive: true, mode: 0o700 });
+      await pruneBackups(this.pluginDir);
+      const safeFrom = String(this.host.manifest.version || 'unknown').replace(/[^A-Za-z0-9._-]/g, '_');
+      const safeTo = String(release.version).replace(/[^A-Za-z0-9._-]/g, '_');
+      const backupName = `${Date.now()}-${safeFrom}-to-${safeTo}`;
+      const backupDir = path.join(backupRoot, backupName);
+      await fsp.mkdir(backupDir, { mode: 0o700 });
+      for (const fileName of AutoUpdaterCore.ALLOWED_FILES) {
+        const source = path.join(this.pluginDir, fileName);
+        if (!(await exists(source))) throw new Error(`installed_file_missing_${fileName}`);
+        await fsp.copyFile(source, path.join(backupDir, fileName));
+      }
+      return backupDir;
+    }
+
+    async applyRelease(release, stageDir, { manual = false, pauseState = null } = {}) {
+      const manager = this.host.app?.plugins;
+      const canReload = typeof manager?.disablePlugin === 'function' && typeof manager?.enablePlugin === 'function';
+      const backupDir = await this.createBackupDirectory(release);
+      const backupRelative = path.relative(this.pluginDir, backupDir);
+      const journalPath = path.join(this.pluginDir, JOURNAL_NAME);
+      const journal = {
+        schema: 1,
+        phase: 'prepared',
+        from_version: this.host.manifest.version,
+        to_version: release.version,
+        backup_dir: backupRelative,
+        release_id: release.release_id,
+        files: [...AutoUpdaterCore.ALLOWED_FILES],
+        file_hashes: Object.fromEntries(release.files.map(file => [file.path, file.sha256])),
+        started_at_utc: new Date().toISOString(),
+      };
+      await atomicWriteJson(journalPath, journal);
+      journal.phase = 'applying';
+      await atomicWriteJson(journalPath, journal);
+      let filesTouched = false;
+      let pluginDisabled = false;
+
+      try {
+        // Persist the final controller snapshot before destroying its UI resources.
+        await this.host.controller?.persistState?.();
+        await this.host.saveQueued(this.host.data);
+        // Persist the final controller snapshot before replacing files. A manual
+        // update may proceed while the learner is active because telemetry has
+        // already been paused and the session has been durably sealed.
+        await this.host.stop(false);
+        if (!manual && (!this.isIdleNow() || this.isLearningActive())) throw new Error('idle_gate_changed_before_install');
+        const preInstallSnapshot = await this.telemetrySafetySnapshot({ allowPendingUploads: true });
+        if (!preInstallSnapshot.safe) throw new Error('telemetry_gate_changed_before_install');
+        for (const fileName of AutoUpdaterCore.ALLOWED_FILES) {
+          const source = path.join(stageDir, fileName);
+          const target = path.join(this.pluginDir, fileName);
+          const temporary = `${target}.pkm-new`;
+          await fsp.copyFile(source, temporary);
+          const handle = await fsp.open(temporary, 'r+');
+          try { await handle.sync(); } finally { await handle.close(); }
+          filesTouched = true;
+          await fsp.unlink(target).catch(error => { if (error.code !== 'ENOENT') throw error; });
+          await fsp.rename(temporary, target);
+        }
+
+        const installedManifest = await readJson(path.join(this.pluginDir, 'manifest.json'));
+        if (installedManifest.id !== this.host.manifest.id || installedManifest.version !== release.version) {
+          throw new Error('installed_manifest_verification_failed');
+        }
+        for (const file of release.files) {
+          if (await hashFile(path.join(this.pluginDir, file.path)) !== file.sha256) throw new Error(`installed_hash_mismatch_${file.path}`);
+        }
+        journal.phase = 'installed';
+        journal.installed_at_utc = new Date().toISOString();
+        await atomicWriteJson(journalPath, journal);
+        await this.persistState({ update_status: canReload ? 'reloading' : 'installed_pending_restart', pending_version: release.version });
+
+        if (!canReload) {
+          // No stable PluginManager reload API: leave verified files in place for next Obsidian launch.
+          // The old runtime remains active, so explicitly resume the logger and retry worker.
+          if (pauseState?.tutorialWasActive) {
+            const courseState = this.host.data?.courses?.[this.host.activeCourseId] || this.host.data?.tutorial;
+            if (courseState?.active && courseState?.stage !== 'FINISHED' && !this.host.controller) {
+              if (typeof this.host.startCourse === 'function') await this.host.startCourse(this.host.activeCourseId || 'markdown', false);
+              else if (typeof this.host.start === 'function') await this.host.start(false);
+            }
+          }
+          await this.host.telemetry?.resumeAfterUpdate?.(
+            pauseState,
+            manual ? 'manual_update_installed_pending_restart' : 'scheduled_update_installed_pending_restart'
+          );
+          this.pendingRelease = null;
+          this.onunload();
+          return { status: 'installed_pending_restart' };
+        }
+
+        const pluginId = this.host.manifest.id;
+        await manager.disablePlugin(pluginId);
+        pluginDisabled = true;
+        await manager.enablePlugin(pluginId);
+        pluginDisabled = false;
+        await new Promise(resolve => setTimeout(resolve, 1200));
+        const loaded = manager.plugins?.[pluginId] ?? manager.plugins?.get?.(pluginId) ?? null;
+        const loadedVersion = loaded?.manifest?.version ?? manager.manifests?.[pluginId]?.version ?? null;
+        if (loadedVersion !== release.version || typeof loaded?.telemetry?.getUpdateSafetySnapshot !== 'function' || !loaded?.updater) {
+          throw new Error('plugin_reload_health_check_failed');
+        }
+        await loaded.updater.persistState({
+          update_status: 'installed',
+          pending_version: null,
+          last_error_code: null,
+          installed_version: release.version,
+        }).catch(error => console.warn('[Learning Coach Updater] Installed status could not be saved:', error));
+        this.pendingRelease = null;
+        this.failureCount = 0;
+        return { status: 'updated' };
+      } catch (error) {
+        try {
+          if (!filesTouched) {
+            await fsp.unlink(journalPath).catch(() => {});
+            await fsp.rm(backupDir, { recursive: true, force: true });
+            await cleanupStage(this.pluginDir, journal.release_id);
+            if (this.host.hasTelemetryConsent?.()) this.host.telemetry?.startPendingRetryWorker?.();
+            throw error;
+          }
+          if (canReload && !pluginDisabled) await manager.disablePlugin(this.host.manifest.id).catch(() => {});
+          await restoreFromBackup(this.pluginDir, journal);
+          await fsp.unlink(journalPath).catch(() => {});
+          await cleanupStage(this.pluginDir, journal.release_id);
+          if (canReload) await manager.enablePlugin(this.host.manifest.id);
+          await this.persistState({ update_status: 'rolled_back', pending_version: null, last_error_code: String(error?.message || 'rollback_after_update_failure').slice(0, 80) }).catch(() => {});
+        } catch (rollbackError) {
+          if (rollbackError === error) throw error;
+          console.error('[Learning Coach Updater] Automatic rollback needs manual attention:', rollbackError);
+          await this.persistState({ update_status: 'rollback_failed', last_error_code: 'rollback_failed' }).catch(() => {});
+        }
+        throw error;
+      }
+    }
+  }
+
+  return { AutoUpdater, recoverInterruptedInstall };
+})();
+
+// ---- 10-plugin-and-settings.js ----
+// ============================================================================
+// Plugin lifecycle, course-specific progress, native Sidebar View and Settings.
+// Previous v5.8.2 data.tutorial is migrated into data.courses.markdown once.
+// ============================================================================
+class MarkdownLearningCoachV5Plugin extends Plugin {
+  async onload() {
+    // Recover an interrupted signed update before trusting the installed runtime files.
+    await PluginAutoUpdater.recoverInterruptedInstall(this);
+    const loaded = await this.loadData();
+    this.data = loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded : {};
+    this.settings = normalizeSettings(this.data.settings);
+    this.saveQueued = createSaveQueue(snapshot => this.saveData(snapshot));
+    const savedCourses = this.data.courses;
+    this.data.courses = savedCourses && typeof savedCourses === 'object' && !Array.isArray(savedCourses) ? savedCourses : {};
+    if (!this.data.courses.markdown && this.data.tutorial && typeof this.data.tutorial === 'object') {
+      // Only copy the old progress; never reset the user's notes or Vault.
+      this.data.courses.markdown = JSON.parse(JSON.stringify(this.data.tutorial));
+    }
+    this.activeCourseId = isCourseAvailable(this.data.activeCourseId) ? this.data.activeCourseId : 'markdown';
+    this.data.activeCourseId = this.activeCourseId;
+    this.controller = null;
+    this.generation = 0;
+    this.unloading = false;
+    this.transitioning = false;
+    this.registerView(COURSE_HUB_VIEW_TYPE, leaf => new LearningCourseHubView(leaf, this));
+    this.addSettingTab(new CoachSettingsTab(this.app, this));
+    this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
+    this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
+    // Keep existing commands for upgrades, shortcuts and user muscle memory.
+    this.addCommand({ id: 'start-contextual-markdown-coach', name: 'شروع / ادامه آموزش Markdown', callback: () => this.startCourse('markdown') });
+    this.addCommand({ id: 'restart-contextual-markdown-coach', name: 'شروع دوباره آموزش Markdown؛ یادداشت‌ها حفظ می‌شوند', callback: () => this.startCourse('markdown', true) });
+    this.addCommand({ id: 'stop-contextual-markdown-coach', name: 'بستن مربی شناور', callback: () => this.stop(true) });
+    // Telemetry is isolated: a recorder failure must not block lessons or notes.
+    this.researchRecorder = new EmbeddedSchoolResearchRecorder(this);
+    try { await this.researchRecorder.onload(); }
+    catch (error) { console.error('[School Research Recorder] Embedded startup failed; the coach stays available.', error); }
+
+    // Compatibility bridge: the signed updater and assignment client use the same
+    // host-facing telemetry contract while the recorder remains independently hosted.
+    this.telemetry = this.researchRecorder.telemetry;
+    this.updater = new PluginAutoUpdater.AutoUpdater(this);
+    this.managedPluginClient = new AssignedPluginsClient.Client(this);
+    try { await this.updater.onload(); }
+    catch (error) { console.error('[Learning Coach Updater] Startup deferred safely.', error); }
+
+    this.app.workspace.onLayoutReady(async () => {
+      if (this.unloading) return;
+      const saved = this.data.courses[this.activeCourseId];
+      const updaterState = this.data.updater || {};
+      // A manual update records this durable marker before replacing files.
+      // Restore the active lesson only after the new runtime and workspace are ready.
+      if (updaterState.resume_tutorial_after_update === true && saved?.active && saved?.stage !== 'FINISHED') {
+        try {
+          await this.startCourse(this.activeCourseId, false);
+          if (this.data.updater) {
+            this.data.updater.resume_tutorial_after_update = false;
+            await this.saveQueued(this.data);
+          }
+        } catch (error) {
+          console.error('[Learning Center] Tutorial resume after update was deferred.', error);
+        }
+      } else if (this.settings.autoResume && saved?.active) {
+        // The library opens first during ordinary restarts; the learner chooses the course.
+        await this.openHub();
+      }
+    });
+  }
+
+  hasTelemetryConsent() {
+    return true;
+  }
+
+  // Legacy public entry point: start(false) and start(true) still launch Markdown.
+  async start(reset = false) { return this.startCourse('markdown', reset); }
+
+  async openHub() {
+    if (this.unloading) return;
+    try {
+      const existing = this.app.workspace.getLeavesOfType(COURSE_HUB_VIEW_TYPE);
+      if (existing.length) {
+        await this.app.workspace.revealLeaf(existing[0]);
+        this.refreshHub();
+        return;
+      }
+      const getLeaf = this.settings.librarySide === 'left' ? 'getLeftLeaf' : 'getRightLeaf';
+      // true requests a new leaf so existing Sidebar views are not overwritten.
+      const leaf = this.app.workspace[getLeaf]?.(true);
+      if (!leaf) { new Notice('پنل کناری در این چیدمان در دسترس نیست.'); return; }
+      await leaf.setViewState({ type: COURSE_HUB_VIEW_TYPE, active: true });
+      await this.app.workspace.revealLeaf(leaf);
+      this.refreshHub();
+    } catch (error) { this.reportError(error); }
+  }
+
+  async relocateHub() {
+    // Explicit user setting change: detach only this plugin's view, not other panes.
+    this.app.workspace.detachLeavesOfType(COURSE_HUB_VIEW_TYPE);
+    await this.openHub();
+  }
+
+  refreshHub() {
+    if (this.unloading) return;
+    for (const leaf of this.app.workspace.getLeavesOfType(COURSE_HUB_VIEW_TYPE) || []) {
+      if (leaf.view?.getViewType?.() === COURSE_HUB_VIEW_TYPE) leaf.view.render?.();
+    }
+  }
+
+  async startCourse(id, reset = false) {
+    if (this.unloading || this.transitioning) return;
+    const definition = getCourseDefinition(id);
+    if (!isCourseAvailable(id)) { new Notice('این دوره هنوز آماده نشده است.'); return; }
+    if (this.controller && this.activeCourseId === id && !reset) {
+      this.controller.minimized = false;
+      this.controller.card?.removeClass('is-minimized');
+      this.controller.scheduleReposition();
+      this.refreshHub();
+      return;
+    }
+    this.transitioning = true;
+    try {
+      // Persist the old course before switching. One floating Coach runs at a time.
+      if (this.controller) {
+        this.controller.state.active = false;
+        await this.controller.persistState();
+        this.controller.destroy();
+        this.controller = null;
+      }
+      const generation = ++this.generation;
+      this.activeCourseId = id;
+      this.data.activeCourseId = id;
+      const lessons = definition.lessonBuilder();
+      const saved = reset ? DEFAULT_STATE : this.data.courses[id];
+      const state = normalizeState(saved, DEFAULT_STATE, lessons.map(lesson => lesson.id));
+      state.active = true;
+      const controller = new TutorialController(this, state, next => {
+        if (generation !== this.generation || this.unloading) return Promise.resolve();
+        this.data.courses[id] = next;
+        // Keep the old field up to date for backward-compatible backups.
+        if (id === 'markdown') this.data.tutorial = next;
+        this.data.activeCourseId = id;
+        const pending = this.saveQueued(this.data);
+        // Course milestones are semantic telemetry, only after consent and while logging.
+        this.researchRecorder?.recordLearningEvent('learning_progress', {
+          course_id: id, lesson_id: lessons[next.lessonIndex]?.id ?? null,
+          stage: next.stage, completed_count: next.completed?.length ?? 0,
+        });
+        this.refreshHub();
+        return pending;
+      }, definition);
+      this.controller = this.addChild(controller);
+      try { await controller.start();
+        this.researchRecorder?.recordLearningEvent('learning_course_started', {course_id: id, restarted: Boolean(reset)});
+      }
+      catch (error) { this.reportError(error); controller.destroy(); }
+      this.refreshHub();
+    } finally { this.transitioning = false; }
+  }
+
+  async stop(userInitiated = true) {
+    const controller = this.controller;
+    let saving = Promise.resolve();
+    if (userInitiated) {
+      if (controller) {
+        controller.state.active = false;
+        saving = controller.persistState();
+      } else if (this.data.courses?.[this.activeCourseId]) {
+        this.data.courses[this.activeCourseId].active = false;
+        if (this.activeCourseId === 'markdown') this.data.tutorial = this.data.courses.markdown;
+        saving = this.saveQueued(this.data);
+      }
+    }
+    controller?.destroy();
+    if (userInitiated) this.researchRecorder?.recordLearningEvent('learning_course_closed', {course_id: this.activeCourseId});
+    this.controller = null;
+    ++this.generation;
+    try { await saving; } catch (error) { this.reportError(error); }
+    this.refreshHub();
+  }
+
+  async saveSettings() {
+    this.data.settings = { ...this.settings };
+    try { await this.saveQueued(this.data); } catch (error) { this.reportError(error); }
+  }
+
+  reportError(error) {
+    console.error('[Learning Center]', error);
+    new Notice('اجرای این عمل ناموفق بود؛ داده‌های قبلی را پاک نکردم. دوباره تلاش کن.');
+  }
+  onunload() {
+    this.unloading = true;
+    try { this.updater?.onunload(); } catch (error) { console.error('[Learning Coach Updater] Shutdown cleanup failed.', error); }
+    try { this.researchRecorder?.onunload(); }
+    catch (error) { console.error('[School Research Recorder] Embedded shutdown failed.', error); }
+    this.stop(false);
+    this.app.workspace.detachLeavesOfType(COURSE_HUB_VIEW_TYPE);
+  }
+}
+
+class CoachSettingsTab extends PluginSettingTab {
+  constructor(app, plugin) { super(app, plugin); this.plugin = plugin; }
+  display() {
+    const { containerEl } = this;
+    containerEl.empty();
+    containerEl.setAttribute('dir', 'rtl');
+    containerEl.createEl('h2', { text: 'مرکز آموزش' });
+    new Setting(containerEl).setName('محل فهرست دوره‌ها').setDesc('مرکز آموزش در کدام Sidebar باز شود؟')
+      .addDropdown(dropdown => dropdown.addOptions({ right: 'پنل راست', left: 'پنل چپ' })
+        .setValue(this.plugin.settings.librarySide)
+        .onChange(async value => {
+          if (value === this.plugin.settings.librarySide) return;
+          this.plugin.settings.librarySide = value === 'left' ? 'left' : 'right';
+          await this.plugin.saveSettings();
+          await this.plugin.relocateHub();
+        }));
+    new Setting(containerEl).setName('باز کردن مرکز آموزش').setDesc('فهرست دوره‌ها را در پنل کناری نشان بده.')
+      .addButton(button => button.setButtonText('نمایش دوره‌ها').onClick(() => this.plugin.openHub()));
+    new Setting(containerEl).setName('سرعت نمایش نمونه').addDropdown(dropdown => dropdown
+      .addOptions({ slow: 'آهسته', normal: 'معمولی', instant: 'بدون انیمیشن' }).setValue(this.plugin.settings.demoSpeed)
+      .onChange(async value => { this.plugin.settings.demoSpeed = value; await this.plugin.saveSettings(); }));
+    new Setting(containerEl).setName('نمایش مرکز آموزش پس از بازشدن آبسیدین').setDesc('اگر آخرین دوره ناتمام باز مانده باشد، ابتدا فهرست دوره‌ها باز می‌شود؛ خود مربی با انتخاب دوره ظاهر می‌شود.')
+      .addToggle(toggle => toggle.setValue(this.plugin.settings.autoResume)
+        .onChange(async value => { this.plugin.settings.autoResume = value; await this.plugin.saveSettings(); }));
+    new Setting(containerEl).setName('جای ثابت مربی').setDesc('اگر خاموش باشد، مربی متناسب با فضای آزاد حرکت می‌کند.')
+      .addToggle(toggle => toggle.setValue(this.plugin.settings.fixedPosition)
+        .onChange(async value => { this.plugin.settings.fixedPosition = value; await this.plugin.saveSettings(); this.plugin.controller?.scheduleReposition(); }));
+    // Keep original consent/revocation accessible without a second settings page.
+
+const recorder = this.plugin.researchRecorder;
+if (recorder) {
+    new Setting(containerEl).setName('تلاش دوبارهٔ ارسال')
+        .addButton(button => button.setButtonText('ارسال').onClick(async () => {
+            button.setDisabled(true);
+            try { await recorder.telemetry?.retryPendingUploads({ showNotice: false }); }
+            catch (error) { console.error('[School Research Recorder] Manual retry failed.', error); }
+            finally { button.setDisabled(false); }
+        }));
+}
+
+    containerEl.createEl('h3', { text: 'افزونه‌های تخصیص‌یافته از سرور' });
+    new Setting(containerEl)
+      .setName('مشاهده پیشنهادهای مدیر')
+      .setDesc('فهرست افزونه‌های اختصاص‌داده‌شده را ببین. هیچ افزونه‌ای بدون تأیید صریح تو نصب یا غیرفعال نمی‌شود.')
+      .addButton(button => button.setButtonText('مشاهده پیشنهادها').onClick(() => {
+        new AssignedPluginsModal(this.app, this.plugin).open();
+      }));
+
+    containerEl.createEl('h3', { text: 'به‌روزرسان امن افزونه' });
+    const updater = this.plugin.updater;
+    const updaterState = this.plugin.data?.updater || {};
+    const updaterStatusLabels = {
+      unknown: 'بررسی نشده',
+      checking: 'در حال بررسی',
+      available: 'نسخه جدید موجود است',
+      downloading: 'در حال دریافت و نصب',
+      deferred: 'به تعویق افتاده',
+      up_to_date: 'آخرین نسخه نصب است',
+      outside_rollout: 'هنوز در گروه انتشار نیست',
+      installed_pending_restart: 'نصب شد؛ راه‌اندازی مجدد لازم است',
+      reloading: 'در حال بارگذاری مجدد',
+      installed: 'نصب موفق',
+      rolled_back: 'بازگشت به نسخه قبلی',
+      rollback_failed: 'خطای بازگردانی',
+    };
+    const updateStatus = updaterStatusLabels[updaterState.update_status] || updaterState.update_status || 'بررسی نشده';
+    const updateDetails = [
+      `نسخه نصب‌شده: ${this.plugin.manifest?.version || 'نامشخص'}`,
+      `کانال: ${updaterState.channel || updater?.channel || 'stable'}`,
+      `وضعیت: ${updateStatus}`,
+      updaterState.pending_version ? `نسخه در انتظار: ${updaterState.pending_version}` : null,
+      updaterState.last_check_utc ? `آخرین بررسی: ${new Date(updaterState.last_check_utc).toLocaleString()}` : null,
+      updaterState.last_error_code ? `کد خطا: ${updaterState.last_error_code}` : null,
+    ].filter(Boolean).join(' · ');
+    containerEl.createEl('p', { text: updateDetails });
+
+    new Setting(containerEl)
+      .setName('کانال انتشار')
+      .setDesc('Stable برای انتشار عمومی؛ Pilot برای آزمایش نسخه‌های آزمایشی.')
+      .addDropdown(dropdown => dropdown
+        .addOptions({ stable: 'Stable', pilot: 'Pilot' })
+        .setValue(['stable', 'pilot'].includes(updater?.channel) ? updater.channel : 'stable')
+        .onChange(async value => {
+          if (!updater || !['stable', 'pilot'].includes(value)) return;
+          updater.channel = value;
+          await updater.persistState({ channel: value, pending_version: null, update_status: 'unknown' });
+          this.display();
+        }));
+
+    new Setting(containerEl)
+      .setName('بررسی و نصب به‌روزرسانی')
+      .setDesc('نسخه‌ها با امضای Ed25519 و SHA-256 بررسی می‌شوند. ثبت پژوهشی پیش از نصب به‌صورت امن متوقف و پس از آن بازیابی می‌شود.')
+      .addButton(button => {
+        button.setButtonText('بررسی و به‌روزرسانی');
+        button.setDisabled(!updater);
+        button.onClick(async () => {
+          if (!updater) { new Notice('به‌روزرسان در این محیط در دسترس نیست.'); return; }
+          button.setDisabled(true);
+          button.setButtonText('در حال بررسی...');
+          try {
+            const result = await updater.checkForUpdates({ manual: true });
+            if (result?.status === 'updated') new Notice(`نسخه ${result.version || ''} با موفقیت نصب شد.`);
+            else if (result?.status === 'installed_pending_restart') new Notice('فایل‌های نسخه جدید نصب شدند؛ Obsidian را راه‌اندازی مجدد کن.');
+            else if (result?.status === 'up_to_date') new Notice('نسخه فعلی آخرین نسخه است.');
+            else if (result?.status === 'outside_rollout') new Notice('این نصب هنوز در گروه انتشار این نسخه قرار ندارد.');
+            else if (result?.status === 'deferred') new Notice(`به‌روزرسانی ایمن به تعویق افتاد: ${result.error || 'خطای نامشخص'}`);
+            else if (result?.status === 'already_handled') new Notice('این انتشار قبلاً پردازش شده است.');
+            else if (result?.status === 'busy' || result?.status === 'already_checking') new Notice('یک عملیات به‌روزرسانی دیگر در حال اجراست.');
+            else if (result?.status === 'unavailable') new Notice('به‌روزرسان در این محیط در دسترس نیست.');
+            else new Notice(`وضعیت بررسی: ${result?.status || 'نامشخص'}`);
+          } catch (error) {
+            new Notice(`بررسی به‌روزرسانی ناموفق بود: ${String(error?.message || error)}`);
+          } finally {
+            if (!this.plugin.unloading) this.display();
+          }
+        });
+      });
+
+    new Setting(containerEl).setName('شروع دوباره آموزش Markdown')
+      .setDesc('فقط پیشرفت این دوره از ابتدا شروع می‌شود؛ یادداشت‌های ساخته‌شده حذف نمی‌شوند.')
+      .addButton(button => {
+        button.setButtonText('ری‌استارت دوره');
+        button.buttonEl?.addClass('mod-warning');
+        button.onClick(async () => {
+          await this.plugin.startCourse('markdown', true);
+          new Notice('آموزش Markdown از ابتدا شروع شد؛ یادداشت‌ها حفظ شدند.');
+        });
+      });
+  }
+}
+
+// ---- 11-assigned-plugins.js ----
+// Optional client for per-user Obsidian plugin assignments.
+// It NEVER silently installs, enables, disables, or removes a plugin.
+// The current Learning Coach's own updates must still use its signed updater.
+const AssignedPluginsClient = (() => {
+  const https = require('https');
+  const path = require('path');
+  const fs = require('fs/promises');
+  const crypto = require('crypto');
+  const os = require('os');
+  const ID = /^[a-zA-Z0-9][a-zA-Z0-9-]{1,79}$/;
+  const VERSION = /^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/;
+  const MAX_BINARY = 8 * 1024 * 1024;
+  const FILES = ['manifest.json','main.js','styles.css','telemetry-v4-worker.js'];
+
+  async function request(pathname, token, maxBytes = 512*1024) {
+    if (!/^\/client\/(?:assigned-plugins|plugins\/[a-zA-Z0-9-]+\/[a-zA-Z0-9.-]+\/files\/[a-zA-Z0-9.-]+)$/.test(pathname)) {
+      throw new Error('invalid_assignment_path');
+    }
+    if (!token) throw new Error('consent_or_registration_required');
+    const url = new URL(pathname,'https://telemetry.biotron.ir');
+    if (url.origin !== 'https://telemetry.biotron.ir') throw new Error('invalid_assignment_origin');
+    return await new Promise((resolve,reject)=>{
+      let settled=false;
+      const req=https.request(url,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json, application/octet-stream'},timeout:12000},res=>{
+        if (res.statusCode!==200) {
+          res.resume();return reject(new Error('assignment_http_'+res.statusCode));
+        }
+        let size=0;const blocks=[];
+        res.on('data',chunk=>{
+          size+=chunk.length;
+          if (size>maxBytes) {req.destroy(new Error('assignment_response_too_large'));return;}
+          blocks.push(chunk);
+        });
+        res.on('end',()=>resolve({bytes:Buffer.concat(blocks),headers:res.headers}));
+        res.on('error',reject);
+      });
+      req.on('timeout',()=>req.destroy(new Error('assignment_timeout')));
+      req.on('error',reject);
+      req.end();
+    });
+  }
+  function sha256(bytes){return crypto.createHash('sha256').update(bytes).digest('hex');}
+
+  class Client {
+    constructor(host){this.host=host;}
+    token(){
+      if (!this.host.hasTelemetryConsent()) throw new Error('telemetry_consent_required');
+      return this.host.telemetry?.settings?.uploadToken || '';
+    }
+    async list(){
+      const token=this.token();
+      const result=await request('/client/assigned-plugins',token,256*1024);
+      const data=JSON.parse(result.bytes.toString('utf8'));
+      if (!data.ok || !Array.isArray(data.assigned_plugins) || data.assigned_plugins.length>100) {
+        throw new Error('invalid_assignments_response');
+      }
+      return data.assigned_plugins;
+    }
+    async file(pluginId,version,filename){
+      const token=this.token();
+      const result=await request(`/client/plugins/${pluginId}/${version}/files/${filename}`,token,MAX_BINARY);
+      const expected=String(result.headers['x-content-sha256']||'');
+      if (!/^[a-f0-9]{64}$/.test(expected)||sha256(result.bytes)!==expected){
+        throw new Error('download_sha256_mismatch');
+      }
+      return result.bytes;
+    }
+    async receipt(info){
+      const token=this.token();
+      const payload=Buffer.from(JSON.stringify({plugin_id:info.plugin_id,version:info.version,status:'files_installed_pending_restart'}));
+      const url=new URL('https://telemetry.biotron.ir/client/plugin-receipt');
+      await new Promise((resolve,reject)=>{
+        const req=https.request(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Content-Length':payload.length},timeout:12000},res=>{
+          res.resume();if(res.statusCode===200)res.on('end',resolve);else reject(new Error('assignment_receipt_http_'+res.statusCode));
+        });
+        req.on('timeout',()=>req.destroy(new Error('assignment_receipt_timeout')));
+        req.on('error',reject);req.end(payload);
+      });
+    }
+    async install(info){
+      if (!info || info.desired_state!=='install'||!ID.test(info.plugin_id)||!VERSION.test(info.version)) {
+        throw new Error('invalid_assigned_plugin');
+      }
+      if (info.plugin_id===this.host.manifest.id) {
+        throw new Error('self_plugin_must_use_signed_updater');
+      }
+      if (!this.host.hasTelemetryConsent()) throw new Error('telemetry_consent_required');
+      const adapter=this.host.app.vault.adapter;
+      if (!adapter?.basePath) throw new Error('managed_plugins_desktop_only');
+      const pluginsRoot=path.join(adapter.basePath,this.host.app.vault.configDir||'.obsidian','plugins');
+      const destination=path.join(pluginsRoot,info.plugin_id);
+      const currentManifest=path.join(destination,'manifest.json');
+      const existing=this.host.app.plugins?.manifests?.[info.plugin_id];
+      if (existing) {
+        // Obsidian may install plugins under folders not matching plugin ID. Refuse a conflicting copy.
+        try {await fs.access(currentManifest);}catch{throw new Error('existing_plugin_in_different_folder');}
+      }
+      const bytes={};
+      for (const filename of ['manifest.json','main.js']) {
+        bytes[filename]=await this.file(info.plugin_id,info.version,filename);
+      }
+      const manifest=JSON.parse(bytes['manifest.json'].toString('utf8'));
+      if (manifest.id!==info.plugin_id || manifest.version!==info.version) {
+        throw new Error('manifest_identity_mismatch');
+      }
+      for (const optional of ['styles.css','telemetry-v4-worker.js']) {
+        try {bytes[optional]=await this.file(info.plugin_id,info.version,optional);}
+        catch(e){if (e.message!=='assignment_http_404')throw e;}
+      }
+      // Do not let admins erase unrelated existing files (especially data.json).
+      // Preserve old optional files where the new release omits them.
+      const stage=await fs.mkdtemp(path.join(os.tmpdir(),'pkm-plugin-assign-'));
+      const backup=path.join(stage,'backup');
+      const oldFiles=new Map(); let hasDestination=false; let writesStarted=false;
+      try {
+        await fs.mkdir(backup,{recursive:true});
+        for (const filename of FILES) {
+          try {
+            const original=await fs.readFile(path.join(destination,filename));
+            oldFiles.set(filename,original);
+          } catch(e) {if (e.code!=='ENOENT')throw e;}
+        }
+        for (const [filename,buffer] of Object.entries(bytes)){
+          await fs.writeFile(path.join(stage,filename),buffer,{flag:'wx'});
+        }
+        await fs.mkdir(destination,{recursive:true}); hasDestination=true;
+        writesStarted=true;
+        for (const [filename,buffer] of Object.entries(bytes)) {
+          const target=path.join(destination,filename),tmp=target+'.pkm-install-new';
+          await fs.writeFile(tmp,buffer,{flag:'w'});
+          await fs.rename(tmp,target);
+        }
+        try {await this.receipt(info);} catch(error){console.error('[PKM Managed Plugins] receipt deferred',error);}
+        return {plugin_id:info.plugin_id,version:info.version,needs_restart:true};
+      } catch(error) {
+        if (writesStarted) {
+          for (const filename of FILES) {
+            try {
+              const target=path.join(destination,filename);
+              if (oldFiles.has(filename)) await fs.writeFile(target,oldFiles.get(filename));
+              else if (Object.hasOwn(bytes,filename)) await fs.rm(target,{force:true});
+              await fs.rm(target+'.pkm-install-new',{force:true});
+            }catch(restoreError){console.error('[PKM Managed Plugins] restoration failed',filename,restoreError);}
+          }
+        }
+        throw error;
+      } finally {
+        await fs.rm(stage,{recursive:true,force:true});
+      }
+    }
+  }
+  return {Client};
+})();
+
+class AssignedPluginsModal extends Modal {
+  constructor(app,host){super(app);this.host=host;}
+  async onOpen(){
+    const content=this.contentEl;content.empty();content.setAttribute('dir','rtl');
+    content.createEl('h2',{text:'پلاگین‌های اختصاص‌یافته'});
+    content.createEl('p',{text:'این فهرست توسط مدیر تنظیم شده است. هیچ نصب یا غیرفعال‌سازی بدون تأیید خود شما انجام نمی‌شود.'});
+    if (!this.host.hasTelemetryConsent()) {
+      content.createEl('p',{text:'برای دریافت فهرست، ابتدا رضایت ثبت پژوهشی باید فعال باشد.'});
+      return;
+    }
+    try {
+      const list=await this.host.managedPluginClient.list();
+      if (!list.length){content.createEl('p',{text:'افزونه‌ای برای این حساب تخصیص داده نشده است.'});return;}
+      for (const item of list){
+        if (!item || !/^[a-zA-Z0-9][a-zA-Z0-9-]{1,79}$/.test(item.plugin_id))continue;
+        const section=content.createDiv({cls:'mll5-managed-assigned'});
+        section.createEl('h4',{text:String(item.name||item.plugin_id)+' · '+String(item.version||'')});
+        if (item.desired_state==='disable') {
+          section.createEl('p',{text:'مدیر درخواست غیرفعال‌سازی داده است. برای انجام آن به Settings → Community plugins بروید؛ این برنامه خودش افزونه را غیرفعال نمی‌کند.'});
+        } else if (item.plugin_id===this.host.manifest.id){
+          section.createEl('p',{text:'این همان مربی فعلی است؛ تغییر نسخه آن فقط از مسیر به‌روزرسان امضاشده انجام می‌شود.'});
+        } else {
+          section.createEl('p',{text:'نصب این افزونه شامل اجرای کد جدید پس از فعال‌سازی آن در Obsidian است. تنها در صورت اعتماد به مدیر و افزونه، ادامه دهید.'});
+          const b=section.createEl('button',{text:'دانلود و نصب با تأیید من'});
+          b.addEventListener('click',async()=>{
+            if (!window.confirm('نصب افزونه '+item.plugin_id+' نسخه '+item.version+' را تأیید می‌کنید؟'))return;
+            b.disabled=true;
+            try{
+              await this.host.managedPluginClient.install(item);
+              new Notice('فایل‌های افزونه نصب شد. Obsidian را راه‌اندازی مجدد کنید و افزونه را از Community plugins فعال کنید.');
+              b.textContent='فایل‌ها نصب شدند؛ راه‌اندازی مجدد لازم است';
+            }catch(error){new Notice('نصب انجام نشد: '+String(error.message||error));b.disabled=false;}
+          });
+        }
+      }
+    }catch(error){
+      content.createEl('p',{text:'دریافت پیشنهادها ناموفق بود: '+String(error?.message||error)});
+    }
+  }
+  onClose(){this.contentEl.empty();}
+}
+
+// ---- 15-course-hub.js ----
+// ============================================================================
+// Native Obsidian Sidebar View — course library, separate from the floating Coach.
+// No markup or script is written to a learner's Markdown notes by this view.
+// ============================================================================
+class LearningCourseHubView extends ItemView {
+  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; }
+  getViewType() { return COURSE_HUB_VIEW_TYPE; }
+  getDisplayText() { return 'مرکز آموزش'; }
+  getIcon() { return 'book-open'; }
+  async onOpen() {
+    this.contentEl.setAttribute('dir', 'rtl');
+    this.contentEl.addClass('mlh-library');
+    this.registerDomEvent(this.contentEl, 'click', async event => {
+      const button = event.target?.closest?.('button[data-course-id]');
+      if (!button || !this.contentEl.contains(button) || button.disabled) return;
+      const id = button.getAttribute('data-course-id');
+      if (!isCourseAvailable(id)) return;
+      button.disabled = true;
+      try { await this.plugin.startCourse(id); }
+      catch (error) { this.plugin.reportError(error); }
+      finally { if (button.isConnected) button.disabled = false; }
+    });
+    this.render();
+  }
+  async onClose() { this.contentEl.removeClass('mlh-library'); }
+  render() {
+    const el = this.contentEl;
+    if (!el) return;
+    el.empty();
+    const header = el.createDiv({ cls: 'mlh-header' });
+    const brand = header.createDiv({ cls: 'mlh-brand' });
+    brand.createEl('img', { cls: 'mlh-logo', attr: { src: MLL_COACH_LOGO_DATA_URL, alt: '' } });
+    const names = brand.createDiv({ cls: 'mlh-brand-copy' });
+    names.createDiv({ cls: 'mlh-eyebrow', text: 'LEARNING CENTER' });
+    names.createEl('h2', { text: 'مرکز آموزش' });
+    header.createEl('p', { cls: 'mlh-header-desc', text: 'یک آموزش را انتخاب کن؛ مربی در همان محیط آبسیدین همراهت می‌شود.' });
+
+    for (const group of ['آموزش‌های فعال', 'در راه']) {
+      const groupEl = el.createDiv({ cls: 'mlh-group' });
+      groupEl.createEl('h3', { text: group });
+      for (const course of COURSE_CATALOG.filter(course => course.group === group)) {
+        const available = isCourseAvailable(course.id);
+        const card = groupEl.createDiv({ cls: `mlh-course ${available ? 'is-available' : 'is-planned'}` });
+        const top = card.createDiv({ cls: 'mlh-course-top' });
+        const icon = top.createSpan({ cls: 'mlh-course-icon', attr: { 'aria-hidden': 'true' } });
+        try { setIcon(icon, course.icon); } catch (_) { icon.setText('✦'); }
+        const title = top.createDiv({ cls: 'mlh-course-copy' });
+        title.createEl('h4', { text: course.title });
+        title.createDiv({ cls: 'mlh-course-subtitle', text: course.subtitle });
+        top.createSpan({ cls: 'mlh-course-length', text: course.lengthLabel });
+        card.createEl('p', { cls: 'mlh-course-description', text: course.description });
+        if (available) {
+          const lessons = course.lessonBuilder();
+          const state = this.plugin.data.courses?.[course.id];
+          const completed = new Set(Array.isArray(state?.completed) ? state.completed : []);
+          const validIds = new Set(lessons.map(lesson => lesson.id));
+          const done = [...completed].filter(id => validIds.has(id)).length;
+          const percent = Math.round(100 * done / Math.max(1, lessons.length));
+          const progress = card.createDiv({ cls: 'mlh-progress' });
+          const label = progress.createDiv({ cls: 'mlh-progress-label' });
+          label.createSpan({ text: `${done} از ${lessons.length} گام` });
+          label.createSpan({ text: `${percent}٪` });
+          const rail = progress.createDiv({ cls: 'mlh-progress-rail', attr: { role: 'progressbar', 'aria-label': `پیشرفت ${course.title}`, 'aria-valuemin': '0', 'aria-valuemax': String(lessons.length), 'aria-valuenow': String(done) } });
+          rail.createDiv({ cls: 'mlh-progress-fill', attr: { style: `width:${percent}%` } });
+          const isCurrent = this.plugin.controller && this.plugin.activeCourseId === course.id;
+          card.createEl('button', { cls: 'mlh-launch', text: done >= lessons.length ? 'مرور دوره' : isCurrent ? 'باز کردن مربی' : done || state?.lessonIndex ? 'ادامه آموزش' : 'شروع آموزش', attr: { type: 'button', 'data-course-id': course.id, 'aria-label': `${course.title}، ${done} گام انجام شده` } });
+        } else card.createDiv({ cls: 'mlh-coming', text: 'به‌زودی' });
+      }
+    }
+    el.createDiv({ cls: 'mlh-footnote', text: 'پیشرفت دوره‌ها جدا ذخیره می‌شود؛ بستن مربی آن را پاک نمی‌کند.' });
+  }
+}
+
+// ---- 20-tutorial-controller.js ----
+// ============================================================================
+// Tutorial state machine + Coach UI
+// ============================================================================
+class TutorialController extends Component {
+  constructor(plugin, state, persist, courseDefinition = null) {
+    super();
+    this.plugin = plugin;
+    this.app = plugin.app;
+    this.state = state;
+    this.persist = persist;
+    this.courseDefinition = courseDefinition;
+    this.lessons = courseDefinition?.lessonBuilder?.() || buildLessons();
+    this.card = null;
+    this.overlay = null;
+    this.spotlight = null;
+    this.currentTarget = null;
+    this.demoHintEl = null;
+    this.demoPreviewEl = null;
+    this.livePreviewEpoch = 0;
+    this.isBusy = false;
+    this.raf = null;
+    this.lastContextKey = '';
+    this.resizeObserver = null;
+    this.pointer = { x: -1, y: -1 };
+    this.fastForwardDemo = false;
+    this.demoPaused = false;
+    this.demoAbort = false;
+    this.demoAnchorRect = null;
+    this.assistBusy = false;
+    this.tickBusy = false;
+    this.tickPending = false;
+    this.timers = new Set();
+    this.waiters = new Map();
+    this.createdWhileWaiting = new Set();
+    this.renderScope = null;
+    this.minimized = false;
+    this.positionEpoch = 0;
+    this.lastPlacement = null;
+    this.lastCardPosition = null;
+    this.manualPosition = null;
+    this.manualPositionScope = null;
+    this.dragState = null;
+    this.dragCleanup = null;
+    this.confettiLayers = new Set();
+    this.revisitHold = null;
+    this.renderedStage = null;
+    this.completePinnedPosition = null;
+    this.demoPinnedPosition = null;
+    this.celebratedLessons = new Set();
+    this.finishCelebrated = false;
+  }
+
+  get lesson() { return this.lessons[this.state.lessonIndex]; }
+
+  async start() {
+    this.buildShell();
+    this.bindEvents();
+    await this.normalizeState();
+    if (this.isDestroyed) return;
+    await this.render();
+    if (this.isDestroyed) return;
+    this.registerInterval(window.setInterval(() => this.requestTick(), 1500));
+  }
+
+  async normalizeState() {
+    this.state = normalizeState(this.state, DEFAULT_STATE, this.lessons.map(l => l.id));
+    await this.persistState();
+  }
+
+  // Removed cards release their event handlers and Markdown render children.
+  resetCard() {
+    if (this.renderScope) this.removeChild(this.renderScope);
+    this.renderScope = this.addChild(new Component());
+    this.card.empty();
+    this.livePreviewEpoch++;
+  }
+
+  registerDomEvent(el, event, callback, options) {
+    const guarded = (...args) => {
+      if (this.isDestroyed) return;
+      try { Promise.resolve(callback(...args)).catch(err => this.plugin.reportError(err)); }
+      catch (err) { this.plugin.reportError(err); }
+    };
+    if (this.renderScope && this.card?.contains(el)) return this.renderScope.registerDomEvent(el, event, guarded, options);
+    return super.registerDomEvent(el, event, guarded, options);
+  }
+
+  wait(ms) {
+    if (this.isDestroyed) return Promise.resolve();
+    return new Promise(resolve => {
+      const timer = window.setTimeout(() => { this.timers.delete(timer); this.waiters.delete(timer); resolve(); }, ms);
+      this.timers.add(timer);
+      this.waiters.set(timer, resolve);
+    });
+  }
+
+  requestTick(force = false) {
+    if (this.isDestroyed || this.tickTimer) return;
+    this.tickTimer = window.setTimeout(() => {
+      this.timers.delete(this.tickTimer);
+      this.tickTimer = null;
+      this.tick(force).catch(err => this.plugin.reportError(err));
+    }, 100);
+    this.timers.add(this.tickTimer);
+  }
+
+  buildShell() {
+    const root = document.body.createDiv({ cls: 'mll5-root' });
+    this.root = root;
+    this.spotlight = root.createDiv({ cls: 'mll5-spotlight' });
+    this.card = root.createDiv({ cls: 'mll5-card' });
+    this.card.setAttribute('dir', 'rtl');
+    this.card.setAttribute('role', 'region');
+    this.card.setAttribute('aria-label', 'مربی یادگیری Markdown');
+    this.overlay = new ExerciseOverlay(this);
+    this.addChild(this.overlay);
+
+    this.resizeObserver = new ResizeObserver(() => this.scheduleReposition());
+    this.resizeObserver.observe(document.body);
+    this.resizeObserver.observe(this.card);
+  }
+
+  bindEvents() {
+    this.registerEvent(this.app.vault.on('create', file => {
+      let changed = false;
+      const contextKey = this.state.stage === 'CONTEXT' ? this.resolveContext()?.key : '';
+      if (file instanceof TFile && file.extension === 'md' && contextKey === 'new-note' && !this.state.createdCandidate) {
+        this.createdWhileWaiting.add(file.path);
+      }
+      if (file instanceof TFolder && contextKey === 'create-folder' && file.parent?.path === '/') {
+        this.state.courseFolderPath = file.path;
+        changed = true;
+      }
+      if (changed) this.persistState().catch(err => this.plugin.reportError(err));
+      this.requestTick(true);
+    }));
+    this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+      const folder = file instanceof TFolder;
+      if (this.createdWhileWaiting.delete(oldPath)) this.createdWhileWaiting.add(file.path);
+      this.state.createdCandidate = remapPath(this.state.createdCandidate, oldPath, file.path, folder);
+      this.state.courseFolderPath = remapPath(this.state.courseFolderPath, oldPath, file.path, folder);
+      if (this.state.exercise) this.state.exercise.notePath = remapPath(this.state.exercise.notePath, oldPath, file.path, folder);
+      for (const key of Object.keys(this.state.bindings)) this.state.bindings[key] = remapPath(this.state.bindings[key], oldPath, file.path, folder);
+      this.persistState().catch(err => this.plugin.reportError(err));
+      this.requestTick(true);
+    }));
+    this.registerEvent(this.app.vault.on('delete', file => {
+      const gone = file.path;
+      const isDeletedPath = path => path === gone || (file instanceof TFolder && path?.startsWith(`${gone}/`));
+      if (isDeletedPath(this.state.createdCandidate)) { this.state.createdCandidate = null; this.state.candidateVerified = false; }
+      if (isDeletedPath(this.state.courseFolderPath)) this.state.courseFolderPath = null;
+      for (const [key, value] of Object.entries(this.state.bindings || {})) {
+        if (isDeletedPath(value)) delete this.state.bindings[key];
+      }
+      this.createdWhileWaiting.delete(gone);
+      if (isDeletedPath(this.state.exercise?.notePath)) this.overlay?.hide();
+      this.persistState().catch(err => this.plugin.reportError(err));
+      this.requestTick(true);
+    }));
+    this.registerEvent(this.app.vault.on('modify', file => {
+      if (file.path === this.state.exercise?.notePath) this.requestTick(true);
+    }));
+    this.registerEvent(this.app.workspace.on('editor-change', (_editor, view) => {
+      if (view.file?.path === this.state.exercise?.notePath) this.requestTick(true);
+    }));
+    this.registerEvent(this.app.workspace.on('file-open', file => {
+      if (file instanceof TFile && this.state.stage === 'CONTEXT' && !this.state.createdCandidate &&
+          this.createdWhileWaiting.has(file.path) && this.resolveContext()?.key === 'new-note') {
+        this.state.createdCandidate = file.path;
+        this.state.candidateVerified = true;
+        this.createdWhileWaiting.clear();
+        this.persistState().catch(err => this.plugin.reportError(err));
+      }
+      this.requestTick(true);
+    }));
+    for (const event of ['active-leaf-change', 'layout-change']) {
+      this.registerEvent(this.app.workspace.on(event, () => this.requestTick(true)));
+    }
+
+
+    this.registerDomEvent(window, 'resize', () => {
+      // Re-score position on a genuine viewport change; do not remain pinned off-screen.
+      this.demoPinnedPosition = null;
+      this.completePinnedPosition = null;
+      this.scheduleReposition();
+    });
+    this.registerDomEvent(document, 'scroll', () => this.scheduleReposition(), true);
+    this.registerDomEvent(document, 'pointermove', e => {
+      this.pointer = { x: e.clientX, y: e.clientY };
+      this.overlay?.updateHover(this.pointer);
+    });
+    this.registerDomEvent(document, 'keyup', () => this.overlay?.refresh());
+    this.registerDomEvent(document, 'click', () => this.requestTick(true));
+  }
+
+  async tick(force = false) {
+    if (this.isDestroyed || !this.state.active || this.isBusy || !this.lesson) return;
+    if (this.tickBusy) { this.tickPending = true; return; }
+    this.tickBusy = true;
+    const lessonId = this.lesson.id;
+    try {
+      if (this.state.stage === 'CONTEXT') {
+        // Some Obsidian versions emit file-open before our create listener completes.
+        // Promote only a path observed by the create event, never an arbitrary active file.
+        if (!this.state.createdCandidate) {
+          const active = getActiveFile(this.app);
+          if (active instanceof TFile && this.createdWhileWaiting.has(active.path)) {
+            this.state.createdCandidate = active.path;
+            this.state.candidateVerified = true;
+            this.createdWhileWaiting.delete(active.path);
+            await this.persistState();
+          }
+        }
+        const ctx = this.resolveContext();
+        const key = JSON.stringify([ctx.done, ctx.key, ctx.text, ctx.detail]);
+        if (ctx.done) {
+          if (this.isRevisitHeld('CONTEXT')) {
+            this.renderHeldContextIfNeeded();
+            return;
+          }
+          this.state.stage = 'DEMO_READY';
+          this.lastContextKey = '';
+          await this.persistState();
+          if (!this.isDestroyed) await this.render();
+          return;
+        }
+        if (key !== this.lastContextKey) { this.lastContextKey = key; await this.renderContext(ctx); }
+        this.updateTarget(ctx.target);
+      } else if (this.state.stage === 'EXERCISE') {
+        const result = await this.validateCurrentExercise();
+        if (this.isDestroyed || this.lesson.id !== lessonId || this.state.stage !== 'EXERCISE') return;
+        this.overlay?.refresh();
+        if (result.complete) {
+          if (this.isRevisitHeld('EXERCISE')) {
+            this.updateExerciseStatus({ next: 'این تمرین قبلاً کامل شده؛ اگر خواستی مرورش کن و بعد «ادامه» را بزن.' });
+            return;
+          }
+          this.completePinnedPosition = this.captureCardPosition();
+          this.state.stage = 'COMPLETE';
+          if (!this.state.completed.includes(lessonId)) this.state.completed.push(lessonId);
+          this.overlay?.hide();
+          await this.persistState();
+          if (!this.isDestroyed) await this.render();
+        } else this.updateExerciseStatus(result);
+      }
+      this.scheduleReposition();
+    } finally {
+      this.tickBusy = false;
+      if (this.tickPending) { this.tickPending = false; this.requestTick(true); }
+    }
+  }
+
+  async render() {
+    if (this.isDestroyed || !this.card || !this.lesson) return;
+    const restoreFocus = this.card.contains(document.activeElement);
+    const scope = this.positionScopeKey();
+    if (this.manualPositionScope && this.manualPositionScope !== scope) {
+      this.manualPosition = null;
+      this.manualPositionScope = null;
+    }
+    if (this.renderedStage && this.renderedStage !== this.state.stage && this.state.stage !== 'COMPLETE') this.completePinnedPosition = null;
+    if (!['DEMO_RUNNING','DEMO_REVIEW'].includes(this.state.stage)) this.demoPinnedPosition = null;
+    this.renderedStage = this.state.stage;
+    this.resetCard();
+    this.card.className = `mll5-card mll5-stage-${this.state.stage.toLowerCase()}`;
+    if (this.state.stage !== 'DEMO_RUNNING') this.demoAnchorRect = null;
+    this.spotlight.removeClass('is-visible');
+    this.updateTarget(null);
+
+    if (this.state.stage === 'QUESTION') this.renderQuestion();
+    else if (this.state.stage === 'CONTEXT') {
+      const ctx = this.resolveContext();
+      if (ctx.done && this.isRevisitHeld('CONTEXT')) this.renderHeldContext();
+      else await this.renderContext(ctx);
+    }
+    else if (this.state.stage === 'DEMO_READY') this.renderDemoReady();
+    else if (this.state.stage === 'DEMO_RUNNING') this.renderDemoRunning();
+    else if (this.state.stage === 'DEMO_REVIEW') await this.renderDemoReview();
+    else if (this.state.stage === 'EXERCISE') await this.renderExercise();
+    else if (this.state.stage === 'COMPLETE') this.renderComplete();
+    else if (this.state.stage === 'FINISHED') this.renderFinished();
+
+    this.card.toggleClass('is-minimized', this.minimized);
+    this.restartCardEntranceAnimation();
+    if (restoreFocus && !this.isDestroyed) this.card.querySelector('.mll5-primary:not([disabled]), .mll5-option:not([disabled]), .mll5-close')?.focus({ preventScroll: true });
+    this.scheduleReposition();
+  }
+
+
+  renderTop(label) {
+    const top = this.card.createDiv({ cls: 'mll5-top mll5-drag-handle', attr: { title: 'برای جابه‌جایی مربی، این نوار را بکش' } });
+    const meta = top.createDiv({ cls: 'mll5-top-meta' });
+    const mascot = meta.createDiv({ cls: 'mll5-mascot', attr: { 'aria-hidden': 'true' } });
+    mascot.createEl('img', { cls: 'mll5-mascot-img', attr: { src: MLL_COACH_LOGO_DATA_URL, alt: '' } });
+    const kickerWrap = meta.createDiv({ cls: 'mll5-kicker-wrap' });
+    const grip = kickerWrap.createSpan({ cls: 'mll5-grip', attr: { 'aria-hidden': 'true' } });
+    try { setIcon(grip, 'grip-horizontal'); } catch (_) { grip.setText('⋮⋮'); }
+    kickerWrap.createDiv({ cls: 'mll5-kicker', text: label });
+    kickerWrap.createDiv({ cls: 'mll5-kicker-sub', text: 'مربی تعاملی Markdown' });
+    meta.createDiv({ cls: 'mll5-count', text: `${this.state.lessonIndex + 1} از ${this.lessons.length}` });
+    this.registerDomEvent(top, 'pointerdown', event => this.beginCoachDrag(event, top));
+
+    const actions = top.createDiv({ cls: 'mll5-top-actions' });
+    if (this.canGoBack()) {
+      const back = actions.createEl('button', { cls: 'mll5-nav-icon', attr: { type: 'button', 'aria-label': 'برگشت کامل به مرحلهٔ قبل', title: 'مرحلهٔ قبل' } });
+      try { setIcon(back, 'arrow-right'); } catch (_) { back.setText('↩'); }
+      this.registerDomEvent(back, 'click', () => this.goBack());
+    }
+    const minimize = actions.createEl('button', { cls: 'mll5-nav-icon', attr: { type: 'button', 'aria-label': 'کوچک یا بزرگ کردن مربی', 'aria-expanded': String(!this.minimized), title: 'کوچک / بزرگ' } });
+    minimize.setText(this.minimized ? '+' : '−');
+    this.registerDomEvent(minimize, 'click', () => {
+      this.minimized = !this.minimized;
+      this.card.toggleClass('is-minimized', this.minimized);
+      minimize.setText(this.minimized ? '+' : '−');
+      minimize.setAttribute('aria-expanded', String(!this.minimized));
+      this.scheduleReposition();
+    });
+    const close = actions.createEl('button', { cls: 'mll5-nav-icon mll5-close', attr: { type: 'button', 'aria-label': 'بستن آموزش؛ پیشرفت حفظ می‌شود', title: 'بستن آموزش؛ پیشرفت حفظ می‌شود' } });
+    close.setText('×');
+    this.registerDomEvent(close, 'click', () => this.plugin.stop(true));
+
+    const count = this.state.completed.length;
+    const progress = this.card.createDiv({ cls: 'mll5-progress', attr: { role: 'progressbar', 'aria-label': 'درس‌های تکمیل‌شده', 'aria-valuenow': String(count), 'aria-valuemin': '0', 'aria-valuemax': String(this.lessons.length) } });
+    progress.createDiv({ cls: 'mll5-progress-fill', attr: { style: `width:${count / this.lessons.length * 100}%` } });
+  }
+
+  positionScopeKey() {
+    return `${this.lesson?.id || 'none'}:${this.state.stage}`;
+  }
+
+  captureCardPosition() {
+    if (!this.card?.isConnected) return null;
+    const r = this.card.getBoundingClientRect();
+    return isRectVisible(r) ? { left: r.left, top: r.top, scope: this.positionScopeKey() } : null;
+  }
+
+  beginCoachDrag(event, handle) {
+    if (event.button !== 0 || event.target.closest('button, a, input, select, textarea')) return;
+    this.dragCleanup?.();
+    const rect = this.card.getBoundingClientRect();
+    this.dragState = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startLeft: rect.left, startTop: rect.top };
+    this.manualPositionScope = this.positionScopeKey();
+    this.manualPosition = { left: rect.left, top: rect.top };
+    this.completePinnedPosition = null;
+    this.demoPinnedPosition = null;
+    this.card.addClass('is-dragging');
+    handle.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+
+    const move = e => {
+      if (!this.dragState || e.pointerId !== this.dragState.pointerId) return;
+      const cardRect = this.card.getBoundingClientRect();
+      const left = clamp(this.dragState.startLeft + e.clientX - this.dragState.startX, 8, Math.max(8, window.innerWidth - cardRect.width - 8));
+      const top = clamp(this.dragState.startTop + e.clientY - this.dragState.startY, 8, Math.max(8, window.innerHeight - cardRect.height - 8));
+      this.manualPosition = { left, top };
+      this.card.style.left = `${left}px`;
+      this.card.style.top = `${top}px`;
+      this.card.dataset.placement = 'manual';
+      this.lastCardPosition = { left, top };
+    };
+    const cleanupDrag = () => {
+      this.dragState = null;
+      this.card?.removeClass('is-dragging');
+      document.removeEventListener('pointermove', move, true);
+      document.removeEventListener('pointerup', end, true);
+      document.removeEventListener('pointercancel', end, true);
+      this.dragCleanup = null;
+    };
+    const end = e => {
+      if (!this.dragState || e.pointerId !== this.dragState.pointerId) return;
+      try { handle.releasePointerCapture?.(e.pointerId); } catch (_) {}
+      cleanupDrag();
+    };
+    this.dragCleanup = cleanupDrag;
+    document.addEventListener('pointermove', move, true);
+    document.addEventListener('pointerup', end, true);
+    document.addEventListener('pointercancel', end, true);
+  }
+
+  restartCardEntranceAnimation() {
+    if (!this.card || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    this.card.removeClass('mll5-animate-in');
+    void this.card.offsetWidth;
+    this.card.addClass('mll5-animate-in');
+  }
+
+  isRevisitHeld(stage = this.state.stage) {
+    return !!this.revisitHold && this.revisitHold.lessonId === this.lesson?.id && this.revisitHold.stage === stage;
+  }
+
+  holdCurrentStageAfterBack() {
+    this.revisitHold = { lessonId: this.lesson?.id, stage: this.state.stage };
+  }
+
+  clearRevisitHold() { this.revisitHold = null; }
+
+  renderHeldContextIfNeeded() {
+    if (this.state.stage === 'CONTEXT' && this.isRevisitHeld('CONTEXT')) this.renderHeldContext();
+  }
+
+  renderHeldContext() {
+    this.resetCard();
+    this.card.className = 'mll5-card mll5-stage-context';
+    this.renderTop('مرور مرحله');
+    this.card.createEl('h2', { text: 'این قدم قبلاً انجام شده' });
+    this.card.createEl('p', { cls: 'mll5-short', text: 'برگشتی تا این بخش را مرور کنی. وقتی آماده‌ای، خودت ادامه بده.' });
+    const next = this.card.createEl('button', { cls: 'mll5-primary', text: 'ادامه', attr: { type: 'button' } });
+    this.registerDomEvent(next, 'click', async () => {
+      this.clearRevisitHold();
+      this.state.stage = 'DEMO_READY';
+      await this.persistState();
+      if (!this.isDestroyed) await this.render();
+    });
+    this.updateTarget(null);
+  }
+
+  canGoBack() {
+    return !(this.state.lessonIndex === 0 && this.state.stage === 'QUESTION');
+  }
+
+  async goBack() {
+    if ((this.isBusy && this.state.stage !== 'DEMO_RUNNING') || this.isDestroyed || !this.state.active || !this.canGoBack()) return;
+    const alreadyBusy = this.isBusy;
+    if (!alreadyBusy) this.isBusy = true;
+    try {
+      if (this.state.stage === 'DEMO_RUNNING') {
+        this.demoAbort = true;
+        this.demoPaused = false;
+        this.fastForwardDemo = false;
+        this.state.stage = 'DEMO_READY';
+      } else if (this.state.stage === 'FINISHED') {
+        this.state.lessonIndex = Math.max(0, this.lessons.length - 1);
+        this.state.stage = 'COMPLETE';
+      } else if (this.state.stage === 'COMPLETE') {
+        // Reviewing a previous stage must not erase completion or immediately auto-forward.
+        this.state.stage = this.state.exercise?.lessonId === this.lesson.id ? 'EXERCISE' : (this.state.demoDone[this.lesson.id] ? 'DEMO_REVIEW' : 'DEMO_READY');
+      } else if (this.state.stage === 'EXERCISE') {
+        this.overlay?.hide();
+        this.state.stage = this.state.demoDone[this.lesson.id] ? 'DEMO_REVIEW' : 'DEMO_READY';
+      } else if (this.state.stage === 'DEMO_REVIEW') {
+        this.state.stage = 'DEMO_READY';
+      } else if (this.state.stage === 'DEMO_READY' || this.state.stage === 'CONTEXT') {
+        this.state.stage = 'QUESTION';
+      } else if (this.state.stage === 'QUESTION' && this.state.lessonIndex > 0) {
+        this.state.lessonIndex -= 1;
+        const prev = this.lessons[this.state.lessonIndex];
+        this.state.stage = this.state.completed.includes(prev.id) ? 'COMPLETE' : 'QUESTION';
+        this.state.createdCandidate = null;
+        this.state.candidateVerified = false;
+        if (this.state.exercise?.lessonId !== prev.id) this.state.exercise = null;
+      }
+      if (this.state.stage !== 'DEMO_READY') this.demoAbort = false;
+      this.holdCurrentStageAfterBack();
+      await this.persistState();
+      if (!this.isDestroyed) await this.render();
+    } finally { if (!alreadyBusy) this.isBusy = false; }
+  }
+
+
+  renderQuestion() {
+    const l = this.lesson;
+    this.renderTop('آماده شو');
+    if (this.state.lessonIndex === 0 && !this.state.completed.length) {
+      const welcome = this.card.createDiv({ cls: 'mll5-welcome' });
+      welcome.createDiv({ cls: 'mll5-welcome-emblem', text: '✦', attr: { 'aria-hidden': 'true' } });
+      welcome.createDiv({ cls: 'mll5-welcome-eyebrow', text: 'به کارگاه یادگیری خوش آمدی' });
+      welcome.createEl('p', { text: '۱۵ قدم کوتاه؛ هر بار فقط یک کار.' });
+    }
+    this.card.createEl('h2', { text: l.title });
+    this.card.createEl('p', { cls: 'mll5-overview', text: l.overview || l.explain || '' });
+    const check = this.card.createDiv({ cls: 'mll5-quick-check' });
+    check.createDiv({ cls: 'mll5-quick-check-label', text: 'یک سؤال کوتاه' });
+    check.createEl('p', { cls: 'mll5-quick-check-question', text: l.question.q });
+    const options = this.card.createDiv({ cls: 'mll5-options' });
+    const selected = this.state.answers[l.id];
+    const answered = l.question.options.some(opt => opt.id === selected && opt.correct);
+    l.question.options.forEach(opt => {
+      const btn = options.createEl('button', { cls: 'mll5-option', text: opt.label, attr: { type: 'button' } });
+      if (selected === opt.id) btn.addClass(opt.correct ? 'is-correct' : 'is-wrong');
+      btn.disabled = answered;
+      this.registerDomEvent(btn, 'click', async () => {
+        if (this.isBusy || this.state.stage !== 'QUESTION') return;
+        this.isBusy = true;
+        try {
+          this.state.answers[l.id] = opt.id;
+          await this.persistState();
+          if (this.isDestroyed) return;
+          await this.render();
+          this.showInlineFeedback(opt.correct ? l.question.feedback : opt.feedback || 'یک بار دیگر از زاویهٔ کاربرد به سؤال نگاه کن.', opt.correct);
+        } finally { this.isBusy = false; }
+      });
+    });
+    this.card.createDiv({ cls: 'mll5-inline-feedback', attr: { 'aria-live': 'polite' } });
+    if (answered) {
+      this.showInlineFeedback(l.question.feedback, true);
+      const next = this.card.createEl('button', { cls: 'mll5-primary', text: 'ادامه', attr: { type: 'button' } });
+      this.registerDomEvent(next, 'click', () => this.continueQuestion());
+    } else this.renderAssistButton('پاسخ را نشان بده', 'question');
+  }
+
+  async continueQuestion() {
+    if (this.isBusy || this.state.stage !== 'QUESTION') return;
+    const l = this.lesson;
+    if (!l.question.options.some(opt => opt.correct && opt.id === this.state.answers[l.id])) return;
+    this.clearRevisitHold();
+    this.isBusy = true;
+    try {
+      if (l.questionOnly) {
+        if (!this.state.completed.includes(l.id)) this.state.completed.push(l.id);
+        this.state.lessonIndex = Math.min(this.state.lessonIndex + 1, this.lessons.length - 1);
+        this.state.stage = 'QUESTION';
+        this.state.createdCandidate = null;
+        this.state.candidateVerified = false;
+      } else this.state.stage = 'CONTEXT';
+      await this.persistState();
+      if (!this.isDestroyed) await this.render();
+    } finally { this.isBusy = false; }
+  }
+
+  renderAssistButton(label, mode) {
+    const wrap = this.card.createDiv({ cls: 'mll5-assist-wrap' });
+    const btn = wrap.createEl('button', { cls: 'mll5-assist', attr: { type: 'button' } });
+    const icon = btn.createSpan({ cls: 'mll5-assist-icon' });
+    try { setIcon(icon, mode === 'fast-forward' ? 'fast-forward' : 'mouse-pointer-click'); } catch (_) {}
+    btn.createSpan({ text: label });
+    btn.disabled = this.assistBusy;
+    this.registerDomEvent(btn, 'click', async () => {
+      if (this.assistBusy) return;
+      this.assistBusy = true;
+      btn.disabled = true;
+      btn.addClass('is-busy');
+      try { await this.assistCurrentStep(mode); }
+      catch (err) {
+        console.error('[MLL v5.1] assist error', err);
+        new Notice('نتوانستم این گام را خودکار انجام بدهم؛ می‌توانی خودت ادامه بدهی.');
+      }
+      finally {
+        this.assistBusy = false;
+        if (btn.isConnected) { btn.disabled = false; btn.removeClass('is-busy'); }
+      }
+    });
+  }
+
+  async assistCurrentStep(mode) {
+    if (!this.lesson || !this.state.active) return;
+    if (mode === 'question' || this.state.stage === 'QUESTION') return this.assistQuestion();
+    if (mode === 'context' || this.state.stage === 'CONTEXT') return this.assistContext(this.resolveContext());
+    if (mode === 'demo' || this.state.stage === 'DEMO_READY') {
+      await this.markAssisted('demo');
+      return this.runDemo();
+    }
+    if (mode === 'fast-forward' || this.state.stage === 'DEMO_RUNNING') {
+      this.fastForwardDemo = true;
+      await this.markAssisted('demo-fast-forward');
+      this.setDemoHint('»', 'نمونه را سریع‌تر کامل می‌کنم.');
+      return;
+    }
+    if (mode === 'exercise' || this.state.stage === 'EXERCISE') return this.assistExercise();
+  }
+
+  async assistQuestion() {
+    if (this.isBusy || this.state.stage !== 'QUESTION') return;
+    const correct = this.lesson.question.options.find(option => option.correct);
+    if (!correct) return;
+    this.isBusy = true;
+    try {
+      this.state.answers[this.lesson.id] = correct.id;
+      await this.markAssisted('question');
+      await this.persistState();
+      if (!this.isDestroyed) await this.render();
+    } finally { this.isBusy = false; }
+  }
+
+  async assistContext(ctx) {
+    if (!ctx || ctx.done) {
+      this.state.stage = 'DEMO_READY';
+      await this.persistState();
+      await this.render();
+      return;
+    }
+    await this.markAssisted(`context:${ctx.key}`);
+    await this.persistState();
+    if (this.isDestroyed || !this.state.active) return;
+    const key = ctx.key || '';
+
+    if (key === 'open-left-sidebar') {
+      await this.openLeftSidebar();
+    } else if (key === 'show-file-explorer' || key === 'open-explorer') {
+      await this.openFileExplorer();
+    } else if (key === 'create-folder') {
+      if (!this.getCourseFolderPath()) {
+        await this.app.vault.createFolder(COURSE_FOLDER);
+        this.state.courseFolderPath = COURSE_FOLDER;
+      }
+    } else if (key === 'new-note') {
+      await this.createUntitledCandidate();
+    } else if (key === 'rename-note') {
+      await this.renameCandidateForLesson();
+    } else if (key === 'move-note') {
+      await this.moveCandidateToCourseFolder();
+    } else if (key === 'open-target-note' || key.startsWith('open:')) {
+      const path = key.startsWith('open:') ? key.slice(5) : this.resolveBoundPath(this.lesson.notePath);
+      await this.openNotePath(path);
+    } else if (key === 'edit-mode') {
+      await this.ensureEditMode();
+    } else if (key === 'missing-seed') {
+      const seeded = await ensureSeedNotes(this.app, this.getCourseFolderPath() || COURSE_FOLDER, () => !this.isDestroyed);
+      Object.assign(this.state.bindings, seeded);
+    } else {
+      new Notice('برای این گام اقدام خودکار ایمن تعریف نشده است؛ لطفاً خودت آن را انجام بده.');
+    }
+
+    await this.wait(120);
+    await this.tick(true);
+  }
+
+  async openLeftSidebar() {
+    if (isLeftSidebarOpen()) return;
+    if (this.app.workspace.leftSplit?.expand) { this.app.workspace.leftSplit.expand(); return; }
+    const toggle = findLeftSidebarToggle(true);
+    if (toggle instanceof HTMLElement && typeof toggle.click === 'function') {
+      toggle.click();
+      await this.wait(240);
+    }
+  }
+
+  async openFileExplorer() {
+    if (findVisibleFileExplorer()) return;
+    if (!isLeftSidebarOpen()) {
+      await this.openLeftSidebar();
+      if (this.isDestroyed || !isLeftSidebarOpen()) return;
+    }
+    const opener = findFileExplorerOpener();
+    if (opener instanceof HTMLElement && typeof opener.click === 'function') {
+      opener.click();
+      await this.wait(260);
+      if (this.isDestroyed || findVisibleFileExplorer()) return;
+    }
+    try {
+      const leaves = this.app.workspace.getLeavesOfType?.('file-explorer') || [];
+      if (leaves.length && this.app.workspace.revealLeaf) {
+        await this.app.workspace.revealLeaf(leaves[0]);
+        return;
+      }
+      const leaf = this.app.workspace.getLeftLeaf?.(false);
+      if (leaf?.setViewState) {
+        await leaf.setViewState({ type: 'file-explorer', active: true });
+        if (this.app.workspace.revealLeaf) await this.app.workspace.revealLeaf(leaf);
+      }
+    } catch (err) { console.debug('[MLL v5.2] open explorer fallback failed', err); }
+  }
+
+  getCourseFolderPath() {
+    const saved = this.state.courseFolderPath;
+    if (saved && this.app.vault.getAbstractFileByPath(saved) instanceof TFolder) return saved;
+    const exact = this.app.vault.getAbstractFileByPath(COURSE_FOLDER);
+    if (exact instanceof TFolder) { this.state.courseFolderPath = exact.path; return exact.path; }
+    const flexible = findFlexibleFolder(this.app, COURSE_FOLDER);
+    if (flexible) { this.state.courseFolderPath = flexible.path; return flexible.path; }
+    return null;
+  }
+
+  resolveBoundPath(canonicalPath) {
+    if (!canonicalPath) return null;
+    const bound = this.state.bindings?.[canonicalPath];
+    if (bound && this.app.vault.getAbstractFileByPath(bound) instanceof TFile) return bound;
+    const base = canonicalPath?.split('/').pop()?.replace(/\.md$/i, '');
+    const folderPath = this.getCourseFolderPath();
+    const scopedPath = folderPath ? `${folderPath}/${canonicalPath.split('/').pop()}` : canonicalPath;
+    if (this.app.vault.getAbstractFileByPath(scopedPath) instanceof TFile) return scopedPath;
+    const flexible = base ? findFlexibleFile(this.app, base, folderPath) : null;
+    if (flexible) {
+      if (!this.state.bindings) this.state.bindings = {};
+      this.state.bindings[canonicalPath] = flexible.path;
+      return flexible.path;
+    }
+    return canonicalPath;
+  }
+
+  bindCanonical(canonicalPath, actualPath) {
+    if (!canonicalPath || !actualPath) return;
+    if (!this.state.bindings) this.state.bindings = {};
+    this.state.bindings[canonicalPath] = actualPath;
+  }
+
+  // Only files created while this tutorial step was active may become candidates.
+  // Never infer ownership from a filename, location, or whichever note happens to be active.
+  getCreationCandidateFile() {
+    const path = this.state.createdCandidate;
+    const file = path ? this.app.vault.getAbstractFileByPath(path) : null;
+    return this.state.candidateVerified === true && file instanceof TFile && file.extension === 'md' ? file : null;
+  }
+
+  desiredTargetInfo() {
+    if (this.lesson.context === 'CREATE_FIRST_NOTE') return { path: NOTES.structure, base: 'آموزش 01 - ساختار متن' };
+    if (this.lesson.context === 'CREATE_FINAL_NOTE') return { path: NOTES.final, base: 'سؤال‌های مرور من' };
+    return { path: this.lesson.notePath, base: this.lesson.notePath?.split('/').pop()?.replace(/\.md$/i, '') || 'یادداشت' };
+  }
+
+  async createUntitledCandidate() {
+    let n = 0, path;
+    do {
+      const name = n === 0 ? 'بدون نام.md' : `بدون نام ${n + 1}.md`;
+      path = name;
+      n += 1;
+    } while (this.app.vault.getAbstractFileByPath(path));
+    const file = await this.app.vault.create(path, '');
+    this.state.createdCandidate = file.path;
+    this.state.candidateVerified = true;
+    await this.persistState();
+    if (!this.isDestroyed) await this.app.workspace.getLeaf(false).openFile(file);
+  }
+
+  async renameCandidateForLesson() {
+    const info = this.desiredTargetInfo();
+    const candidate = this.getCreationCandidateFile();
+    if (!(candidate instanceof TFile)) { new Notice('Note مربوط به این مرحله پیدا نشد. Note تازه را فعال کن و دوباره بزن.'); return; }
+    const parent = candidate.parent?.path && candidate.parent.path !== '/' ? `${candidate.parent.path}/` : '';
+    const newPath = `${parent}${info.base}.md`;
+    if (candidate.path === newPath) return;
+    if (this.app.vault.getAbstractFileByPath(newPath)) { new Notice('یادداشتی با این نام وجود دارد؛ نام دیگری انتخاب کن.'); return; }
+    if (this.app.fileManager?.renameFile) await this.app.fileManager.renameFile(candidate, newPath);
+    else if (this.app.vault.rename) await this.app.vault.rename(candidate, newPath);
+    this.state.createdCandidate = newPath;
+    await this.persistState();
+  }
+
+  async moveCandidateToCourseFolder() {
+    const info = this.desiredTargetInfo();
+    const candidate = this.getCreationCandidateFile();
+    if (!(candidate instanceof TFile)) { new Notice('Note مربوط به این مرحله پیدا نشد. Note تازه را فعال کن و دوباره بزن.'); return; }
+    let folderPath = this.getCourseFolderPath();
+    if (!folderPath) {
+      await this.app.vault.createFolder(COURSE_FOLDER);
+      folderPath = COURSE_FOLDER;
+      this.state.courseFolderPath = folderPath;
+    }
+    if (this.isDestroyed || !this.state.active) return;
+    const destination = `${folderPath}/${candidate.name}`;
+    if (candidate.path !== destination && this.app.vault.getAbstractFileByPath(destination)) { new Notice('در پوشهٔ تمرین یادداشتی با این نام وجود دارد. نام را تغییر بده.'); return; }
+    if (candidate.path !== destination) {
+      if (this.app.fileManager?.renameFile) await this.app.fileManager.renameFile(candidate, destination);
+      else if (this.app.vault.rename) await this.app.vault.rename(candidate, destination);
+      this.state.createdCandidate = destination;
+    }
+    this.bindCanonical(info.path, this.state.createdCandidate || destination);
+    await this.persistState();
+    const movedPath = this.state.createdCandidate || destination;
+    if (!this.isDestroyed && getActiveFile(this.app)?.path !== movedPath) await this.openNotePath(movedPath);
+  }
+
+  async openNotePath(path) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) return;
+    const leaf = this.app.workspace.getLeaf(false);
+    await leaf.openFile(file);
+    try { this.app.workspace.setActiveLeaf?.(leaf, { focus: true }); } catch (_) {}
+  }
+
+  async ensureEditMode() {
+    const view = getActiveMarkdownView(this.app);
+    if (!view || view.getMode() === 'source') return;
+    await view.leaf.setViewState({ ...view.leaf.getViewState(), state: { ...view.getState(), mode: 'source' } });
+    if (!this.isDestroyed) view.editor?.focus();
+  }
+
+  async assistExercise() {
+    if (this.isBusy || this.isDestroyed) return;
+    const l = this.lesson, ex = this.state.exercise;
+    const view = getActiveMarkdownView(this.app);
+    if (!ex || ex.lessonId !== l.id || view?.file?.path !== ex.notePath || view.getMode() !== 'source') {
+      new Notice('برای افزودن نمونه، یادداشت تمرین را در حالت ویرایش باز کن.'); return;
+    }
+    const region = locateExercise(view.editor.getValue(), ex);
+    if (!region.valid) { new Notice('محدودهٔ تمرین پیدا نشد؛ از «فضای تمرین تازه» استفاده کن.'); return; }
+    const sample = getAssistExerciseText(l.id);
+    if (!sample) return;
+    const at = view.editor.offsetToPos(region.end);
+    const hasFollowingSection = region.end < view.editor.getValue().length;
+    const prefix = region.text.trim() ? (region.text.endsWith('\n') ? '\n' : '\n\n') : '';
+    view.editor.replaceRange(prefix + sample + (hasFollowingSection ? '\n\n' : ''), at);
+    await this.markAssisted('exercise');
+    await this.persistState();
+    this.requestTick(true);
+  }
+
+  async markAssisted(kind) {
+    const id = this.lesson?.id || 'unknown';
+    if (!this.state.assisted) this.state.assisted = {};
+    if (!Array.isArray(this.state.assisted[id])) this.state.assisted[id] = [];
+    if (!this.state.assisted[id].includes(kind)) this.state.assisted[id].push(kind);
+  }
+
+  showInlineFeedback(text, good) {
+    const el = this.card.querySelector('.mll5-inline-feedback');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = `mll5-inline-feedback ${good ? 'is-good' : 'is-soft'}`;
+  }
+
+  async renderContext(ctx) {
+    if (this.isDestroyed || !this.card) return;
+    this.resetCard();
+    this.card.className = 'mll5-card mll5-stage-context';
+    this.card.toggleClass('is-minimized', this.minimized);
+    this.lastContextKey = JSON.stringify([ctx.done, ctx.key, ctx.text, ctx.detail]);
+    this.renderTop('یک قدم');
+    this.card.createEl('h2', { text: ctx.title || 'محیط را آماده کن' });
+    const action = this.card.createDiv({ cls: 'mll5-one-action' });
+    action.createDiv({ cls: 'mll5-action-icon', text: '→' });
+    action.createDiv({ cls: 'mll5-action-text', text: ctx.text });
+    if (ctx.detail) this.card.createDiv({ cls: 'mll5-note', text: ctx.detail });
+    this.renderAssistButton('این گام را برایم انجام بده', 'context');
+    this.updateTarget(ctx.target);
+  }
+
+  renderDemoReady() {
+    const l = this.lesson;
+    this.renderTop('نگاه کن');
+    this.card.createEl('h2', { text: l.title });
+    this.card.createEl('p', { cls: 'mll5-short', text: l.explain });
+    if (l.syntaxFacts?.length) {
+      const facts = this.card.createDiv({ cls: 'mll5-syntax-facts' });
+      l.syntaxFacts.slice(0, 3).forEach(f => {
+        const row = facts.createDiv({ cls: 'mll5-syntax-row' });
+        row.createEl('code', { text: f.token });
+        row.createSpan({ text: f.meaning });
+      });
+    }
+    const btn = this.card.createEl('button', { cls: 'mll5-primary', text: l.demoLabel || 'نمونه را ببین', attr: { type: 'button' } });
+    this.registerDomEvent(btn, 'click', () => this.runDemo());
+    const practice = this.card.createEl('button', { cls: 'mll5-help', text: 'خودم از حافظه تمرین می‌کنم', attr: { type: 'button' } });
+    this.registerDomEvent(practice, 'click', () => this.insertExercise(false));
+    this.card.createDiv({ cls: 'mll5-note', text: 'نمونه ابتدا اینجا نمایش داده می‌شود؛ افزودن آن به یادداشت با انتخاب توست.' });
+    this.updateTarget(findActiveEditor());
+  }
+
+  renderDemoRunning() {
+    this.renderTop('نگاه کن');
+    this.card.createEl('h2', { text: 'علامت‌ها را دنبال کن' });
+    this.demoHintEl = this.card.createDiv({ cls: 'mll5-demo-hint', attr: { 'aria-live': 'polite' } });
+    this.demoHintEl.createEl('code', { text: '…' });
+    this.demoHintEl.createSpan({ text: 'Syntax آهسته‌تر نوشته می‌شود؛ به علامت‌ها نگاه کن.' });
+    const panels = this.card.createDiv({ cls: 'mll5-demo-panels' });
+    const sourcePanel = panels.createDiv({ cls: 'mll5-panel mll5-panel-source' });
+    sourcePanel.createDiv({ cls: 'mll5-panel-title', text: 'Markdown' });
+    this.demoSourceEl = sourcePanel.createEl('pre', { cls: 'mll5-demo-source', attr: { dir: 'auto', tabindex: '0', 'aria-label': 'متن Markdown نمونه' } });
+    this.demoPreviewEl = panels.createDiv({ cls: 'mll5-demo-preview mll5-panel mll5-panel-preview' });
+    this.demoPreviewEl.createDiv({ cls: 'mll5-panel-title mll5-demo-preview-title', text: 'پیش‌نمایش' });
+    this.demoPreviewEl.createDiv({ cls: 'mll5-demo-preview-body' });
+    const controls = this.card.createDiv({ cls: 'mll5-demo-controls' });
+    const pause = controls.createEl('button', { cls: 'mll5-demo-control', text: this.demoPaused ? 'ادامه' : 'توقف', attr: { type: 'button' } });
+    const skip = controls.createEl('button', { cls: 'mll5-demo-control', text: 'نمایش کامل', attr: { type: 'button' } });
+    this.registerDomEvent(pause, 'click', () => {
+      this.demoPaused = !this.demoPaused;
+      pause.setText(this.demoPaused ? 'ادامه' : 'توقف');
+    });
+    this.registerDomEvent(skip, 'click', async () => {
+      this.fastForwardDemo = true;
+      this.demoPaused = false;
+      await this.markAssisted('demo-fast-forward');
+      this.setDemoHint('»', 'باقی نمونه را یک‌جا کامل می‌کنم.');
+    });
+    this.updateTarget(null);
+  }
+
+  setDemoHint(token, meaning) {
+    if (!this.demoHintEl) return;
+    this.demoHintEl.empty();
+    if (token) this.demoHintEl.createEl('code', { text: token });
+    this.demoHintEl.createSpan({ text: meaning || 'به شکل ساخته‌شدن Markdown نگاه کن.' });
+  }
+
+  // Render at semantic segment boundaries, not every character (avoids flicker and heavy DOM work).
+  async updateLiveDemoPreview(markdown) {
+    const preview = this.demoPreviewEl;
+    const body = preview?.querySelector('.mll5-demo-preview-body');
+    if (!(body instanceof HTMLElement) || !markdown?.trim()) return;
+    const epoch = ++this.livePreviewEpoch;
+    body.empty();
+    try {
+      await MarkdownRenderer.render(this.app, markdown, body, this.resolveBoundPath(this.lesson.notePath) || '', this.renderScope);
+      if (epoch !== this.livePreviewEpoch || this.isDestroyed || !body.isConnected) return;
+      preview.addClass('is-visible');
+    } catch (_) {
+      if (epoch === this.livePreviewEpoch && body.isConnected) { body.setText(markdown); preview.addClass('is-visible'); }
+    }
+  }
+
+  async showDemoPreview() {
+    const markdown = this.lesson.demo.filter(seg => seg.kind !== 'pause').map(seg => seg.text || '').join('');
+    if (!markdown || !this.demoPreviewEl) return;
+    const body = this.demoPreviewEl.querySelector('.mll5-demo-preview-body');
+    if (!(body instanceof HTMLElement)) return;
+    body.empty?.();
+    try {
+      await MarkdownRenderer.render(this.app, markdown, body, this.resolveBoundPath(this.lesson.notePath) || '', this.renderScope);
+      if (this.isDestroyed || !body.isConnected) return;
+      this.demoPreviewEl.addClass('is-visible');
+      this.scheduleReposition();
+    } catch (_) { body.setText(markdown); this.demoPreviewEl?.addClass('is-visible'); }
+  }
+
+  updateDemoAnchor() {
+    this.scheduleReposition();
+  }
+
+  async waitForDemoResume() {
+    while (this.demoPaused && !this.fastForwardDemo && this.state.active && this.state.stage === 'DEMO_RUNNING' && !this.isDestroyed) {
+      await this.wait(80);
+    }
+  }
+
+  async renderExercise() {
+    const l = this.lesson;
+    this.renderTop('حالا تو');
+    this.card.createEl('h2', { text: l.exerciseTitle || 'همین کار را خودت انجام بده' });
+    this.card.createEl('p', { cls: 'mll5-short', text: l.task });
+    const status = this.card.createDiv({ cls: 'mll5-exercise-status', attr: { 'aria-live': 'polite' } });
+    const result = await this.validateCurrentExercise();
+    if (this.isDestroyed || !status.isConnected) return;
+    status.setText(this.isRevisitHeld('EXERCISE') && result.complete
+      ? 'این تمرین قبلاً کامل شده؛ می‌توانی مرورش کنی یا خودت ادامه بدهی.'
+      : (result.next || 'در همان فضای مشخص‌شده بنویس.'));
+    if (this.isRevisitHeld('EXERCISE') && result.complete) {
+      const continueBtn = this.card.createEl('button', { cls: 'mll5-primary', text: 'ادامه', attr: { type: 'button' } });
+      this.registerDomEvent(continueBtn, 'click', async () => {
+        this.clearRevisitHold();
+        if (!this.state.completed.includes(this.lesson.id)) this.state.completed.push(this.lesson.id);
+        this.state.stage = 'COMPLETE';
+        await this.persistState();
+        if (!this.isDestroyed) await this.render();
+      });
+    }
+    const help = this.card.createEl('button', { cls: 'mll5-help', text: 'اگر گیر کردم', attr: { type: 'button' } });
+    this.registerDomEvent(help, 'click', async () => {
+      await this.markAssisted('hint');
+      await this.persistState();
+      if (this.isDestroyed) return;
+      const guide = getHelpGuide(l);
+      const box = document.createElement('div');
+      box.className = 'mll5-help-text';
+      const title = document.createElement('strong');
+      title.textContent = 'این را تایپ کن:';
+      box.appendChild(title);
+      const text = document.createElement('p');
+      text.textContent = guide.text;
+      box.appendChild(text);
+      if (guide.example) {
+        const code = document.createElement('code');
+        code.textContent = guide.example;
+        box.appendChild(code);
+      }
+      help.replaceWith(box);
+      this.scheduleReposition();
+    });
+    this.renderAssistButton('یک نمونه برایم بنویس', 'exercise');
+    const open = this.card.createEl('button', { cls: 'mll5-help', text: 'باز کردن یادداشت تمرین', attr: { type: 'button' } });
+    this.registerDomEvent(open, 'click', async () => { await this.openNotePath(this.state.exercise.notePath); if (!this.isDestroyed) await this.ensureEditMode(); });
+    const fresh = this.card.createEl('button', { cls: 'mll5-help', text: 'فضای تمرین تازه', attr: { type: 'button' } });
+    this.registerDomEvent(fresh, 'click', () => this.insertExercise(false));
+    this.overlay?.showForCurrentExercise();
+    this.updateTarget(this.overlay?.getProtectedElement() || findActiveEditor());
+  }
+
+  updateExerciseStatus(result) {
+    const el = this.card?.querySelector('.mll5-exercise-status');
+    if (el && result?.next) el.textContent = result.next;
+  }
+
+  renderComplete() {
+    this.renderTop('عالیه!');
+    if (!this.celebratedLessons.has(this.lesson.id)) {
+      this.celebratedLessons.add(this.lesson.id);
+      this.launchConfetti(false);
+    }
+    const badge = this.card.createDiv({ cls: 'mll5-success-eyebrow', text: 'یک قدم جلوتر' });
+    const box = this.card.createDiv({ cls: 'mll5-success' });
+    const icon = box.createDiv({ cls: 'mll5-success-icon' }); setIcon(icon, 'check');
+    box.createDiv({ cls: 'mll5-success-text', text: this.state.assisted[this.lesson.id]?.includes('exercise') ? 'ساختار نمونه درست است. این تمرین با کمک انجام شد؛ برای سنجش یادگیری، یک بار هم از حافظه تکرارش کن.' : this.lesson.success || 'ساختار درست است؛ معنای نوشته‌ات را هم خودت بررسی کن.' });
+    const next = this.card.createEl('button', { cls: 'mll5-primary', text: 'ادامه', attr: { type: 'button' } });
+    this.registerDomEvent(next, 'click', () => this.advanceAfterSuccess());
+    const retry = this.card.createEl('button', { cls: 'mll5-help', text: 'دوباره از حافظه تمرین می‌کنم', attr: { type: 'button' } });
+    this.registerDomEvent(retry, 'click', () => this.insertExercise(false, true));
+  }
+
+  renderFinished() {
+    this.resetCard();
+    this.card.className = 'mll5-card mll5-finish mll5-finish-screen';
+    if (!this.finishCelebrated) {
+      this.finishCelebrated = true;
+      this.launchConfetti(true);
+    }
+    const close = this.card.createEl('button', { cls: 'mll5-close mll5-close-finish', text: '×', attr: { type: 'button', 'aria-label': 'بستن آموزش' } });
+    this.registerDomEvent(close, 'click', () => this.plugin.stop(true));
+    this.card.createDiv({ cls: 'mll5-finish-eyebrow', text: 'پایان کارگاه · شروع تمرین مستقل' });
+    const icon = this.card.createDiv({ cls: 'mll5-finish-icon' }); setIcon(icon, 'sparkles');
+    this.card.createEl('h2', { text: 'حالا Markdown فقط علامت نیست.' });
+    this.card.createEl('p', { text: 'دوره را تمام کردی. این بررسی، شکل Markdown را می‌سنجد؛ برای سنجش یادگیری، بعداً بدون دیدن نمونه یک یادداشت تازه بساز.' });
+    const helped = Object.keys(this.state.assisted).filter(id => this.state.assisted[id]?.some(kind => ['exercise', 'question', 'hint'].includes(kind))).length;
+    this.card.createEl('p', { text: `${this.state.completed.length} درس تکمیل شد؛ در ${helped} درس از پاسخ یا راهنمایی استفاده کردی.` });
+    const btn = this.card.createEl('button', { cls: 'mll5-primary', text: 'تمام', attr: { type: 'button' } });
+    this.registerDomEvent(btn, 'click', () => this.plugin.stop(true));
+  }
+
+  launchConfetti(big = false) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const layer = document.body.createDiv({ cls: `mll5-confetti-layer ${big ? 'is-big' : 'is-small'}` });
+    this.confettiLayers.add(layer);
+    const palette = ['#8b5cf6','#22c55e','#f59e0b','#06b6d4','#ec4899','#f43f5e'];
+    const total = big ? 72 : 18;
+    const origin = this.card?.getBoundingClientRect?.();
+    const ox = origin ? origin.left + origin.width / 2 : window.innerWidth / 2;
+    const oy = origin ? origin.top + Math.min(origin.height * .45, 90) : window.innerHeight / 2;
+    for (let i = 0; i < total; i++) {
+      const bit = layer.createDiv({ cls: 'mll5-confetti-bit' });
+      const angle = (Math.PI * 2 * i / total) + (Math.random() - .5) * .7;
+      const distance = (big ? 170 : 85) + Math.random() * (big ? 300 : 95);
+      const dx = Math.cos(angle) * distance;
+      const dy = Math.sin(angle) * distance - (big ? 90 : 35);
+      bit.style.left = `${ox}px`;
+      bit.style.top = `${oy}px`;
+      bit.style.setProperty('--dx', `${dx}px`);
+      bit.style.setProperty('--dy', `${dy}px`);
+      bit.style.setProperty('--spin', `${(Math.random() * 720 - 360).toFixed(0)}deg`);
+      bit.style.setProperty('--delay', `${(Math.random() * (big ? 180 : 80)).toFixed(0)}ms`);
+      bit.style.setProperty('--mll-confetti-color', palette[i % palette.length]);
+      bit.style.width = `${5 + Math.random() * 6}px`;
+      bit.style.height = `${8 + Math.random() * 10}px`;
+      if (i % 5 === 0) bit.addClass('is-round');
+    }
+    const confettiTimer = window.setTimeout(() => {
+      this.timers.delete(confettiTimer);
+      layer.remove();
+      this.confettiLayers.delete(layer);
+    }, big ? 2100 : 1250);
+    this.timers.add(confettiTimer);
+  }
+
+  resolveContext() {
+    const l = this.lesson;
+    if (l.context === 'NONE') return { done: true, key: 'none', text: '' };
+    if (l.context === 'CREATE_FIRST_NOTE') return this.resolveCreateNoteContext(NOTES.structure, 'آموزش 01 - ساختار متن', false);
+    if (l.context === 'CREATE_FINAL_NOTE') return this.resolveCreateNoteContext(NOTES.final, 'سؤال‌های مرور من', true);
+    return this.resolveExistingNoteContext(l.notePath);
+  }
+
+  resolveCreateNoteContext(targetPath, desiredBase, finalNote) {
+    const readyPath = this.resolveBoundPath(targetPath);
+    const readyView = getActiveMarkdownView(this.app);
+    if (readyView?.file?.path === readyPath && readyView.getMode() === 'source') return { done: true, key: 'ready', text: '' };
+    if (!isLeftSidebarOpen()) return {
+      done: false, key: 'open-left-sidebar', title: 'اول نوار فایل‌ها را باز کن',
+      text: 'نوار سمت چپ بسته است. آن را باز کن.',
+      target: findLeftSidebarToggle(true),
+      detail: 'فعلاً فقط همین یک کار را انجام بده.'
+    };
+
+    const explorer = findVisibleFileExplorer();
+    if (!explorer) return {
+      done: false, key: 'show-file-explorer', title: 'اول Files را انتخاب کن',
+      text: 'از تب‌های نوار کناری، Files را باز کن.',
+      target: findFileExplorerOpener(),
+      detail: 'بعد از انتخاب Files، دکمه ساخت پوشه مشخص می‌شود.'
+    };
+
+    let folderPath = this.getCourseFolderPath();
+    if (!folderPath) return {
+      done: false, key: 'create-folder', title: 'یک پوشه برای تمرین بساز',
+      text: `یک پوشه بساز؛ اسمش می‌تواند مثلاً «${COURSE_FOLDER}» باشد.`,
+      target: findNewFolderButton(),
+      detail: 'نام دقیق مهم نیست؛ فقط یک پوشه مشخص برای تمرین‌ها داشته باش.'
+    };
+
+    let actualPath = this.resolveBoundPath(targetPath);
+    let targetFile = this.app.vault.getAbstractFileByPath(actualPath);
+    const candidate = this.getCreationCandidateFile();
+
+    if (!(targetFile instanceof TFile)) {
+      if (candidate instanceof TFile && candidate.extension === 'md') {
+        if (isPlaceholderNoteName(candidate.basename)) return {
+          done: false, key: 'rename-note', title: 'برای Note یک اسم بگذار',
+          text: finalNote ? 'یک اسم معنادار برای Note انتخاب کن.' : `یک اسم معنادار بگذار؛ مثلاً «${desiredBase}».`,
+          target: getActiveFile(this.app)?.path === candidate.path ? (findActiveNoteTitleElement() || findFileNode(candidate.path)) : findFileNode(candidate.path),
+          detail: 'کادر بنفش باید روی عنوان خود Note باشد. لازم نیست دقیقاً همان نمونه را تایپ کنی.'
+        };
+        if (candidate.parent?.path !== folderPath) return {
+          done: false, key: 'move-note', title: 'Note را داخل پوشه تمرین ببر',
+          text: `از File Explorer خودِ Note را بگیر و داخل پوشه «${folderPath.split('/').pop()}» رها کن.`,
+          target: findFileNode(candidate.path),
+          detail: 'اگر Note را در Explorer نمی‌بینی، پوشه‌ای که داخلش است را باز کن.'
+        };
+        this.bindCanonical(targetPath, candidate.path);
+        actualPath = candidate.path;
+        targetFile = candidate;
+      } else {
+        return {
+          done: false, key: 'new-note', title: finalNote ? 'یک Note برای خودت بساز' : 'یک Note جدید بساز',
+          text: 'روی New note کلیک کن.',
+          target: findNewNoteButton(),
+        };
+      }
+    }
+
+    const active = getActiveFile(this.app);
+    if (!active || active.path !== actualPath) return {
+      done: false, key: `open:${actualPath}`, title: 'حالا خودت پیدایش کن',
+      text: `از File Explorer یادداشت «${targetFile.basename}» را پیدا کن و بازش کن.`,
+      target: findFileNode(actualPath),
+      detail: 'اگر همین Note همین حالا باز است، آموزش باید خودکار این قدم را رد کند.',
+    };
+
+    if (getActiveMarkdownView(this.app)?.getMode() !== 'source') return {
+      done: false, key: 'edit-mode', title: 'برای نوشتن آماده شو',
+      text: 'Note را در حالت ویرایش قرار بده.',
+      target: findModeToggle() || activeLeafContent(),
+    };
+
+    return { done: true, key: 'ready', text: '' };
+  }
+
+  resolveExistingNoteContext(canonicalPath) {
+    const actualPath = this.resolveBoundPath(canonicalPath);
+    const file = this.app.vault.getAbstractFileByPath(actualPath);
+    const readyView = getActiveMarkdownView(this.app);
+    if (file instanceof TFile && readyView?.file?.path === file.path && readyView.getMode() === 'source') return { done: true, key: 'ready', text: '' };
+    if (!(file instanceof TFile)) return { done: false, key: 'missing-seed', title: 'یک لحظه', text: 'یادداشت تمرین آماده نیست. می‌توانی از گزینه «برایم انجام بده» استفاده کنی.', target: null };
+
+    if (!isLeftSidebarOpen()) return {
+      done: false, key: 'open-left-sidebar', title: 'نوار سمت چپ را باز کن',
+      text: 'برای پیدا کردن Note بعدی، ابتدا نوار سمت چپ را باز کن.',
+      target: findLeftSidebarToggle(true),
+    };
+
+    const active = getActiveFile(this.app);
+    if (!active || active.path !== actualPath) {
+      const explorer = findVisibleFileExplorer();
+      if (!explorer) return {
+        done: false, key: 'show-file-explorer', title: 'اول Files را انتخاب کن',
+        text: 'از تب‌های نوار کناری، Files را باز کن تا یادداشت‌ها دیده شوند.',
+        target: findFileExplorerOpener(),
+      };
+      return {
+        done: false, key: `open:${actualPath}`, title: 'یادداشت بعدی را پیدا کن',
+        text: `از File Explorer یادداشت «${file.basename}» را پیدا کن و بازش کن.`,
+        target: findFileNode(actualPath),
+        detail: 'کادر بنفش باید روی خود نام Note قرار بگیرد، نه کل Files.',
+      };
+    }
+
+    if (getActiveMarkdownView(this.app)?.getMode() !== 'source') return {
+      done: false, key: 'edit-mode', title: 'حالت ویرایش',
+      text: 'Note را در حالت ویرایش قرار بده.',
+      target: findModeToggle() || activeLeafContent()
+    };
+    return { done: true, key: 'ready', text: '' };
+  }
+
+  async typeDemoSyntax(editor, seg, reduced) {
+    const text = seg.text || '';
+    if (this.isDestroyed || this.demoAbort || !this.state.active) throw new Error('MLL_DEMO_ABORT');
+    const start = editor.getCursor();
+    this.setDemoHint('', seg.meaning || 'این علامت بخشی از syntax است.');
+    if (reduced || this.fastForwardDemo) {
+      editor.replaceRange(text, start);
+      const end = advanceCursor(start, text);
+      editor.setSelection(start, end);
+      this.setDemoHint(text, seg.meaning || 'این علامت بخشی از syntax است.');
+      this.updateDemoAnchor();
+      await this.wait(reduced ? 0 : 160);
+      editor.setCursor(end);
+      return;
+    }
+    let end = start;
+    for (const ch of [...text]) {
+      await this.waitForDemoResume();
+      if (this.isDestroyed || this.demoAbort || !this.state.active) throw new Error('MLL_DEMO_ABORT');
+      if (this.fastForwardDemo) {
+        const typedLen = editor.posToOffset(end) - editor.posToOffset(start);
+        const remaining = text.slice(typedLen);
+        editor.setCursor(end);
+        editor.replaceRange(remaining, end);
+        end = advanceCursor(end, remaining);
+        break;
+      }
+      editor.setCursor(end);
+      editor.replaceRange(ch, end);
+      end = advanceCursor(end, ch);
+      editor.setSelection(start, end);
+      this.setDemoHint(editor.getRange(start, end), seg.meaning || 'به این علامت‌ها دقت کن.');
+      this.updateDemoAnchor();
+      await this.wait(seg.charPause || 165);
+    }
+    editor.setSelection(start, end);
+    this.setDemoHint(text, seg.meaning || 'این علامت بخشی از syntax است.');
+    this.updateDemoAnchor();
+    await this.waitForDemoResume();
+    if (!this.fastForwardDemo) await this.wait(seg.pause || 1050);
+    editor.setCursor(end);
+  }
+
+  async typeDemoText(editor, text, speed, reduced) {
+    if (this.isDestroyed || this.demoAbort || !this.state.active) throw new Error('MLL_DEMO_ABORT');
+    if (reduced || this.fastForwardDemo || !speed) {
+      const p = editor.getCursor();
+      editor.replaceRange(text, p);
+      editor.setCursor(advanceCursor(p, text));
+      this.updateDemoAnchor();
+      return;
+    }
+    const chars = [...text];
+    for (let i = 0; i < chars.length; i++) {
+      await this.waitForDemoResume();
+      if (this.isDestroyed || this.demoAbort || !this.state.active) throw new Error('MLL_DEMO_ABORT');
+      const p = editor.getCursor();
+      if (this.fastForwardDemo) {
+        const remaining = chars.slice(i).join('');
+        editor.replaceRange(remaining, p);
+        editor.setCursor(advanceCursor(p, remaining));
+        this.updateDemoAnchor();
+        return;
+      }
+      const ch = chars[i];
+      editor.replaceRange(ch, p);
+      editor.setCursor(advanceCursor(p, ch));
+      this.updateDemoAnchor();
+      let delay = speed;
+      if (ch === '\n') delay *= 3.2;
+      else if (/[،؛.!؟?]/.test(ch)) delay *= 2.1;
+      await this.wait(delay);
+    }
+  }
+
+  async runDemo() {
+    if (this.isBusy || this.isDestroyed || this.state.stage !== 'DEMO_READY') return;
+    this.clearRevisitHold();
+    this.isBusy = true;
+    this.demoAbort = false;
+    this.fastForwardDemo = false;
+    this.demoPaused = false;
+    try {
+      this.state.stage = 'DEMO_RUNNING';
+      await this.persistState();
+      if (this.isDestroyed) return;
+      await this.render();
+      const editor = new DemoBuffer(buffer => {
+        if (this.isDestroyed || !this.demoSourceEl?.isConnected) return;
+        this.demoSourceEl.empty();
+        if (buffer.selection) {
+          const [start, end] = buffer.selection;
+          this.demoSourceEl.appendText(buffer.value.slice(0, start));
+          this.demoSourceEl.createEl('mark', { text: buffer.value.slice(start, end) });
+          this.demoSourceEl.appendText(buffer.value.slice(end));
+        } else this.demoSourceEl.setText(buffer.value);
+        this.demoSourceEl.scrollTop = this.demoSourceEl.scrollHeight;
+      });
+      const reduced = this.plugin.settings.demoSpeed === 'instant' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const factor = this.plugin.settings.demoSpeed === 'normal' ? 0.45 : 1;
+      for (const seg of this.lesson.demo) {
+        await this.waitForDemoResume();
+        if (this.isDestroyed || this.demoAbort || !this.state.active) return;
+        if (seg.kind === 'pause') { if (!reduced && !this.fastForwardDemo) await this.wait((seg.ms || 650) * factor); }
+        else if (seg.kind === 'syntax') await this.typeDemoSyntax(editor, { ...seg, charPause: (seg.charPause || 165) * factor, pause: (seg.pause || 1050) * factor }, reduced);
+        else {
+          this.setDemoHint('', seg.meaning || 'حالا متن معمولی نوشته می‌شود.');
+          await this.typeDemoText(editor, seg.text, (seg.speed || 68) * factor, reduced);
+        }
+        if (this.isDestroyed || this.demoAbort) return;
+        if (seg.kind !== 'pause') await this.updateLiveDemoPreview(editor.getValue());
+      }
+      if (this.isDestroyed || !this.state.active) return;
+      this.state.stage = 'DEMO_REVIEW';
+      this.state.demoDone[this.lesson.id] = true;
+      await this.persistState();
+      if (!this.isDestroyed) await this.render();
+    } catch (err) {
+      if (this.isDestroyed || err?.message === 'MLL_DEMO_ABORT') return;
+      this.state.stage = 'DEMO_READY';
+      this.plugin.reportError(err);
+      await this.render();
+    } finally { this.isBusy = false; }
+  }
+
+  async renderDemoReview() {
+    this.renderTop('نمونه را بررسی کن');
+    this.card.createEl('h2', { text: this.lesson.title });
+    const markdown = this.lesson.demo.filter(seg => seg.kind !== 'pause').map(seg => seg.text || '').join('');
+    const panels = this.card.createDiv({ cls: 'mll5-demo-panels' });
+    const sourcePanel = panels.createDiv({ cls: 'mll5-panel mll5-panel-source' });
+    sourcePanel.createDiv({ cls: 'mll5-panel-title', text: 'Markdown' });
+    sourcePanel.createEl('pre', { cls: 'mll5-demo-source', text: markdown, attr: { dir: 'auto', tabindex: '0', 'aria-label': 'متن Markdown نمونه' } });
+    this.demoPreviewEl = panels.createDiv({ cls: 'mll5-demo-preview mll5-panel mll5-panel-preview' });
+    this.demoPreviewEl.createDiv({ cls: 'mll5-panel-title mll5-demo-preview-title', text: 'نتیجهٔ همین Markdown' });
+    this.demoPreviewEl.createDiv({ cls: 'mll5-demo-preview-body' });
+    const insert = this.card.createEl('button', { cls: 'mll5-primary', text: 'افزودن نمونه و شروع تمرین', attr: { type: 'button' } });
+    this.registerDomEvent(insert, 'click', () => this.insertExercise(true));
+    const practice = this.card.createEl('button', { cls: 'mll5-help', text: 'فقط فضای تمرین؛ از حافظه می‌نویسم', attr: { type: 'button' } });
+    this.registerDomEvent(practice, 'click', () => this.insertExercise(false));
+    await this.showDemoPreview();
+  }
+
+  async insertExercise(includeDemo, retry = false) {
+    if (this.isBusy || this.isDestroyed || !this.state.active) return;
+    this.clearRevisitHold();
+    this.isBusy = true;
+    try {
+      const l = this.lesson;
+      const path = this.state.exercise?.notePath || this.resolveBoundPath(l.notePath);
+      const view = getActiveMarkdownView(this.app);
+      if (!path || view?.file?.path !== path || view.getMode() !== 'source') {
+        new Notice('ابتدا یادداشت تمرین را در حالت ویرایش باز کن.');
+        return;
+      }
+      const editor = view.editor, content = editor.getValue();
+      if (splitFences(content).openFence) {
+        new Notice('یک بلوک کد در یادداشت باز مانده است؛ ابتدا آن را با علامت پایانی ببند، سپس تمرین را اضافه کن.');
+        return;
+      }
+      const markdown = l.demo.filter(seg => seg.kind !== 'pause').map(seg => seg.text || '').join('');
+      const demo = includeDemo ? `${content ? '\n\n' : ''}## نمونه · ${l.demoName || l.title}\n\n${markdown}\n\n` : '';
+      const section = createExerciseSection(content + demo, l);
+      // A single synchronous insertion preserves all existing text and the undo boundary.
+      editor.replaceRange(demo + section.addition, editor.offsetToPos(content.length));
+      this.state.exercise = { lessonId: l.id, notePath: view.file.path, start: section.start, anchor: section.anchor };
+      this.bindCanonical(l.notePath, view.file.path);
+      if (retry) {
+        this.state.completed = this.state.completed.filter(id => id !== l.id);
+        this.state.assisted[l.id] = (this.state.assisted[l.id] || []).filter(kind => !['exercise', 'hint'].includes(kind));
+      }
+      this.state.stage = 'EXERCISE';
+      editor.setCursor(editor.offsetToPos(section.start));
+      editor.focus();
+      await this.persistState();
+      if (!this.isDestroyed) { await this.render(); this.overlay?.showForCurrentExercise(true); }
+    } finally { this.isBusy = false; }
+  }
+
+  async validateCurrentExercise() {
+    const ex = this.state.exercise, l = this.lesson;
+    if (!ex || ex.lessonId !== l.id) return { complete: false, next: l.task };
+    const file = this.app.vault.getAbstractFileByPath(ex.notePath);
+    if (!(file instanceof TFile)) return { complete: false, next: 'یادداشت تمرین پیدا نشد؛ آن را بازیابی کن یا دوره را دوباره شروع کن.' };
+    const view = getActiveMarkdownView(this.app);
+    if (view?.file?.path !== ex.notePath || view.getMode() !== 'source') return { complete: false, next: 'برای ادامه، یادداشت تمرین را در حالت ویرایش باز کن.' };
+    const region = locateExercise(view.editor.getValue(), ex);
+    if (!region.valid) return { complete: false, next: ex.anchor ? 'عنوان محدودهٔ تمرین تغییر کرده یا تکراری است. «فضای تمرین تازه» را بزن و پاسخ را آنجا بنویس.' : 'این تمرین از نسخهٔ قدیمی است. «فضای تمرین تازه» را بزن و پاسخ قبلی را به آن منتقل کن.' };
+    ex.start = region.start;
+    return validateLesson(l.id, region.text);
+  }
+
+  async advanceAfterSuccess() {
+    if (this.isDestroyed || this.isBusy || !this.state.active || this.state.stage !== 'COMPLETE') return;
+    this.clearRevisitHold();
+    this.isBusy = true;
+    try {
+      if (this.state.exercise) {
+        const result = await this.validateCurrentExercise();
+        if (this.isDestroyed) return;
+        if (!result.complete) {
+          // A closed note or switched view does not invalidate an already completed exercise.
+          // Return to the exercise with a recoverable message instead of erasing progress.
+          const file = this.app.vault.getAbstractFileByPath(this.state.exercise.notePath);
+          if (!(file instanceof TFile)) {
+            new Notice('یادداشت تمرین در دسترس نیست. فایل را بازیابی کن؛ پیشرفت قبلی حفظ شد.');
+            return;
+          }
+          const activeView = getActiveMarkdownView(this.app);
+          if (activeView?.file?.path !== file.path || activeView.getMode() !== 'source') {
+            new Notice('برای بررسی دوباره، یادداشت تمرین را در حالت ویرایش باز کن.');
+            return;
+          }
+          this.state.stage = 'EXERCISE';
+          this.state.completed = this.state.completed.filter(id => id !== this.lesson.id);
+          await this.persistState();
+          if (!this.isDestroyed) await this.render();
+          return;
+        }
+      }
+      if (this.lesson.id === 'note') {
+        const seeded = await ensureSeedNotes(this.app, this.getCourseFolderPath() || COURSE_FOLDER, () => !this.isDestroyed);
+        if (this.isDestroyed) return;
+        Object.assign(this.state.bindings, seeded);
+      }
+      this.overlay?.hide();
+      this.state.exercise = null;
+      if (this.state.lessonIndex >= this.lessons.length - 1) this.state.stage = 'FINISHED';
+      else {
+        this.state.lessonIndex += 1;
+        this.state.stage = 'QUESTION';
+        this.state.createdCandidate = null;
+        this.state.candidateVerified = false;
+      }
+      await this.persistState();
+      if (!this.isDestroyed) await this.render();
+    } finally { this.isBusy = false; }
+  }
+
+  async persistState() {
+    if (this.isDestroyed) return;
+    await this.persist({
+      active: this.state.active,
+      lessonIndex: this.state.lessonIndex,
+      stage: this.state.stage,
+      answers: { ...(this.state.answers || {}) },
+      completed: [...(this.state.completed || [])],
+      demoDone: { ...(this.state.demoDone || {}) },
+      exercise: this.state.exercise ? { ...this.state.exercise } : null,
+      createdCandidate: this.state.createdCandidate || null,
+      candidateVerified: this.state.candidateVerified === true,
+      assisted: { ...(this.state.assisted || {}) },
+      bindings: { ...(this.state.bindings || {}) },
+      courseFolderPath: this.state.courseFolderPath || null,
+    });
+  }
+
+  updateTarget(target) {
+    const normalized = normalizeTargetElement(target);
+    if (this.currentTarget && this.currentTarget !== normalized) this.currentTarget.classList.remove('mll5-target');
+    this.currentTarget = normalized;
+    if (this.currentTarget) this.currentTarget.classList.add('mll5-target');
+    this.scheduleReposition();
+  }
+
+  scheduleReposition() {
+    if (this.isDestroyed || !this.card || this.raf) return;
+    this.raf = window.requestAnimationFrame(() => {
+      this.raf = null;
+      this.reposition();
+      this.overlay?.reposition();
+    });
+  }
+
+  reposition() {
+    if (this.isDestroyed || !this.card || this.dragState) return;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const margin = 12;
+    const cardRect = this.card.getBoundingClientRect();
+    const protectedRects = collectProtectedRects(this);
+    const elementRect = this.currentTarget?.getBoundingClientRect?.() || null;
+    const stageAnchor = getStageAnchorRect(this);
+    const targetRect = isRectVisible(elementRect) ? elementRect : (isRectVisible(this.demoAnchorRect) ? this.demoAnchorRect : stageAnchor);
+    if (targetRect) protectedRects.push(expandRect(targetRect, this.state.stage === 'DEMO_RUNNING' ? 58 : 14));
+
+    let best = null;
+    if (this.manualPosition && this.manualPositionScope === this.positionScopeKey()) {
+      best = { ...this.manualPosition, kind: 'manual', penalty: -1e12 };
+    } else if (this.plugin.settings.fixedPosition) {
+      best = { left: vw - cardRect.width - margin, top: margin, kind: 'fixed', penalty: -1e11 };
+    } else if (['DEMO_RUNNING','DEMO_REVIEW'].includes(this.state.stage) && this.demoPinnedPosition) {
+      best = { left: this.demoPinnedPosition.left, top: this.demoPinnedPosition.top, kind: 'demo-pinned', penalty: -1e10 };
+    } else if (this.state.stage === 'COMPLETE' && this.completePinnedPosition) {
+      best = { left: this.completePinnedPosition.left, top: this.completePinnedPosition.top, kind: 'complete-pinned', penalty: -1e10 };
+    } else {
+      const candidates = buildCoachCandidates(cardRect.width, cardRect.height, vw, vh, targetRect);
+      for (const c of candidates) {
+        const rect = { left: c.left, top: c.top, right: c.left + cardRect.width, bottom: c.top + cardRect.height, width: cardRect.width, height: cardRect.height };
+        let penalty = 0;
+        protectedRects.forEach(r => { penalty += overlapArea(rect, r) * 45; });
+        if (targetRect) penalty += distancePenalty(rect, targetRect) * 0.62;
+        if (!targetRect && c.kind === 'sidebar') penalty -= 1200;
+        if (targetRect && ['left','right','top','bottom','editor-gutter'].includes(c.kind)) penalty -= 1250;
+        if (this.state.stage === 'EXERCISE' && c.kind === 'bottom') penalty -= 380;
+        if (this.state.stage === 'DEMO_RUNNING' && ['left','right'].includes(c.kind)) penalty -= 420;
+        // Hysteresis: staying near the previous placement is preferable to small up/down jumps.
+        if (this.lastPlacement === c.kind) penalty -= 260;
+        if (this.lastCardPosition) penalty += Math.hypot(c.left - this.lastCardPosition.left, c.top - this.lastCardPosition.top) * 0.12;
+        if (rect.left < margin || rect.top < margin || rect.right > vw - margin || rect.bottom > vh - margin) penalty += 1e9;
+        if (!best || penalty < best.penalty) best = { ...c, penalty };
+      }
+    }
+    if (!best) best = { left: margin, top: margin, kind: 'fallback' };
+
+    const left = clamp(best.left, margin, Math.max(margin, vw - cardRect.width - margin));
+    const top = clamp(best.top, margin, Math.max(margin, vh - cardRect.height - margin));
+    this.card.style.left = `${left}px`;
+    this.card.style.top = `${top}px`;
+    this.card.dataset.placement = best.kind;
+    this.lastPlacement = best.kind;
+    this.lastCardPosition = { left, top };
+    if (['DEMO_RUNNING','DEMO_REVIEW'].includes(this.state.stage) && !this.demoPinnedPosition && best.kind !== 'manual') {
+      this.demoPinnedPosition = { left, top };
+    }
+
+    if (elementRect && isRectVisible(elementRect)) {
+      const target = normalizeSpotlightRect(this.currentTarget, elementRect);
+      const pad = 6;
+      this.spotlight.addClass('is-visible');
+      this.spotlight.style.left = `${target.left - pad}px`;
+      this.spotlight.style.top = `${target.top - pad}px`;
+      this.spotlight.style.width = `${target.width + pad * 2}px`;
+      this.spotlight.style.height = `${target.height + pad * 2}px`;
+    } else {
+      this.spotlight.removeClass('is-visible');
+    }
+  }
+
+  destroy() {
+    if (this.isDestroyed) return;
+    this.isDestroyed = true;
+    this.demoAbort = true;
+    if (this.plugin.controller === this) this.plugin.controller = null;
+    this.plugin.removeChild(this);
+  }
+
+  onunload() {
+    this.isDestroyed = true;
+    this.demoAbort = true;
+    this.dragCleanup?.();
+    for (const layer of this.confettiLayers) layer.remove();
+    this.confettiLayers.clear();
+    for (const timer of this.timers) window.clearTimeout(timer);
+    this.timers.clear();
+    for (const resolve of this.waiters.values()) resolve();
+    this.waiters.clear();
+    this.createdWhileWaiting.clear();
+    this.overlay?.hide();
+    this.currentTarget?.classList.remove('mll5-target');
+    this.resizeObserver?.disconnect();
+    if (this.raf) window.cancelAnimationFrame(this.raf);
+    this.root?.remove();
+  }
+}
+
+// ---- 30-editor-guidance.js ----
+// ============================================================================
+// Editor guidance overlay: exercise zone, ghost text and Caret beacon
+// ============================================================================
+class ExerciseOverlay extends Component {
+  constructor(controller) {
+    super();
+    this.controller = controller;
+    this.el = null;
+    this.label = null;
+    this.ghost = null;
+    this.hover = false;
+    this.focus = false;
+    this.beacon = null;
+    this.caretTip = null;
+  }
+
+  onload() {
+    this.el = document.body.createDiv({ cls: 'mll5-exercise-zone' });
+    this.el.setAttribute('dir', 'rtl');
+    this.label = this.el.createDiv({ cls: 'mll5-exercise-label', text: '✍️ حالا تو' });
+    this.ghost = this.el.createDiv({ cls: 'mll5-ghost' });
+    this.beacon = document.body.createDiv({ cls: 'mll5-caret-beacon' });
+    this.caretTip = document.body.createDiv({ cls: 'mll5-caret-tip', text: 'از اینجا شروع کن' });
+    this.caretTip.setAttribute('dir', 'rtl');
+  }
+
+  getProtectedElement() { return this.el; }
+
+  async showForCurrentExercise(forceCursor = false) {
+    if (!this.el) return;
+    this.el.addClass('is-visible');
+    const l = this.controller.lesson;
+    this.ghost.setText(l.ghost || 'اینجا بنویس…');
+    if (this.caretTip) this.caretTip.setText(l.caretGuide || l.task || 'از اینجا شروع کن');
+    const ex = this.controller.state.exercise;
+    const view = getActiveMarkdownView(this.controller.app);
+    if (forceCursor && ex && view && getActiveFile(this.controller.app)?.path === ex.notePath) {
+      try { view.editor.setCursor(view.editor.offsetToPos(ex.start)); view.editor.focus(); } catch (_) {}
+    }
+    await this.refresh();
+    this.reposition();
+  }
+
+  hide() {
+    this.el?.removeClass('is-visible', 'has-text', 'is-focus', 'is-hover');
+    if (this.el) this.el.style.visibility = 'visible';
+    this.beacon?.removeClass('is-visible');
+    this.caretTip?.removeClass('is-visible');
+  }
+
+  async refresh() {
+    if (!this.el || this.controller.isDestroyed || this.controller.state.stage !== 'EXERCISE') { this.hide(); return; }
+    const ex = this.controller.state.exercise;
+    const view = getActiveMarkdownView(this.controller.app);
+    const active = getActiveFile(this.controller.app);
+    if (!ex || !view || active?.path !== ex.notePath || view.getMode() !== 'source') { this.hide(); return; }
+    this.el.addClass('is-visible');
+    const value = view.editor.getValue();
+    const region = locateExercise(value, ex);
+    if (!region.valid) { this.hide(); return; }
+    const start = region.start;
+    ex.start = start;
+    const text = region.text;
+    const cursorOffset = view.editor.posToOffset(view.editor.getCursor());
+    this.focus = cursorOffset >= start && cursorOffset <= region.end;
+    this.el.toggleClass('has-text', text.trim().length > 0);
+    this.el.toggleClass('is-focus', this.focus);
+    const hasText = text.trim().length > 0;
+    this.ghost.toggleClass('is-hidden', hasText);
+    const result = this.controller.lesson?.validate ? this.controller.lesson.validate(text) : null;
+    if (this.caretTip) this.caretTip.setText(getAdaptiveCaretGuide(this.controller.lesson, text, result));
+    this.caretTip?.toggleClass('is-dimmed', !!result?.complete);
+    this.reposition();
+  }
+
+  updateHover(pointer) {
+    if (!this.el?.hasClass('is-visible')) return;
+    const r = this.el.getBoundingClientRect();
+    this.hover = pointer.x >= r.left && pointer.x <= r.right && pointer.y >= r.top && pointer.y <= r.bottom;
+    this.el.toggleClass('is-hover', this.hover);
+  }
+
+  reposition() {
+    if (!this.el?.hasClass('is-visible')) return;
+    const ex = this.controller.state.exercise;
+    const view = getActiveMarkdownView(this.controller.app);
+    const active = getActiveFile(this.controller.app);
+    if (!ex || !view || active?.path !== ex.notePath) return;
+    const editorDom = findActiveEditor();
+    if (!editorDom) return;
+    const editorRect = editorDom.getBoundingClientRect();
+    const value = view.editor.getValue();
+    const region = locateExercise(value, ex);
+    if (!region.valid) { this.hide(); return; }
+    const start = region.start;
+    let top = editorRect.top + 80;
+    let left = editorRect.left + 28;
+    let right = editorRect.right - 28;
+    let height = 74;
+    try {
+      const cm = view.editor.cm;
+      if (cm?.coordsAtPos) {
+        const a = cm.coordsAtPos(start);
+        const b = cm.coordsAtPos(region.end);
+        if (a) {
+          if (a.bottom < editorRect.top || a.top > editorRect.bottom) {
+            this.el.style.visibility = 'hidden';
+            this.beacon?.removeClass('is-visible');
+            this.caretTip?.removeClass('is-visible');
+            return;
+          }
+          this.el.style.visibility = 'visible';
+          top = a.top - 8;
+          left = Math.max(editorRect.left + 18, a.left - 18);
+          right = editorRect.right - 24;
+          if (b) height = clamp((b.bottom - a.top) + 48, 74, 220);
+        }
+      }
+    } catch (_) {}
+    if (!Number.isFinite(top) || !Number.isFinite(left)) { this.hide(); return; }
+    const width = Math.max(40, Math.min(right - left, editorRect.right - left - 8));
+    this.el.style.left = `${left}px`;
+    this.el.style.top = `${top}px`;
+    this.el.style.width = `${width}px`;
+    this.el.style.minHeight = `${height}px`;
+
+    // A visual-only Caret guide: no marker or helper text is written to Markdown.
+    try {
+      const cm = view.editor.cm;
+      const cursorOffset = view.editor.posToOffset(view.editor.getCursor());
+      const guideOffset = this.focus ? cursorOffset : start;
+      const caret = cm?.coordsAtPos?.(guideOffset);
+      if (caret && caret.bottom > editorRect.top && caret.top < editorRect.bottom && this.beacon && this.caretTip) {
+        const x = clamp(caret.left, editorRect.left + 8, editorRect.right - 8);
+        const y = clamp(caret.top, editorRect.top + 8, editorRect.bottom - 26);
+        this.beacon.style.left = `${x - 7}px`;
+        this.beacon.style.top = `${y + 2}px`;
+        this.beacon.addClass('is-visible');
+        const tipWidth = 170;
+        const gap = 44;
+        const placeRight = x + tipWidth + gap < editorRect.right;
+        const tipLeft = placeRight ? x + gap : Math.max(editorRect.left + 8, x - tipWidth - gap);
+        this.caretTip.style.left = `${tipLeft}px`;
+        this.caretTip.style.top = `${Math.max(editorRect.top + 8, y - 12)}px`;
+        this.caretTip.toggleClass('is-right-of-caret', placeRight);
+        this.caretTip.toggleClass('is-left-of-caret', !placeRight);
+        this.caretTip.addClass('is-visible');
+      } else {
+        this.beacon?.removeClass('is-visible');
+        this.caretTip?.removeClass('is-visible');
+      }
+    } catch (_) {}
+  }
+
+  onunload() {
+    this.el?.remove();
+    this.beacon?.remove();
+    this.caretTip?.remove();
+  }
+}
+
+// ---- 40-lessons.js ----
+// ============================================================================
+// Lesson content
+// ============================================================================
+function buildLessons() {
+  const q = (text, options, feedback) => ({ q: text, options, feedback });
+  const opt = (id, label, correct, feedback) => ({ id, label, correct, feedback });
+
+  const lessons = [
+    {
+      id: 'intro', title: 'یادگیری بهتر، نه یادداشت بیشتر', context: 'NONE', notePath: null, questionOnly: true,
+      question: q('وقتی مطلبی را خواندی، کدام کار بیشتر تو را مجبور می‌کند واقعاً آن را به یاد بیاوری؟', [
+        opt('reread', 'همان متن را دوباره بخوانم', false),
+        opt('retrieve', 'منبع را ببندم و از حافظه جواب بدهم', true),
+        opt('mark', 'بخش‌های بیشتری را رنگی کنم', false),
+      ], 'قرار است Markdown را برای ساختن فرصت‌های فکر کردن، بازیابی و مرور به کار ببریم.'),
+      explain: 'Markdown یک روش ساده برای ساختار دادن به متن است.',
+      syntaxFacts: [{ token: '#', meaning: 'علامت‌ها به متن نقش می‌دهند.' }],
+      demoName: 'شروع',
+      demo: [{ kind: 'text', text: 'این دوره را با ساختن یک دفتر واقعی شروع می‌کنیم.' }],
+      task: 'یک جمله کوتاه بنویس: دوست داری چه چیزی را بهتر یاد بگیری؟',
+      ghost: 'مثلاً: می‌خواهم زیست را طوری بخوانم که هفته بعد هم یادم بماند…',
+      hint: 'فقط یک جمله از خودت کافی است.',
+      success: 'خوبه؛ حالا برای این هدف یک محیط واقعی می‌سازیم.',
+    },
+    {
+      id: 'note', title: 'Note؛ جایی برای فکر کردن', context: 'CREATE_FIRST_NOTE', notePath: NOTES.structure,
+      question: q('برای تمرین Markdown بهتر است کجا کار کنی؟', [
+        opt('popup', 'فقط داخل پنجره آموزش', false), opt('note', 'داخل یک Note واقعی در Obsidian', true), opt('memory', 'فقط syntax را حفظ کنم', false)
+      ], 'چیزی که داخل Note واقعی می‌سازی بعد از پایان آموزش هم باقی می‌ماند.'),
+      explain: 'Note همان فایل Markdown است؛ واحد اصلی نوشتن در Obsidian.',
+      syntaxFacts: [], demoName: 'اولین Note',
+      demo: [{ kind: 'text', text: 'این Note قرار است دفتر تمرین من باشد.' }],
+      task: 'در فضای مشخص‌شده یک موضوع واقعی برای یادگیری بنویس.',
+      ghost: 'مثلاً: موضوع من برای این هفته «حافظه و یادگیری» است…',
+      hint: 'یک عبارت کوتاه کافی است؛ هنوز Markdown خاصی لازم نیست.',
+      success: 'دفتر آماده شد؛ حالا به متن ساختار می‌دهیم.',
+    },
+    {
+      id: 'headings', title: 'Heading؛ نقشه‌ی متن', context: 'EXISTING_NOTE', notePath: NOTES.structure,
+      question: q('برای اینکه یک Note بلند را سریع‌تر مرور کنی، کدام ساختار مناسب‌تر است؟', [
+        opt('allbold', 'همه متن را Bold کنم', false), opt('heading', 'بخش‌ها را با Heading نام‌گذاری کنم', true), opt('url', 'لینک خارجی اضافه کنم', false)
+      ], 'Headingها به چشم نشان می‌دهند هر بخش درباره چیست.'),
+      explain: 'Heading متن را به بخش‌های قابل مرور تقسیم می‌کند.',
+      syntaxFacts: [
+        { token: '#', meaning: 'عنوان اصلی' }, { token: '##', meaning: 'زیرعنوان' }, { token: '###', meaning: 'یک سطح پایین‌تر' }
+      ], demoName: 'Heading',
+      demo: [
+        { kind: 'syntax', text: '#', meaning: '# یعنی عنوان اصلی' }, { kind: 'text', text: ' یادگیری بهتر\n' },
+        { kind: 'syntax', text: '##', meaning: '## یعنی زیرعنوان' }, { kind: 'text', text: ' سؤال‌های مرور\n' },
+        { kind: 'syntax', text: '###', meaning: '### یعنی بخش کوچک‌تر' }, { kind: 'text', text: ' مثال شخصی' },
+      ],
+      task: 'یک H2 برای بخشی که می‌خواهی بعداً مرور کنی بساز.',
+      ghost: 'با ## شروع کن؛ مثلاً: ## چیزهایی که هنوز نمی‌فهمم',
+      hint: 'دو # بنویس، یک فاصله بده، بعد عنوان را بنویس.',
+    },
+    {
+      id: 'emphasis', title: 'تأکید؛ فقط روی چیز مهم', context: 'EXISTING_NOTE', notePath: NOTES.structure,
+      question: q('اگر تقریباً همه متن را Bold کنی چه اتفاقی می‌افتد؟', [
+        opt('strong', 'همه چیز واضح‌تر می‌شود', false), opt('lost', 'تأکید بصری ارزش خودش را از دست می‌دهد', true), opt('memory', 'همه چیز حتماً حفظ می‌شود', false)
+      ], 'تأکید وقتی مفید است که انتخابی باشد.'),
+      explain: 'Bold و Italic برای برجسته‌کردن محدودند، نه برای رنگی‌کردن همه صفحه.',
+      syntaxFacts: [{ token: '**متن**', meaning: 'Bold' }, { token: '*متن*', meaning: 'Italic' }], demoName: 'Bold و Italic',
+      demo: [
+        { kind: 'syntax', text: '**', meaning: 'دو ستاره یعنی شروع Bold' }, { kind: 'text', text: 'اصل مهم' }, { kind: 'syntax', text: '**', meaning: 'دو ستاره Bold را می‌بندد' },
+        { kind: 'text', text: ': قبل از نگاه کردن، تلاش کن.\n' },
+        { kind: 'syntax', text: '*', meaning: 'یک ستاره یعنی Italic' }, { kind: 'text', text: 'یادآوری کوتاه' }, { kind: 'syntax', text: '*', meaning: 'Italic تمام شد' },
+      ],
+      task: 'یک نکته را Bold و یک واژه یا عبارت دیگر را Italic کن.',
+      ghost: 'مثلاً: **اصل من:** ... و *یادآوری:* ...',
+      hint: 'Bold: **متن**  |  Italic: *متن*',
+    },
+    {
+      id: 'bullets', title: 'Bullet؛ ایده‌های هم‌سطح', context: 'EXISTING_NOTE', notePath: NOTES.structure,
+      question: q('سه نکته هم‌سطح داری و ترتیبشان مهم نیست. بهترین ساختار چیست؟', [
+        opt('paragraph', 'یک پاراگراف', false), opt('bullet', 'Bullet list', true), opt('order', 'فهرست شماره‌دار', false)
+      ], 'Bullet برای چند نکته هم‌سطح و بدون ترتیب اجباری مناسب است.'),
+      explain: 'Bullet چند ایده مستقل را از دل یک پاراگراف بیرون می‌کشد.',
+      syntaxFacts: [{ token: '- ', meaning: 'شروع یک Bullet' }], demoName: 'Bullet list',
+      demo: [
+        { kind: 'syntax', text: '- ', meaning: 'خط تیره + فاصله یعنی Bullet' }, { kind: 'text', text: 'قبل از مطالعه سؤال بساز\n' },
+        { kind: 'syntax', text: '- ', meaning: 'هر خط یک Bullet تازه' }, { kind: 'text', text: 'بدون نگاه جواب بده\n' },
+        { kind: 'syntax', text: '- ', meaning: 'همان ساختار تکرار می‌شود' }, { kind: 'text', text: 'اشتباه را اصلاح کن' },
+      ],
+      task: 'سه Bullet درباره روش مطالعه خودت بنویس.',
+      ghost: 'هر خط را با - و یک فاصله شروع کن…', hint: 'نمونه: - سؤال بساز',
+    },
+    {
+      id: 'ordered', title: 'فهرست شماره‌دار؛ وقتی ترتیب مهم است', context: 'EXISTING_NOTE', notePath: NOTES.structure,
+      question: q('برای یک فرایند سه‌مرحله‌ای که ترتیبش مهم است، کدام مناسب‌تر است؟', [
+        opt('bullet', 'Bullet', false), opt('ordered', 'فهرست شماره‌دار', true), opt('quote', 'Quote', false)
+      ], 'شماره‌ها نشان می‌دهند ترتیب انجام بخشی از معناست.'),
+      explain: 'فهرست شماره‌دار یک فرایند را قابل اجرا و دنبال‌کردن می‌کند.',
+      syntaxFacts: [{ token: '1. ', meaning: 'مرحله اول' }, { token: '2. ', meaning: 'مرحله بعد' }], demoName: 'Ordered list',
+      demo: [
+        { kind: 'syntax', text: '1. ', meaning: 'عدد + نقطه + فاصله' }, { kind: 'text', text: 'منبع را ببند\n' },
+        { kind: 'syntax', text: '2. ', meaning: 'مرحله دوم' }, { kind: 'text', text: 'از حافظه جواب بده\n' },
+        { kind: 'syntax', text: '3. ', meaning: 'مرحله سوم' }, { kind: 'text', text: 'جوابت را بررسی کن' },
+      ],
+      task: 'یک فرایند سه‌مرحله‌ای برای مرور یا خودآزمایی بنویس.',
+      ghost: '1. ...\n2. ...\n3. ...', hint: 'هر خط: عدد، نقطه، فاصله، متن.',
+    },
+    {
+      id: 'self-explain', title: 'Blockquote؛ توضیح با زبان خودت', context: 'EXISTING_NOTE', notePath: NOTES.retrieval,
+      question: q('کدام کار بیشتر نشان می‌دهد مطلب را واقعاً فهمیده‌ای؟', [
+        opt('copy', 'جمله منبع را عیناً کپی کنم', false), opt('own', 'با زبان خودم توضیح بدهم', true), opt('color', 'آن را Highlight کنم', false)
+      ], 'وقتی با زبان خودت توضیح می‌دهی، باید رابطه میان ایده‌ها را دوباره بسازی.'),
+      explain: 'Blockquote می‌تواند توضیح شخصی تو را از متن منبع جدا کند.',
+      syntaxFacts: [{ token: '> ', meaning: 'شروع Quote' }], demoName: 'Blockquote',
+      demo: [
+        { kind: 'syntax', text: '> ', meaning: '> و فاصله یعنی Quote' },
+        { kind: 'text', text: 'به زبان خودم: بازیابی فعال یعنی قبل از دیدن جواب، اول خودم تلاش کنم.' },
+      ],
+      task: 'یک جمله درباره یادگیری با زبان خودت داخل Blockquote بنویس.',
+      ghost: '> به زبان خودم: ...', hint: 'خط را با > و یک فاصله شروع کن.',
+    },
+    {
+      id: 'question-callout', title: 'Question Callout؛ یادداشت را به سؤال تبدیل کن', context: 'EXISTING_NOTE', notePath: NOTES.retrieval,
+      question: q('برای مرور آینده کدام یادداشت مفیدتر است؟', [
+        opt('answer', 'فقط جواب نهایی را ذخیره کنم', false), opt('question', 'سؤالی بسازم که مجبورم کند جواب را یادآوری کنم', true), opt('title', 'فقط عنوان موضوع را بنویسم', false)
+      ], 'یک سؤال خوب Note را از انبار اطلاعات به ابزار تمرین تبدیل می‌کند.'),
+      explain: 'Question Callout سؤال مرور را واضح و سریع‌پیدا می‌کند.',
+      syntaxFacts: [{ token: '> [!question]', meaning: 'شروع Question Callout' }, { token: '> ', meaning: 'متن داخل Callout' }], demoName: 'Question Callout',
+      demo: [
+        { kind: 'syntax', text: '> ', meaning: '> یعنی این خط بخشی از Quote/Callout است', pause: 900 },
+        { kind: 'syntax', text: '[!question]', meaning: '[!question] نوع Callout را «سؤال» می‌کند', pause: 1350 },
+        { kind: 'pause', ms: 650 }, { kind: 'text', text: '\n' },
+        { kind: 'syntax', text: '> ', meaning: 'هر خط محتوای Callout هم با > شروع می‌شود', pause: 950 },
+        { kind: 'text', text: 'چرا بازیابی از حافظه می‌تواند مفید باشد؟', speed: 72 },
+      ],
+      task: 'یک Question Callout بساز و داخلش یک سؤال واقعی بنویس.',
+      ghost: '> [!question]\n> سؤال خودت را اینجا بنویس…', hint: 'خط اول: > [!question]  |  خط دوم: > سؤال؟',
+    },
+    {
+      id: 'spacing', title: 'Task؛ مرور را قابل پیگیری کن', context: 'EXISTING_NOTE', notePath: NOTES.spacing,
+      question: q('برای یک مطلب مهم کدام برنامه مرور منطقی‌تر است؟', [
+        opt('cram', 'همه مرورها را یک‌جا انجام بدهم', false), opt('space', 'مرورها را در زمان‌های جدا پخش کنم', true), opt('none', 'فقط یک بار بخوانم', false)
+      ], 'مرورهای جدا از هم فرصت‌های تازه‌ای برای بازیابی ایجاد می‌کنند.'),
+      explain: 'Checkbox یک مرور آینده را به کاری قابل دیدن تبدیل می‌کند.',
+      syntaxFacts: [{ token: '- [ ] ', meaning: 'Task انجام‌نشده' }, { token: '- [x] ', meaning: 'Task انجام‌شده' }], demoName: 'Task list',
+      demo: [
+        { kind: 'syntax', text: '- [ ] ', meaning: '- [ ] یعنی یک Task باز' }, { kind: 'text', text: 'مرور اول\n' },
+        { kind: 'syntax', text: '- [ ] ', meaning: 'Task بعدی' }, { kind: 'text', text: 'مرور دوم\n' },
+        { kind: 'syntax', text: '- [ ] ', meaning: 'Task بعدی' }, { kind: 'text', text: 'خودآزمایی' },
+      ],
+      task: 'سه Task برای مرورهای آینده بساز.',
+      ghost: '- [ ] مرور اول\n- [ ] ...\n- [ ] ...', hint: 'خط تیره، فاصله، [ ]، فاصله، متن.',
+    },
+    {
+      id: 'table', title: 'Table؛ مقایسه را کنار هم ببین', context: 'EXISTING_NOTE', notePath: NOTES.spacing,
+      question: q('برای مقایسه دو روش بر اساس چند معیار ثابت، کدام ساختار مناسب‌تر است؟', [
+        opt('table', 'Table', true), opt('quote', 'Quote', false), opt('code', 'Code block', false)
+      ], 'جدول وقتی مفید است که چند چیز را با معیارهای مشترک مقایسه کنی.'),
+      explain: 'Table اطلاعات قابل مقایسه را در ستون‌های ثابت کنار هم می‌گذارد.',
+      syntaxFacts: [{ token: '|', meaning: 'مرز ستون' }, { token: '---', meaning: 'ردیف جداکننده سربرگ' }], demoName: 'Table',
+      demo: [
+        { kind: 'syntax', text: '|', meaning: '| مرز ستون است', pause: 850 }, { kind: 'text', text: ' روش ' },
+        { kind: 'syntax', text: '|', meaning: 'این | ستون دوم را شروع می‌کند', pause: 850 }, { kind: 'text', text: ' کار اصلی ' },
+        { kind: 'syntax', text: '|', meaning: 'این | ردیف سربرگ را می‌بندد', pause: 850 }, { kind: 'text', text: '\n' },
+        { kind: 'pause', ms: 650 },
+        { kind: 'syntax', text: '|---|---|', meaning: 'خط --- زیر سربرگ به Markdown می‌گوید این ساختار یک جدول است', charPause: 190, pause: 1500 },
+        { kind: 'text', text: '\n' }, { kind: 'pause', ms: 650 },
+        { kind: 'syntax', text: '|', meaning: 'حالا یک ردیف داده می‌سازیم' }, { kind: 'text', text: ' بازخوانی ' }, { kind: 'syntax', text: '|', meaning: 'ستون بعدی' }, { kind: 'text', text: ' دوباره دیدن ' }, { kind: 'syntax', text: '|', meaning: 'پایان ردیف' },
+        { kind: 'text', text: '\n' },
+        { kind: 'syntax', text: '|', meaning: 'ردیف داده بعدی' }, { kind: 'text', text: ' بازیابی فعال ' }, { kind: 'syntax', text: '|', meaning: 'ستون بعدی' }, { kind: 'text', text: ' تلاش از حافظه ' }, { kind: 'syntax', text: '|', meaning: 'پایان جدول' },
+      ],
+      task: 'یک جدول دو ستونه با حداقل یک ردیف محتوایی بساز.',
+      ghost: '| موضوع | توضیح |\n|---|---|\n| ... | ... |', hint: 'سه خط کافی است: سربرگ، ---، و یک ردیف.',
+    },
+    {
+      id: 'links', title: 'Internal Link؛ ایده‌ها را تنها نگذار', context: 'EXISTING_NOTE', notePath: NOTES.links,
+      question: q('اگر مفهوم جدیدی به چیزی که قبلاً می‌دانی مرتبط باشد، بهترین کار چیست؟', [
+        opt('copy', 'همان متن را در دو Note کپی کنم', false), opt('link', 'ارتباط را با Internal Link ثبت کنم', true), opt('ignore', 'ارتباط را فقط در ذهن نگه دارم', false)
+      ], 'لینک داخلی رابطه میان دو مفهوم را صریح و قابل برگشت می‌کند.'),
+      explain: 'Internal Link با [[...]] یک مفهوم یا Note را به موضوع دیگر وصل می‌کند.',
+      syntaxFacts: [{ token: '[[', meaning: 'شروع لینک داخلی' }, { token: ']]', meaning: 'پایان لینک داخلی' }], demoName: 'Internal Link',
+      demo: [
+        { kind: 'text', text: 'خواب می‌تواند با ' }, { kind: 'syntax', text: '[[', meaning: 'دو براکت مربع لینک را شروع می‌کنند' }, { kind: 'text', text: 'حافظه' }, { kind: 'syntax', text: ']]', meaning: 'دو براکت لینک را می‌بندند' }, { kind: 'text', text: ' مرتبط باشد.' },
+      ],
+      task: 'یک Internal Link به مفهومی که برایت معنی دارد بساز.',
+      ghost: 'مثلاً: [[خواب]] یا [[حافظه کاری]]', hint: 'دو [ باز، نام مفهوم، دو ] بسته.',
+    },
+    {
+      id: 'source-link', title: 'External Link؛ راه برگشت به منبع', context: 'EXISTING_NOTE', notePath: NOTES.links,
+      question: q('کدام لینک بعداً قابل فهم‌تر است؟', [
+        opt('raw', 'فقط https://…', false), opt('named', 'یک عنوان روشن همراه با لینک', true), opt('none', 'بدون لینک، فقط اسم منبع', false)
+      ], 'عنوان توصیفی قبل از باز کردن لینک می‌گوید مقصد چیست.'),
+      explain: 'External Link یک عنوان خوانا را به آدرس بیرونی وصل می‌کند.',
+      syntaxFacts: [{ token: '[عنوان]', meaning: 'متنی که می‌بینی' }, { token: '(https://…)', meaning: 'آدرس مقصد' }], demoName: 'External Link',
+      demo: [
+        { kind: 'syntax', text: '[', meaning: '[ شروع عنوان لینک' }, { kind: 'text', text: 'راهنمای Obsidian' }, { kind: 'syntax', text: '](', meaning: ']( عنوان را به آدرس وصل می‌کند' }, { kind: 'text', text: 'https://help.obsidian.md' }, { kind: 'syntax', text: ')', meaning: ') لینک را می‌بندد' },
+      ],
+      task: 'یک لینک Markdown با عنوان روشن و آدرس https بساز.',
+      ghost: '[عنوان منبع](https://...)', hint: 'فرمت: [عنوان](https://example.com)',
+    },
+    {
+      id: 'footnote', title: 'Footnote؛ جزئیات را از مسیر خواندن کنار بزن', context: 'EXISTING_NOTE', notePath: NOTES.links,
+      question: q('اگر توضیح منبع طولانی است و وسط متن مزاحم خواندن می‌شود، چه کار می‌کنی؟', [
+        opt('delete', 'منبع را حذف کنم', false), opt('footnote', 'جزئیات را به Footnote ببرم', true), opt('bold', 'همه جزئیات را Bold کنم', false)
+      ], 'Footnote متن اصلی را روان نگه می‌دارد و جزئیات را پایین صفحه حفظ می‌کند.'),
+      explain: 'Footnote از یک نشانه در متن و یک تعریف هم‌نام پایین‌تر ساخته می‌شود.',
+      syntaxFacts: [{ token: '[^1]', meaning: 'نشانه ارجاع' }, { token: '[^1]:', meaning: 'تعریف همان ارجاع' }], demoName: 'Footnote',
+      demo: [
+        { kind: 'text', text: 'مرور فاصله‌دار می‌تواند مفید باشد.' }, { kind: 'syntax', text: '[^1]', meaning: '[^1] نشانه ارجاع است' }, { kind: 'text', text: '\n\n' },
+        { kind: 'syntax', text: '[^1]:', meaning: 'همان شناسه + : تعریف Footnote را شروع می‌کند' }, { kind: 'text', text: ' منبع یا توضیح کوتاه.' },
+      ],
+      task: 'یک Footnote با marker و تعریف هماهنگ بساز.',
+      ghost: 'یک جمله.[^1]\n\n[^1]: توضیح منبع', hint: 'شناسه دو طرف باید یکی باشد؛ مثلاً هر دو 1.',
+    },
+    {
+      id: 'code', title: 'Code؛ وقتی شکل دقیق مهم است', context: 'EXISTING_NOTE', notePath: NOTES.links,
+      question: q('برای نمایش چیزی که شکل دقیقش مهم است—مثل یک دستور—چه قالبی مناسب‌تر است؟', [
+        opt('code', 'Code formatting', true), opt('heading', 'Heading', false), opt('footnote', 'Footnote', false)
+      ], 'Code formatting چیزی را که باید دقیقاً همان‌طور دیده شود از متن معمولی جدا می‌کند.'),
+      explain: 'یک backtick برای Inline Code است؛ سه backtick یک Code Block می‌سازد.',
+      syntaxFacts: [{ token: '`متن`', meaning: 'Inline Code' }, { token: '```', meaning: 'شروع/پایان Code Block' }], demoName: 'Code',
+      demo: [
+        { kind: 'text', text: 'تابع امروز: ' }, { kind: 'syntax', text: '`', meaning: 'یک backtick Inline Code را شروع می‌کند' }, { kind: 'text', text: 'print()' }, { kind: 'syntax', text: '`', meaning: 'backtick آن را می‌بندد' },
+        { kind: 'text', text: '\n\n' }, { kind: 'syntax', text: '```python', meaning: 'سه backtick + python یک Code Block پایتون می‌سازد' }, { kind: 'text', text: '\nquestions = ["مرور", "بازیابی"]\nfor item in questions:\n    print(item)\n' }, { kind: 'syntax', text: '```', meaning: 'سه backtick Code Block را می‌بندد' },
+      ],
+      task: 'یک Inline Code و یک Code Block کوتاه پایتون بساز.',
+      ghost: 'مثلاً `print()` و بعد یک بلوک ```python کوتاه…', hint: 'Inline: `print()`  |  Block: با ```python شروع کن و با ``` ببند.',
+    },
+    {
+      id: 'final', title: 'حالا یک Note برای خودت بساز', context: 'CREATE_FINAL_NOTE', notePath: NOTES.final,
+      question: q('اگر بخواهی Note برای مرور آینده واقعاً کاربردی باشد، بهتر است چه چیزی در آن باشد؟', [
+        opt('copy', 'فقط متن منبع را کپی کنم', false), opt('active', 'ساختار، سؤال، کار مرور و ارتباط با موضوع دیگر', true), opt('design', 'فقط ظاهر زیبا و رنگ زیاد', false)
+      ], 'در پایان چند ابزار را با هدف مشخص کنار هم می‌گذاری؛ نه برای تزئین، برای استفاده بعدی.'),
+      explain: 'این بار نمونه کوچک است؛ انتخاب ترکیب ابزارها با توست.',
+      syntaxFacts: [{ token: '##', meaning: 'ساختار' }, { token: '> [!question]', meaning: 'سؤال مرور' }, { token: '- [ ]', meaning: 'مرور آینده' }], demoName: 'کارت مرور',
+      demo: [
+        { kind: 'syntax', text: '##', meaning: 'یک بخش مشخص بساز' }, { kind: 'text', text: ' کارت مرور من\n\n' },
+        { kind: 'syntax', text: '> [!question]', meaning: 'یک سؤال برای بازیابی' }, { kind: 'text', text: '\n> ...؟\n\n' },
+        { kind: 'syntax', text: '- [ ] ', meaning: 'یک مرور آینده' }, { kind: 'text', text: 'مرور بعدی\n\n' },
+        { kind: 'syntax', text: '[[', meaning: 'ارتباط با یک مفهوم' }, { kind: 'text', text: 'موضوع مرتبط' }, { kind: 'syntax', text: ']]', meaning: 'لینک تمام شد' },
+      ],
+      task: 'یک H2، یک Question Callout، یک Task و یک Internal Link از خودت بساز.',
+      ghost: 'این بار از حافظه شروع کن؛ اگر گیر کردی «اگر گیر کردم» را بزن.',
+      hint: 'H2 با ##، سؤال با > [!question]، Task با - [ ] و لینک با [[...]].',
+      success: 'تمام شد؛ این Note را خودت ساختی و مسیرش را هم خودت پیدا کردی.',
+    },
+  ];
+  const overview = {
+    intro: 'قرار نیست Markdown را مثل یک سری علامت حفظ کنی. در این دوره از آن برای ساختن یادداشت‌هایی استفاده می‌کنیم که مرور، سؤال‌سازی و یادآوری را ساده‌تر کنند.',
+    note: 'Note در Obsidian یک فایل Markdown واقعی است. هر چیزی که اینجا تمرین می‌کنی بعداً هم در Vault تو باقی می‌ماند و می‌توانی دوباره به آن برگردی.',
+    headings: 'Headingها مثل تابلوهای راهنما داخل یک متن‌اند. با چند سطح عنوان، چشم خیلی سریع می‌فهمد هر بخش درباره چیست و کجا باید برگردد.',
+    emphasis: 'Bold و Italic برای تأکید انتخابی‌اند. اگر فقط بخش‌های واقعاً مهم را مشخص کنی، مرور بعدی سریع‌تر و واضح‌تر می‌شود.',
+    bullets: 'Bullet list چند نکته هم‌سطح را از یک پاراگراف شلوغ جدا می‌کند. وقتی ترتیب مهم نیست، Bullet معمولاً خواناتر است.',
+    ordered: 'فهرست شماره‌دار وقتی به درد می‌خورد که ترتیب انجام مهم باشد؛ مثلاً مراحل یک روش مطالعه یا آزمایش.',
+    'self-explain': 'Blockquote فقط برای نقل‌قول نیست؛ می‌توانی توضیح خودت را از متن منبع جدا کنی تا مشخص باشد چه چیزی را واقعاً با زبان خودت فهمیده‌ای.',
+    'question-callout': 'Question Callout یک سؤال مرور را جلوی چشم نگه می‌دارد. به‌جای ذخیره‌کردن فقط جواب، یک فرصت برای بازیابی فعال می‌سازی.',
+    spacing: 'Taskها کمک می‌کنند مرور آینده از یک تصمیم مبهم به یک کار قابل‌پیگیری تبدیل شود؛ مخصوصاً وقتی مرورها را در چند زمان جدا پخش می‌کنی.',
+    table: 'Table برای مقایسه عالی است. وقتی چند روش یا مفهوم را با معیارهای یکسان کنار هم می‌گذاری، تفاوت‌ها خیلی سریع‌تر دیده می‌شوند.',
+    links: 'Internal Link یعنی ثبت رابطه بین دو ایده. به‌جای اینکه یادداشت‌ها جزیره‌ای بمانند، می‌توانی مسیر رفت‌وبرگشت بین مفاهیم بسازی.',
+    'source-link': 'External Link مسیر برگشت به منبع بیرونی را نگه می‌دارد. عنوان خوانا باعث می‌شود بعداً بدون بازکردن لینک هم بفهمی مقصد چیست.',
+    footnote: 'Footnote جزئیات و منبع را نگه می‌دارد بدون اینکه متن اصلی شلوغ شود. یک نشانه کوتاه در متن به توضیح پایین‌تر وصل می‌شود.',
+    code: 'Code formatting وقتی مفید است که شکل دقیق متن مهم باشد؛ مثل نام تابع، یک دستور یا چند خط کد پایتون که نباید مثل متن معمولی رندر شود.',
+    final: 'در مرحله آخر چند ابزار را کنار هم می‌گذاری تا یک Note واقعاً قابل مرور بسازی: ساختار، سؤال، کار مرور و ارتباط با یک مفهوم دیگر.'
+  };
+  const checks = {
+    intro: 'برای یادگیری فعال، کدام انتخاب بهتر است؟',
+    note: 'تمرین‌های این دوره را کجا انجام می‌دهیم؟',
+    headings: 'برای جدا کردن بخش‌های یک Note، کدام ابزار مناسب‌تر است؟',
+    emphasis: 'برای برجسته‌کردن چند نکته محدود، کدام انتخاب بهتر است؟',
+    bullets: 'وقتی چند نکته هم‌سطح داری و ترتیب مهم نیست، کدام مناسب‌تر است؟',
+    ordered: 'وقتی ترتیب مراحل مهم است، کدام ساختار مناسب‌تر است؟',
+    'self-explain': 'برای ثبت توضیح خودت جدا از متن منبع، کدام انتخاب بهتر است؟',
+    'question-callout': 'برای ساختن یک سؤال واضح برای مرور آینده، کدام انتخاب بهتر است؟',
+    spacing: 'برای ثبت مرورهای آینده به‌صورت قابل پیگیری، کدام ابزار مناسب‌تر است؟',
+    table: 'برای مقایسه چند مورد با ستون‌های مشترک، کدام ساختار مناسب‌تر است؟',
+    links: 'برای وصل کردن دو مفهوم داخل Vault، کدام انتخاب مناسب‌تر است؟',
+    'source-link': 'برای نگه‌داشتن مسیر برگشت به یک منبع وب، کدام انتخاب بهتر است؟',
+    footnote: 'برای نگه‌داشتن جزئیات منبع بدون شلوغ کردن متن اصلی، کدام ابزار مناسب‌تر است؟',
+    code: 'برای نمایش دقیق کد پایتون بدون رندر شدن مثل متن معمولی، کدام قالب مناسب‌تر است؟',
+    final: 'برای ساختن یک Note قابل مرور، کدام ترکیب مفیدتر است؟'
+  };
+  return lessons.map(lesson => {
+    const correct = lesson.question.options.find(option => option.correct);
+    const wrong = lesson.question.options.find(option => !option.correct);
+    const options = lesson.question.options.filter(option => option === correct || option === wrong);
+    return {
+      ...lesson,
+      overview: overview[lesson.id] || lesson.explain,
+      question: { ...lesson.question, q: checks[lesson.id] || lesson.question.q, options },
+      validate: text => validateLesson(lesson.id, text)
+    };
+  });
+}
+
+// ---- 50-course-files.js ----
+async function ensureSeedNotes(app, folderPath = COURSE_FOLDER, alive = () => true) {
+  let folder = app.vault.getAbstractFileByPath(folderPath);
+  if (!(folder instanceof TFolder)) {
+    if (!alive()) return {};
+    try { await app.vault.createFolder(folderPath); } catch (err) { if (!(app.vault.getAbstractFileByPath(folderPath) instanceof TFolder)) throw err; }
+    folder = app.vault.getAbstractFileByPath(folderPath);
+  }
+  const bindings = {};
+  const seeds = [
+    [NOTES.retrieval, 'بازیابی فعال'], [NOTES.spacing, 'مرور فاصله‌دار'], [NOTES.links, 'اتصال مفاهیم']
+  ];
+  for (const [canonical, title] of seeds) {
+    if (!alive()) break;
+    const expectedBase = canonical.split('/').pop().replace(/\.md$/i, '');
+    let existing = findFlexibleFile(app, expectedBase, folderPath);
+    if (!existing) {
+      const path = `${folderPath}/${expectedBase}.md`;
+      try { existing = await app.vault.create(path, `${title}\n\n`); } catch (err) { existing = app.vault.getAbstractFileByPath(path); if (!(existing instanceof TFile)) throw err; }
+    }
+    if (existing instanceof TFile) bindings[canonical] = existing.path;
+  }
+  return bindings;
+}
+
+// ---- 60-workspace-targeting.js ----
+function getActiveMarkdownView(app) { return app.workspace.getActiveViewOfType(MarkdownView); }
+function getActiveFile(app) { return getActiveMarkdownView(app)?.file || null; }
+function activeLeafContent() { return document.querySelector('.workspace-leaf.mod-active .view-content') || document.querySelector('.workspace-leaf.mod-active'); }
+function findActiveEditor() {
+  return [...document.querySelectorAll('.workspace-leaf.mod-active .markdown-source-view .cm-editor, .workspace-leaf.mod-active .markdown-source-view .cm-scroller, .workspace-leaf.mod-active .markdown-source-view')].find(isElementVisible) || null;
+}
+
+
+function findActiveNoteTitleElement() {
+  const activeLeaf = document.querySelector('.workspace-leaf.mod-active');
+  if (!activeLeaf) return null;
+  const selectors = [
+    '.inline-title[contenteditable="true"]',
+    '.inline-title',
+    '.view-header-title[contenteditable="true"]',
+    '.view-header-title',
+    '.view-header-title-container'
+  ];
+  for (const selector of selectors) {
+    const el = activeLeaf.querySelector(selector);
+    if (el && isElementVisible(el)) return el;
+  }
+  return null;
+}
+
+function findFileTreeItem(path) {
+  const explorer = findVisibleFileExplorer();
+  if (!explorer || !path) return null;
+  const esc = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(path) : path.replace(/"/g, '\\"');
+  const direct = explorer.querySelector(`[data-path="${esc}"]`);
+  if (direct) {
+    const item = direct.closest('.nav-file, .nav-folder, .tree-item, [data-path]') || direct;
+    return isElementVisible(item) ? item : null;
+  }
+  const name = path.split('/').pop()?.replace(/\.md$/i, '');
+  const candidates = [...explorer.querySelectorAll('[data-path]')];
+  const found = candidates.find(el => {
+    const p = el.getAttribute('data-path') || '';
+    const base = p.split('/').pop()?.replace(/\.md$/i, '');
+    return p === path || (name && isFlexibleNameMatch(base, name));
+  });
+  if (!found) return null;
+  const item = found.closest('.nav-file, .nav-folder, .tree-item, [data-path]') || found;
+  return isElementVisible(item) ? item : null;
+}
+
+// A File Explorer leaf may exist in an inactive tab while Search is in front.
+// Never infer "Files is open" merely from a hidden file-explorer DOM node.
+function isExplorerTabSelected(root) {
+  const leaf = root?.closest?.('.workspace-leaf');
+  const tabs = leaf?.closest?.('.workspace-tabs');
+  if (!tabs || !leaf) return true; // Single-leaf layouts have no tab switcher.
+  const activeHeader = tabs.querySelector('.workspace-tab-header.is-active');
+  if (!activeHeader) return true;
+  // Prefer identity by paired header/leaf order in Obsidian's tab containers.
+  const headers = [...tabs.querySelectorAll('.workspace-tab-header-container-inner > .workspace-tab-header')];
+  const leaves = [...tabs.querySelectorAll('.workspace-tab-container > .workspace-leaf')];
+  const selectedIndex = headers.indexOf(activeHeader);
+  if (selectedIndex >= 0 && headers.length === leaves.length && leaves.length > 1) {
+    return leaves[selectedIndex] === leaf;
+  }
+  // Some layouts expose the view type on the tab header instead.
+  const headerType = activeHeader.getAttribute('data-type');
+  if (headerType && headerType !== 'file-explorer') return false;
+  const activeLeaf = tabs.querySelector('.workspace-tab-container > .workspace-leaf.mod-active');
+  if (activeLeaf && activeLeaf !== leaf) return false;
+  return true;
+}
+function isExplorerActuallyVisible(root) {
+  if (!root || !isElementVisible(root)) return false;
+  for (let node = root; node instanceof HTMLElement; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (node.hidden || node.getAttribute('aria-hidden') === 'true' ||
+        node.classList.contains('is-hidden') || style.display === 'none' ||
+        style.visibility === 'hidden' || style.opacity === '0') return false;
+  }
+  return isExplorerTabSelected(root);
+}
+function findVisibleFileExplorer() {
+  const left = document.querySelector('.workspace-split.mod-left-split');
+  if (!left) return null;
+  const splitRect = left.getBoundingClientRect();
+  if (left.classList.contains('is-sidedock-collapsed') || left.classList.contains('is-collapsed') || splitRect.width < 70) return null;
+  const roots = [...left.querySelectorAll('.workspace-leaf-content[data-type="file-explorer"]')];
+  return roots.find(isExplorerActuallyVisible) || null;
+}
+function isLeftSidebarOpen() {
+  const split = document.querySelector('.workspace-split.mod-left-split');
+  if (!split) return false;
+  const r = split.getBoundingClientRect();
+  const body = document.body;
+  const collapsed = split.classList.contains('is-sidedock-collapsed') || split.classList.contains('is-collapsed') ||
+    body.classList.contains('is-left-sidedock-collapsed') || body.classList.contains('is-left-sidebar-collapsed');
+  return !collapsed && r.width > 70 && r.right > 20;
+}
+function findLeftSidebarToggle(wantOpen = true) {
+  const phrases = wantOpen
+    ? ['expand left sidebar','open left sidebar','show left sidebar','toggle left sidebar','باز کردن نوار کناری چپ','باز کردن نوار سمت چپ','نمایش نوار کناری چپ','تغییر وضعیت نوار کناری چپ']
+    : ['collapse left sidebar','close left sidebar','hide left sidebar','بستن نوار کناری چپ','جمع کردن نوار سمت چپ'];
+  const all = [...document.querySelectorAll('[aria-label], [data-tooltip-position]')];
+  for (const el of all) {
+    const label = `${el.getAttribute('aria-label') || ''} ${el.getAttribute('data-tooltip') || ''}`.toLowerCase();
+    if (phrases.some(p => label.includes(p.toLowerCase())) && isElementVisible(el)) return normalizeTargetElement(el);
+  }
+  for (const icon of ['panel-left-open','panel-left-close','panel-left']) {
+    const svg = document.querySelector(`svg.lucide-${icon}, [data-icon="${icon}"]`);
+    const btn = svg?.closest('.sidebar-toggle-button,.clickable-icon,button,[role="button"]');
+    if (btn && isElementVisible(btn)) return normalizeTargetElement(btn);
+  }
+  const fallback = document.querySelector('.sidebar-toggle-button.mod-left, .workspace-ribbon .sidebar-toggle-button');
+  return isElementVisible(fallback) ? normalizeTargetElement(fallback) : null;
+}
+function isFileExplorerOpener(el) {
+  if (!(el instanceof HTMLElement)) return false;
+  const label = `${el.getAttribute('aria-label') || ''} ${el.getAttribute('data-tooltip') || ''} ${el.getAttribute('title') || ''} ${el.getAttribute('data-type') || ''}`.toLowerCase();
+  const matchLabel = /(^|\W)(files|file explorer)(\W|$)/i.test(label) ||
+    ['فایل‌ها','فایل ها','مرورگر فایل','کاوشگر فایل','file-explorer'].some(term => label.includes(term));
+  const icon = el.querySelector('svg.lucide-files, svg.lucide-folder-open, svg.lucide-folder, [data-icon="files"]');
+  return !!(matchLabel || icon);
+}
+function findFileExplorerOpener() {
+  // If Search is the selected left tab, highlight the actual Files tab, not an old hidden view.
+  const tabs = document.querySelectorAll('.workspace-split.mod-left-split .workspace-tab-header');
+  for (const tab of tabs) {
+    if (isElementVisible(tab) && isFileExplorerOpener(tab)) return tab;
+  }
+  // The left ribbon can also expose Files depending on theme/Obsidian version.
+  const ribbon = document.querySelector('.workspace-ribbon.mod-left');
+  if (ribbon) {
+    for (const el of ribbon.querySelectorAll('.side-dock-ribbon-action, .clickable-icon, button, [role="button"]')) {
+      const target = normalizeTargetElement(el);
+      if (target && isElementVisible(target) && isFileExplorerOpener(target)) return target;
+    }
+  }
+  return null; // No misleading spotlight when there is no reliable target.
+}
+function findExplorerToolbar(explorer = findVisibleFileExplorer()) {
+  // Limit button targeting to the actual File Explorer header, never the whole Files view.
+  if (!explorer) return null;
+  return explorer.querySelector('.nav-header .nav-buttons-container, .nav-header, .nav-buttons-container');
+}
+function findExplorerAction(labels, icons) {
+  const toolbar = findExplorerToolbar();
+  if (!toolbar) return null;
+  const normalizedLabels = labels.map(x => x.toLowerCase());
+  const candidates = [...toolbar.querySelectorAll('button, .nav-action-button, .clickable-icon, [role="button"]')]
+    .map(el => normalizeTargetElement(el))
+    .filter((el, index, arr) => el && arr.indexOf(el) === index && isElementVisible(el) && toolbar.contains(el));
+  let best = null;
+  for (const el of candidates) {
+    const label = `${el.getAttribute('aria-label') || ''} ${el.getAttribute('data-tooltip') || ''} ${el.getAttribute('title') || ''}`.toLowerCase();
+    const iconEl = el.querySelector('svg[class*="lucide-"], [data-icon]');
+    const iconText = `${iconEl?.getAttribute?.('data-icon') || ''} ${iconEl?.getAttribute?.('class') || ''}`.toLowerCase();
+    const labelMatch = normalizedLabels.some(x => label === x || label.includes(x));
+    const iconMatch = icons.some(x => iconText.includes(`lucide-${x.toLowerCase()}`) || iconText.includes(`data-icon-${x.toLowerCase()}`) || iconText.trim() === x.toLowerCase());
+    if (!labelMatch && !iconMatch) continue;
+    const score = (labelMatch ? 100 : 0) + (iconMatch ? 60 : 0);
+    if (!best || score > best.score) best = { el, score };
+  }
+  return best?.el || null;
+}
+function findNewNoteButton() {
+  return findExplorerAction(
+    ['new note','create new note','new file','یادداشت جدید','ساخت یادداشت','فایل جدید'],
+    ['file-plus-2','file-plus','file-pen-line','square-pen']
+  );
+}
+function findNewFolderButton() {
+  return findExplorerAction(
+    ['new folder','create new folder','پوشه جدید','ساخت پوشه'],
+    ['folder-plus','folder-plus-2']
+  );
+}
+function findFileNode(path) {
+  const item = findFileTreeItem(path);
+  if (!item) return null;
+  const title = item.querySelector?.('.nav-file-title, .nav-folder-title, .tree-item-inner, .nav-file-title-content, .nav-folder-title-content');
+  return title && isElementVisible(title) ? title : item;
+}
+function findModeToggle() {
+  const leaf = document.querySelector('.workspace-leaf.mod-active'); if (!leaf) return null;
+  const all = [...leaf.querySelectorAll('[aria-label], [data-tooltip], .view-action')];
+  const phrases = ['edit','editing view','reading view','source mode','ویرایش','نمای خواندن','حالت منبع'];
+  const found = all.find(el => phrases.some(p => `${el.getAttribute('aria-label') || ''} ${el.getAttribute('data-tooltip') || ''}`.toLowerCase().includes(p.toLowerCase())) && isElementVisible(el));
+  return normalizeTargetElement(found);
+}
+function normalizeTargetElement(el) {
+  if (!(el instanceof HTMLElement)) return null;
+  return el.closest('button,.clickable-icon,.nav-action-button,.side-dock-ribbon-action,.sidebar-toggle-button,[role="button"]') || el;
+}
+function normalizeSpotlightRect(el, fallback) {
+  const target = normalizeTargetElement(el);
+  const r = target?.getBoundingClientRect?.();
+  return isRectVisible(r) ? r : fallback;
+}
+function normalizeLearningName(value) {
+  return String(value || '')
+    .replace(/\.md$/i, '')
+    .replace(/ي/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .toLowerCase()
+    .replace(/[\u200c\u200f\u200e]/g, ' ')
+    .replace(/[–—−ـ_]+/g, '-')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\b0+(\d+)\b/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function isFlexibleNameMatch(actual, expected) {
+  const a = normalizeLearningName(actual), b = normalizeLearningName(expected);
+  return !!a && a === b;
+}
+
+function isPlaceholderNoteName(name) {
+  const n = normalizeLearningName(name);
+  return !n || /^(untitled|بدون نام|یادداشت جدید|new note)( \d+)?$/.test(n);
+}
+function findFlexibleFolder(app, expected) {
+  const folders = app.vault.getAllLoadedFiles?.().filter(x => x instanceof TFolder) || [];
+  const matches = folders.filter(f => isFlexibleNameMatch(f.name, expected));
+  return matches.length === 1 ? matches[0] : null;
+}
+function findFlexibleFile(app, expectedBase, parentPath = null) {
+  const files = app.vault.getMarkdownFiles?.() || [];
+  if (!parentPath) return null;
+  const matches = files.filter(f => f.parent?.path === parentPath && isFlexibleNameMatch(f.basename, expectedBase));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function isElementVisible(el) {
+  if (!(el instanceof HTMLElement)) return false;
+  const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
+  return r.width > 2 && r.height > 2 && r.right > 0 && r.bottom > 0 && r.left < window.innerWidth && r.top < window.innerHeight && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0';
+}
+function isRectVisible(r) { return r && r.width > 2 && r.height > 2 && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth; }
+
+// ---- 70-positioning.js ----
+function getStageAnchorRect(controller) {
+  if (!controller || controller.isDestroyed) return null;
+  if (controller.state.stage === 'EXERCISE') {
+    const zone = controller.overlay?.el;
+    const zr = zone?.getBoundingClientRect?.();
+    if (zone?.hasClass?.('is-visible') && isRectVisible(zr)) return zr;
+    const cursor = getCursorRect(controller.app);
+    if (cursor) return cursor;
+  }
+  if (controller.state.stage === 'DEMO_RUNNING') {
+    if (isRectVisible(controller.demoAnchorRect)) return controller.demoAnchorRect;
+    const cursor = getCursorRect(controller.app);
+    if (cursor) return cursor;
+  }
+  if (['DEMO_READY','DEMO_REVIEW','COMPLETE'].includes(controller.state.stage)) {
+    const cursor = getCursorRect(controller.app);
+    if (cursor) return cursor;
+  }
+  const editor = findActiveEditor();
+  if (editor && isElementVisible(editor)) {
+    const r = editor.getBoundingClientRect();
+    const y = r.top + Math.min(110, Math.max(50, r.height * .22));
+    return { left: r.left + r.width * .52, right: r.left + r.width * .52 + 4, top: y, bottom: y + 22, width: 4, height: 22 };
+  }
+  return null;
+}
+
+function collectProtectedRects(controller) {
+  const out = [];
+  const overlay = controller.overlay?.el;
+  if (overlay && overlay.hasClass('is-visible')) out.push(expandRect(overlay.getBoundingClientRect(), 18));
+  const tip = controller.overlay?.caretTip;
+  if (tip && tip.hasClass('is-visible')) out.push(expandRect(tip.getBoundingClientRect(), 8));
+  const cursor = getCursorRect(controller.app);
+  if (cursor && (controller.state.stage === 'DEMO_RUNNING' || controller.state.stage === 'EXERCISE')) out.push(expandRect(cursor, 62));
+  if (controller.demoAnchorRect && controller.state.stage === 'DEMO_RUNNING') out.push(expandRect(controller.demoAnchorRect, 72));
+  return out.filter(isRectVisible);
+}
+function getCursorRect(app) {
+  const view = getActiveMarkdownView(app); if (!view) return null;
+  try {
+    const cm = view.editor.cm;
+    const off = view.editor.posToOffset(view.editor.getCursor());
+    const r = cm?.coordsAtPos?.(off);
+    if (r) return { left: r.left, right: r.right || r.left + 2, top: r.top, bottom: r.bottom, width: Math.max(2, (r.right || r.left + 2) - r.left), height: Math.max(18, r.bottom - r.top) };
+  } catch (_) {}
+  const line = document.querySelector('.workspace-leaf.mod-active .cm-activeLine');
+  return line?.getBoundingClientRect?.() || null;
+}
+function buildCoachCandidates(w, h, vw, vh, target) {
+  const m = 14, gap = 18, out = [];
+  const leftSidebar = document.querySelector('.workspace-split.mod-left-split');
+  const rightSidebar = document.querySelector('.workspace-split.mod-right-split');
+  if (leftSidebar && isElementVisible(leftSidebar)) { const r = leftSidebar.getBoundingClientRect(); if (r.width >= w + 16) out.push({ left: r.left + 8, top: clamp((vh-h)/2, m, vh-h-m), kind: 'sidebar' }); }
+  if (rightSidebar && isElementVisible(rightSidebar)) { const r = rightSidebar.getBoundingClientRect(); if (r.width >= w + 16) out.push({ left: r.right - w - 8, top: clamp((vh-h)/2, m, vh-h-m), kind: 'sidebar' }); }
+  const editor = findActiveEditor();
+  const content = document.querySelector('.workspace-leaf.mod-active .markdown-source-view .cm-content');
+  if (editor && content) {
+    const er = editor.getBoundingClientRect(), cr = content.getBoundingClientRect();
+    if (cr.left - er.left >= w + gap) out.push({ left: cr.left - w - gap, top: clamp(cr.top + 18, m, vh-h-m), kind: 'editor-gutter' });
+    if (er.right - cr.right >= w + gap) out.push({ left: cr.right + gap, top: clamp(cr.top + 18, m, vh-h-m), kind: 'editor-gutter' });
+  }
+  if (target) {
+    out.push({ left: target.left - w - gap, top: target.top + target.height/2 - h/2, kind: 'left' });
+    out.push({ left: target.right + gap, top: target.top + target.height/2 - h/2, kind: 'right' });
+    out.push({ left: target.left + target.width/2 - w/2, top: target.top - h - gap, kind: 'top' });
+    out.push({ left: target.left + target.width/2 - w/2, top: target.bottom + gap, kind: 'bottom' });
+  }
+  out.push({ left: m, top: m, kind: 'corner' });
+  out.push({ left: vw - w - m, top: m, kind: 'corner' });
+  out.push({ left: m, top: vh - h - m, kind: 'corner' });
+  out.push({ left: vw - w - m, top: vh - h - m, kind: 'corner' });
+  return out;
+}
+function overlapArea(a,b) { const x = Math.max(0, Math.min(a.right,b.right)-Math.max(a.left,b.left)); const y = Math.max(0, Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)); return x*y; }
+function distancePenalty(a,b) { const ax=(a.left+a.right)/2, ay=(a.top+a.bottom)/2, bx=(b.left+b.right)/2, by=(b.top+b.bottom)/2; return Math.hypot(ax-bx, ay-by); }
+function expandRect(r,p) { return { left:r.left-p, top:r.top-p, right:r.right+p, bottom:r.bottom+p, width:r.width+p*2, height:r.height+p*2 }; }
+function clamp(v,min,max) { return Math.min(Math.max(v,min),max); }
+function advanceCursor(pos,text) { const lines=text.split('\n'); return lines.length===1?{line:pos.line,ch:pos.ch+text.length}:{line:pos.line+lines.length-1,ch:lines[lines.length-1].length}; }
+
+// ---- 80-help-and-assist.js ----
+function getHelpGuide(lesson) {
+  const map = {
+    intro: { text: 'فقط یک جمله معمولی بنویس؛ Markdown خاصی لازم نیست.', example: 'می‌خواهم زیست را طوری یاد بگیرم که هفته بعد هم یادم بماند.' },
+    note: { text: 'یک موضوع واقعی بنویس؛ فقط متن معمولی کافی است.', example: 'موضوع من: حافظه و یادگیری' },
+    headings: { text: 'دو علامت # بنویس، یک فاصله بگذار و بعد عنوان را بنویس.', example: '## سؤال‌های مرور' },
+    emphasis: { text: 'برای Bold دو ستاره قبل و بعد؛ برای Italic یک ستاره قبل و بعد قرار بده.', example: '**نکته مهم**  و  *یادآوری*' },
+    bullets: { text: 'هر Bullet را با خط تیره و یک فاصله شروع کن.', example: '- سؤال بساز' },
+    ordered: { text: 'هر خط را با شماره، نقطه و فاصله شروع کن.', example: '1. سؤال را بخوان' },
+    'self-explain': { text: 'اول خط علامت > و یک فاصله بگذار، بعد جمله خودت را بنویس.', example: '> به زبان خودم یعنی...' },
+    'question-callout': { text: 'خط اول نوع Callout است؛ خط دوم سؤال توست. هر دو خط با > شروع می‌شوند.', example: '> [!question]\n> چرا این موضوع مهم است؟' },
+    spacing: { text: 'خط تیره، فاصله، براکت خالی، فاصله و سپس متن Task.', example: '- [ ] مرور فردا' },
+    table: { text: 'سه خط کافی است: سربرگ، خط جداکننده با --- و یک ردیف داده.', example: '| روش | کاربرد |\n|---|---|\n| بازیابی | تمرین یادآوری |' },
+    links: { text: 'دو براکت باز، نام Note یا مفهوم، سپس دو براکت بسته.', example: '[[حافظه کاری]]' },
+    'source-link': { text: 'عنوان را داخل [] و آدرس را بلافاصله داخل () قرار بده.', example: '[راهنمای Obsidian](https://help.obsidian.md)' },
+    footnote: { text: 'یک marker در متن بساز و پایین‌تر همان شناسه را با : تعریف کن.', example: 'یک جمله.[^1]\n\n[^1]: توضیح منبع' },
+    code: { text: 'Inline Code با یک backtick در دو طرف؛ برای پایتون Code Block را با ```python شروع کن و با ``` ببند.', example: '`print()`\n\n```python\nfor i in range(3):\n    print(i)\n```' },
+    final: { text: 'چهار جزء را یکی‌یکی بساز: H2، Question Callout، Task و Internal Link.', example: '## کارت مرور من\n\n> [!question]\n> سؤال من؟\n\n- [ ] مرور بعدی\n\n[[موضوع مرتبط]]' },
+  };
+  return map[lesson?.id] || { text: lesson?.hint || 'نمونه را دوباره نگاه کن و همان الگو را با محتوای خودت بساز.', example: '' };
+}
+
+function getAssistExerciseText(id) {
+  const samples = {
+    note: 'موضوع من برای این هفته «حافظه و یادگیری» است.',
+    headings: '## چیزهایی که هنوز نمی‌فهمم',
+    emphasis: '**اصل مهم:** قبل از نگاه کردن تلاش می‌کنم.\n\n*یادآوری:* اشتباه‌ها را بررسی می‌کنم.',
+    bullets: '- قبل از مطالعه سؤال می‌سازم\n- بدون نگاه پاسخ می‌دهم\n- اشتباه‌ها را بررسی می‌کنم',
+    ordered: '1. سؤال را می‌خوانم\n2. بدون نگاه جواب می‌دهم\n3. پاسخ را بررسی می‌کنم',
+    'self-explain': '> بازیابی فعال یعنی قبل از دیدن جواب، خودم تلاش می‌کنم آن را از حافظه بیرون بکشم.',
+    'question-callout': '> [!question]\n> چرا تلاش برای یادآوری می‌تواند به یادگیری کمک کند؟',
+    spacing: '- [ ] مرور فردا\n- [ ] مرور سه روز بعد\n- [ ] خودآزمایی هفته آینده',
+    table: '| روش | کاربرد |\n|---|---|\n| بازیابی | سنجش یادآوری |\n| فاصله‌گذاری | مرور در زمان‌های جدا |',
+    links: '[[حافظه کاری]]',
+    'source-link': '[راهنمای Obsidian](https://help.obsidian.md)',
+    footnote: 'مرور فاصله‌دار می‌تواند مفید باشد.[^1]\n\n[^1]: توضیح منبع یا یادداشت تکمیلی.',
+    code: '`print()`\n\n```python\nfor i in range(3):\n    print(i)\n```',
+    final: '## کارت مرور من\n\n> [!question]\n> چرا مرور فاصله‌دار مفید است؟\n\n- [ ] مرور بعدی\n\n[[بازیابی فعال]]',
+  };
+  return samples[id] || '';
+}
+
+function getAdaptiveCaretGuide(lesson, text, result) {
+  const id = lesson?.id;
+  const value = String(text || '').replace(/\r\n?/g, '\n');
+  const trimmed = value.trim();
+  if (!trimmed) return lesson?.caretGuide || lesson?.task || 'از اینجا شروع کن';
+
+  if (result?.complete) return 'آفرین؛ ساختار درست شد. حالا معنای نوشته‌ات را یک بار بخوان.';
+
+  switch (id) {
+    case 'headings':
+      if (/^\s*#(?!#)/m.test(value)) return 'اینجا H2 می‌خواهیم؛ یک # دیگر اضافه کن تا اول خط ## شود.';
+      if (/^\s*##[^ #\t]/m.test(value)) return 'بعد از ## یک فاصله بگذار؛ بعد عنوانت را بنویس.';
+      if (!/^\s*##\s+/m.test(value)) return 'اول خط دو # و بعد یک فاصله بنویس:  ## عنوان';
+      break;
+    case 'emphasis': {
+      const bold = /\*\*[^*\n]+\*\*/.test(value) || /__[^_\n]+__/.test(value);
+      const italic = /(^|[^*])\*[^*\n]+\*(?!\*)/m.test(value) || /(^|[^_])_[^_\n]+_(?!_)/m.test(value);
+      const doubleStars = (value.match(/\*\*/g) || []).length;
+      if (doubleStars % 2 === 1) return 'Bold باز مانده؛ دو ستاره دیگر در انتهای عبارت بگذار.';
+      if (!bold) return 'اول یک عبارت را با دو ستاره در دو طرف Bold کن: **نکته مهم**';
+      if (!italic) return 'Bold درست شد؛ حالا یک عبارت جدا را با یک ستاره در دو طرف Italic کن.';
+      break;
+    }
+    case 'bullets': {
+      const count = (value.match(/^\s*[-*+]\s+\S.*$/gm) || []).length;
+      if (/^\s*-(?!\s)/m.test(value)) return 'بعد از خط تیره یک فاصله بگذار تا Bullet ساخته شود.';
+      return `${count} Bullet داری؛ ${Math.max(0, 3 - count)} مورد دیگر لازم است.`;
+    }
+    case 'ordered': {
+      const count = (value.match(/^\s*\d+[.)]\s+\S.*$/gm) || []).length;
+      if (/^\s*\d+[.)](?!\s)/m.test(value)) return 'بعد از شماره و نقطه یک فاصله بگذار.';
+      return `${count} مرحله داری؛ ${Math.max(0, 3 - count)} مرحله دیگر اضافه کن.`;
+    }
+    case 'self-explain':
+      if (/^\s*>(?!\s)/m.test(value)) return 'بعد از > یک فاصله بگذار، بعد توضیحت را بنویس.';
+      if (!/^\s*>\s+/m.test(value)) return 'خط را با > و یک فاصله شروع کن؛ بعد با زبان خودت توضیح بده.';
+      return 'Quote ساخته شد؛ جمله‌ات را کمی کامل‌تر کن.';
+    case 'question-callout':
+      if (/\[!question\]/i.test(value) && !/^\s*>\s*\[!question\]/im.test(value)) return 'خود [!question] درست است؛ فقط اول خط > و یک فاصله هم لازم است.';
+      if (!/^\s*>\s*\[!question\]/im.test(value)) return 'خط اول را این‌طور بساز:  > [!question]';
+      if (!/[?؟]/.test(value)) return 'Callout درست شد؛ حالا داخلش یک سؤال واقعی با ؟ بنویس.';
+      break;
+    case 'spacing': {
+      const tasks = (value.match(/^\s*[-*+]\s+\[[ xX]\]\s+\S.*$/gm) || []).length;
+      if (/^\s*-\s*\[\s*\](?!\s)/m.test(value)) return 'بعد از [ ] یک فاصله بگذار و متن Task را بنویس.';
+      return `${tasks} Task داری؛ ${Math.max(0, 3 - tasks)} مرور دیگر اضافه کن.`;
+    }
+    case 'table': {
+      const lines = value.split('\n').filter(line => line.trim());
+      if (lines.length === 1) return 'سربرگ را داری؛ خط بعدی باید جداکننده باشد:  |---|---|';
+      if (lines.length >= 2 && !/^\s*\|?\s*:?-{2,}:?\s*\|/.test(lines[1])) return 'خط دوم جدول باید فقط جداکننده ستون‌ها باشد؛ مثل |---|---|';
+      return 'حالا یک ردیف داده اضافه کن و تعداد ستون‌ها را مثل سربرگ نگه دار.';
+    }
+    case 'links':
+      if (/\[\[[^\]]*$/.test(value)) return 'لینک را شروع کردی؛ در انتها دو ] بگذار تا بسته شود.';
+      if (!/\[\[/.test(value)) return 'دو [ باز بنویس، نام مفهوم را وارد کن و با دو ] ببند.';
+      break;
+    case 'source-link':
+      if (/\[[^\]]+\]\([^)]*$/.test(value)) return 'عنوان آماده است؛ آدرس https را داخل پرانتز کامل کن و ) را ببند.';
+      if (/\]\(http:\/\//i.test(value)) return 'برای این تمرین از آدرس https استفاده کن.';
+      if (!/\[[^\]]+\]\(/.test(value)) return 'اول عنوان را داخل [] بنویس و بلافاصله آدرس را داخل () بگذار.';
+      break;
+    case 'footnote':
+      if (/\[\^([^\]\s]+)\]/.test(value) && !/^\s*\[\^[^\]\s]+\]:/m.test(value)) return 'ارجاع ساخته شد؛ پایین‌تر همان شناسه را با : تعریف کن.';
+      if (/^\s*\[\^([^\]\s]+)\]:/m.test(value) && !/\[\^[^\]\s]+\](?!:)/.test(value)) return 'تعریف Footnote را داری؛ همان شناسه را داخل متن هم ارجاع بده.';
+      break;
+    case 'code': {
+      const inline = /(^|[^`])`[^`\n]+`(?!`)/m.test(value);
+      const fences = (value.match(/^\s*```/gm) || []).length;
+      if (!inline) return 'اول یک Inline Code کوتاه مثل `print()` بساز.';
+      if (fences === 1) return 'Code Block باز مانده؛ پایین کد سه backtick دیگر بگذار تا بسته شود.';
+      if (fences < 2) return 'Inline Code درست شد؛ حالا یک بلوک ```python کوتاه اضافه کن.';
+      break;
+    }
+    case 'final':
+      return result?.next || 'یک جزء مانده؛ پیام راهنما می‌گوید کدام بخش را اضافه کنی.';
+  }
+  return result?.next || lesson?.hint || 'نمونه را دوباره نگاه کن و همان الگو را با محتوای خودت بساز.';
+}
+
+// ---- 90-telemetry-05-telemetry-subsystem.js ----
+// ============================================================================
+// Integrated PKM telemetry subsystem (derived from PKM Telemetry Logger 2.1.0)
+// It runs under the standalone recorder host, independently of the course UI.
+// ============================================================================
+const IntegratedTelemetry = (() => {
+/*
+ * PKM Telemetry Logger v2.2.0 transport layer
+ * Dual-stream research prototype for Obsidian.
+ *
+ * Stream A: compact forensic raw events for reconstruction.
+ * Stream B: live semantic research events + episodes.
+ * Session end: checkpoints, summary, and optional gzip compression.
+ */
+
+const {
+  Plugin,
+  PluginSettingTab,
+  Setting,
+  Notice,
+  TFile,
+  TFolder,
+  MarkdownView,
+  FileSystemAdapter,
+  normalizePath,
+  editorInfoField,
+  apiVersion,
+  Platform,
+} = require('obsidian');
+const { EditorView } = require('@codemirror/view');
+const { Transaction } = require('@codemirror/state');
+
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+const { pipeline } = require('stream/promises');
+const http = require('http');
+const https = require('https');
+
+const SCHEMA_VERSION = '2.0.0';
+
+const DEFAULT_SETTINGS = {
+  participantId: '',
+  deviceId: '',
+  vaultId: '',
+  autoStart: true,
+
+  // Health and storage
+  heartbeatSeconds: 30,
+  idleThresholdSeconds: 30,
+  flushIntervalMs: 750,
+  maxBufferedRecords: 25000,
+  // Performance and durable storage limits (no change to content/consent switches).
+  maxBufferedBytes: 8 * 1024 * 1024,
+  maxLocalLogBytes: 100 * 1024 * 1024,
+  minFreeDiskBytes: 500 * 1024 * 1024,
+  compressForensicOnStop: true,
+  keepPlainForensicAfterCompression: false,
+
+  // Forensic stream
+  captureKeyboard: true,
+  capturePointer: true,
+  capturePointerMove: true,
+  pointerMoveSampleMs: 25,
+  captureClipboardContent: true,
+  captureRawMetadata: false,
+  captureDocumentEveryTransaction: false,
+
+  // Checkpoints
+  captureFullContentInCheckpoints: true,
+  activeFileCheckpointSeconds: 300,
+  graphCheckpointSeconds: 900,
+
+  // Live semantic aggregation
+  editBurstGapMs: 800,
+  scrollEpisodeGapMs: 450,
+  restructuringGapMs: 5000,
+
+  // Automatic server upload after explicit consent. Users never type a token.
+  uploadEnabled: true,
+  uploadOnSessionStop: true,
+  uploadServerUrl: 'https://telemetry.biotron.ir/upload',
+  uploadRegistrationUrl: 'https://telemetry.biotron.ir/register',
+  uploadToken: '',
+  uploadClientId: '',
+  uploadRegisteredAtUtc: null,
+  uploadTimeoutSeconds: 120,
+  uploadChunkIntervalSeconds: 15,
+  uploadChunkTargetBytes: 128 * 1024,
+
+  // Persistent file dictionary
+  fileIds: {},
+  nextFileId: 1,
+};
+
+function makeId(prefix = 'id') {
+  const raw = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  return `${prefix}-${raw}`;
+}
+
+function pad(value, length = 2) {
+  return String(value).padStart(length, '0');
+}
+
+function compactDate(date = new Date()) {
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
+function errorPayload(error) {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: error.message,
+      stack: error.stack ?? null,
+      cause: error.cause ? String(error.cause) : null,
+    };
+  }
+  return { name: typeof error, message: String(error), stack: null, cause: null };
+}
+
+function safeStringify(value, pretty = false) {
+  const seen = new WeakSet();
+  return JSON.stringify(value, (_key, item) => {
+    if (typeof item === 'bigint') return item.toString();
+    if (item instanceof Error) return errorPayload(item);
+    if (typeof item === 'object' && item !== null) {
+      if (seen.has(item)) return '[Circular]';
+      seen.add(item);
+    }
+    return item;
+  }, pretty ? 2 : 0);
+}
+
+
+function sanitizeMultipartValue(value) {
+  return String(value ?? '').replace(/[\r\n]/g, ' ');
+}
+
+function sanitizeMultipartFilename(value) {
+  return path.basename(String(value ?? 'file.bin')).replace(/[\r\n\"]/g, '_');
+}
+
+async function writeRequestChunk(request, chunk) {
+  if (request.write(chunk)) return;
+  await new Promise((resolve, reject) => {
+    const cleanup = () => {
+      request.off('drain', onDrain);
+      request.off('error', onError);
+    };
+    const onDrain = () => { cleanup(); resolve(); };
+    const onError = (error) => { cleanup(); reject(error); };
+    request.once('drain', onDrain);
+    request.once('error', onError);
+  });
+}
+
+async function gzipBuffer(buffer) {
+  return await new Promise((resolve, reject) => {
+    zlib.gzip(buffer, { level: 6 }, (error, compressed) => {
+      if (error) reject(error);
+      else resolve(compressed);
+    });
+  });
+}
+
+async function sha256(text) {
+  try {
+    const bytes = new TextEncoder().encode(text);
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  } catch (_error) {
+    return null;
+  }
+}
+
+function targetDescriptor(target) {
+  if (!target || typeof target !== 'object' || target.nodeType !== 1) {
+    return { tag: null, id: null, cls: [], role: null, semantic: null, text: null };
+  }
+
+  const element = target;
+  const semanticCandidates = [
+    ['.markdown-source-view', 'markdown_source_view'],
+    ['.markdown-preview-view', 'markdown_reading_view'],
+    ['.nav-file-title', 'file_explorer_file'],
+    ['.nav-folder-title', 'file_explorer_folder'],
+    ['.workspace-tab-header', 'workspace_tab'],
+    ['.workspace-leaf', 'workspace_leaf'],
+    ['.search-input-container', 'search_input'],
+    ['.prompt-input', 'prompt_input'],
+    ['.suggestion-item', 'suggestion_item'],
+    ['.modal', 'modal'],
+    ['.menu-item', 'menu_item'],
+    ['.graph-view', 'graph_view'],
+    ['.view-header', 'view_header'],
+    ['.status-bar', 'status_bar'],
+    ['.ribbon-action', 'ribbon_action'],
+    ['.backlink-pane', 'backlink_pane'],
+    ['.outgoing-link-pane', 'outgoing_link_pane'],
+  ];
+
+  let semantic = null;
+  for (const [selector, label] of semanticCandidates) {
+    try {
+      if (element.closest(selector)) {
+        semantic = label;
+        break;
+      }
+    } catch (_error) {
+      // Best effort across Obsidian versions.
+    }
+  }
+
+  const text = (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 240) || null;
+  return {
+    tag: element.tagName?.toLowerCase?.() ?? null,
+    id: element.id || null,
+    cls: Array.from(element.classList ?? []).slice(0, 12),
+    role: element.getAttribute?.('role') ?? null,
+    semantic,
+    text,
+  };
+}
+
+function multisetFrom(values) {
+  const result = {};
+  for (const value of values) result[value] = (result[value] ?? 0) + 1;
+  return result;
+}
+
+function multisetDiff(before = {}, after = {}) {
+  const added = [];
+  const removed = [];
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    const delta = (after[key] ?? 0) - (before[key] ?? 0);
+    if (delta > 0) added.push({ value: key, count: delta });
+    if (delta < 0) removed.push({ value: key, count: -delta });
+  }
+  return { added, removed };
+}
+
+function normalizeMetadata(cache) {
+  return {
+    links: multisetFrom((cache?.links ?? []).map((item) => item.link)),
+    embeds: multisetFrom((cache?.embeds ?? []).map((item) => item.link)),
+    tags: multisetFrom((cache?.tags ?? []).map((item) => item.tag)),
+    headings: multisetFrom((cache?.headings ?? []).map((item) => `${item.level}|${item.heading}`)),
+    frontmatter: cache?.frontmatter ?? null,
+  };
+}
+
+function cloneMetadata(cache) {
+  if (!cache) return null;
+  return {
+    links: cache.links ?? [],
+    embeds: cache.embeds ?? [],
+    tags: cache.tags ?? [],
+    headings: cache.headings ?? [],
+    footnotes: cache.footnotes ?? [],
+    footnoteRefs: cache.footnoteRefs ?? [],
+    referenceLinks: cache.referenceLinks ?? [],
+    sections: cache.sections ?? [],
+    listItems: cache.listItems ?? [],
+    frontmatter: cache.frontmatter ?? null,
+    frontmatterPosition: cache.frontmatterPosition ?? null,
+    frontmatterLinks: cache.frontmatterLinks ?? [],
+    blocks: cache.blocks ?? {},
+  };
+}
+
+class TelemetrySubsystem {
+  constructor(host) {
+    this.host = host;
+    this.app = host.app;
+    this.manifest = host.manifest;
+  }
+
+  async loadData() {
+    return this.host.data?.telemetry ?? {};
+  }
+
+  async saveData(value) {
+    this.host.data.telemetry = JSON.parse(JSON.stringify(value));
+    await this.host.saveQueued(this.host.data);
+  }
+
+  registerEvent(ref) { return this.host.registerEvent(ref); }
+  registerDomEvent(...args) { return this.host.registerDomEvent(...args); }
+  registerEditorExtension(extension) { return this.host.registerEditorExtension(extension); }
+  addCommand(command) { return this.host.addCommand(command); }
+  addRibbonIcon(...args) { return this.host.addRibbonIcon(...args); }
+  async onload() {
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) ?? {});
+    this.migrateSettings();
+    this.settings.deviceId ||= makeId('device');
+    this.settings.vaultId ||= makeId('vault');
+    // Participant IDs are generated locally and silently. This gives every install
+    // a stable upload namespace without asking the learner to configure anything.
+    if (!/^[A-Za-z0-9._-]+$/.test(String(this.settings.participantId || '')) ||
+        (this.settings.participantId === 'P001' && !this.settings.uploadToken)) {
+      this.settings.participantId = `P-${makeId('participant').replace(/[^A-Za-z0-9]/g, '').slice(-12)}`;
+    }
+
+    this.appInstanceId = makeId('app');
+    this.isLogging = false;
+    this.isStopping = false;
+    this.unloaded = false;
+    this.sessionId = null;
+    this.sessionStartedUtc = null;
+    this.sessionStartMonotonic = 0;
+    this.globalSequence = 0;
+    this.streamSequences = { forensic: 0, research: 0, episodes: 0, checkpoints: 0, errors: 0 };
+    this.queue = [];
+    this.flushTimer = null;
+    this.flushPromise = null;
+    this.droppedRecords = 0;
+    this.uploadPromise = null;
+    this.enrollmentPromise = null;
+    this.liveUploadState = null;
+    this.backgroundTransferTasks = new Set();
+    this.pendingRetryTimer = null;
+    this.pendingRetryInterval = null;
+    this.pendingRetryInFlight = false;
+    this.activeUploadRequests = new Set();
+
+    this.heartbeatTimer = null;
+    this.idleTimer = null;
+    this.activeCheckpointTimer = null;
+    this.graphCheckpointTimer = null;
+    this.liveUploadTimer = null;
+    this.settingsSaveTimer = null;
+    this.checkpointTimers = new Map();
+    this.graphDebounceTimer = null;
+
+    this.leafIds = new WeakMap();
+    this.nextLeafId = 1;
+    this.metadataState = new Map();
+    this.dirtyFiles = new Set();
+    this.baselineFiles = new Set();
+    this.lastEditorChangeAt = new Map();
+    this.lastGraphCaptureAt = 0;
+    this.lastInteractionT = 0;
+    this.idleStartT = null;
+    this.windowFocused = document.hasFocus();
+    this.currentInactiveStartT = this.windowFocused ? null : 0;
+    this.currentInactiveReason = this.windowFocused ? null : 'window_blur';
+
+    this.activeVisit = null;
+    this.noteVisitCounts = new Map();
+    this.editBursts = new Map();
+    this.scrollEpisode = null;
+    this.restructuringEpisode = null;
+    this.lastPointerMoveWrittenT = -Infinity;
+
+    this.counts = {
+      forensic: {}, research: {}, episodes: {}, checkpoints: {}, errors: {},
+    };
+    this.metrics = {
+      active_ms: 0,
+      idle_ms: 0,
+      window_blur_ms: 0,
+      inserted_chars: 0,
+      deleted_chars: 0,
+      edit_operations: 0,
+      notes_opened: 0,
+      unique_notes_opened: new Set(),
+      links_added: 0,
+      links_removed: 0,
+      files_created: 0,
+      files_deleted: 0,
+      files_renamed_or_moved: 0,
+    };
+    this.graphStartStats = null;
+    this.graphEndStats = null;
+
+    this.registerCodeMirrorTelemetry();
+    this.registerWorkspaceEvents();
+    this.registerMetadataEvents();
+    this.registerGlobalDomEvents(window);
+
+    this.app.workspace.onLayoutReady(async () => {
+      if (this.unloaded) return;
+      this.registerVaultEvents();
+      await this.persistSettings();
+      // The standalone recorder host starts capture and the upload worker after
+      // layout-ready and an explicit consent decision; this subsystem only binds events.
+
+    });
+  }
+
+  onunload() {
+    this.unloaded = true;
+    this.stopPendingRetryWorker();
+    void this.stopLogging('plugin_unload');
+  }
+
+  startPendingRetryWorker() {
+    if (this.pendingRetryTimer) window.clearTimeout(this.pendingRetryTimer);
+    if (this.pendingRetryInterval) window.clearInterval(this.pendingRetryInterval);
+
+    const kick = () => {
+      if (this.unloaded || !this.host.hasTelemetryConsent?.() || !this.settings.uploadEnabled) return;
+      void this.runPendingRetryCycle();
+    };
+
+    // Fast recovery after opening the originating Vault.
+    this.pendingRetryTimer = window.setTimeout(kick, 2500);
+    // Keep trying while Obsidian stays open; one transient outage must not postpone
+    // recovery until another application restart.
+    this.pendingRetryInterval = window.setInterval(kick, 30000);
+
+    if (!this.pendingRetryOnlineHandler) {
+      this.pendingRetryOnlineHandler = () => kick();
+      window.addEventListener('online', this.pendingRetryOnlineHandler);
+    }
+  }
+
+  stopPendingRetryWorker() {
+    if (this.pendingRetryTimer) window.clearTimeout(this.pendingRetryTimer);
+    if (this.pendingRetryInterval) window.clearInterval(this.pendingRetryInterval);
+    this.pendingRetryTimer = null;
+    this.pendingRetryInterval = null;
+    if (this.pendingRetryOnlineHandler) {
+      window.removeEventListener('online', this.pendingRetryOnlineHandler);
+      this.pendingRetryOnlineHandler = null;
+    }
+  }
+
+  async runPendingRetryCycle() {
+    if (this.pendingRetryInFlight || this.unloaded) return;
+    this.pendingRetryInFlight = true;
+    try {
+      await this.ensureUploadCredential();
+      await this.retryPendingUploads({ showNotice: false });
+    } catch (error) {
+      console.error('[Markdown Learning Coach / Telemetry] Pending upload retry cycle failed; another retry is scheduled.', error);
+    } finally {
+      this.pendingRetryInFlight = false;
+    }
+  }
+
+  migrateSettings() {
+    // Upload configuration is application-managed by the integrated telemetry subsystem. The learner only makes
+    // the consent decision; server URL, enrollment and credentials are automatic.
+    this.settings.uploadEnabled = true;
+    this.settings.uploadOnSessionStop = true;
+    this.settings.uploadServerUrl = 'https://telemetry.biotron.ir/upload';
+    this.settings.uploadRegistrationUrl = 'https://telemetry.biotron.ir/register';
+    // v5.8 could contain a manually entered shared/master token. Never carry such
+    // a credential into the automatic-enrollment design.
+    if (this.settings.uploadToken && !this.settings.uploadClientId) {
+      this.settings.uploadToken = '';
+      this.settings.uploadRegisteredAtUtc = null;
+    }
+    this.settings.fileIds = this.settings.fileIds ?? {};
+    let next = Number(this.settings.nextFileId) || 1;
+    const migrated = {};
+    for (const filePath of Object.keys(this.settings.fileIds)) {
+      const existing = this.settings.fileIds[filePath];
+      if (Number.isInteger(existing) && existing > 0) {
+        migrated[filePath] = existing;
+        next = Math.max(next, existing + 1);
+      } else {
+        migrated[filePath] = next++;
+      }
+    }
+    this.settings.fileIds = migrated;
+    this.settings.nextFileId = next;
+  }
+
+  get logRoot() {
+    return normalizePath(`${this.app.vault.configDir}/plugins/${this.manifest.id}/logs`);
+  }
+
+  streamPath(stream, sessionId = this.sessionId) {
+    const session = sessionId ?? 'no-session';
+    const names = {
+      forensic: `forensic-raw-${session}.jsonl`,
+      research: `research-events-${session}.jsonl`,
+      episodes: `research-episodes-${session}.jsonl`,
+      checkpoints: `checkpoints-${session}.jsonl`,
+      errors: `errors-${session}.jsonl`,
+    };
+    return normalizePath(`${this.logRoot}/${names[stream]}`);
+  }
+
+  sessionPath(sessionId = this.sessionId) {
+    return normalizePath(`${this.logRoot}/session-${sessionId}.json`);
+  }
+
+  summaryPath(sessionId = this.sessionId) {
+    return normalizePath(`${this.logRoot}/summary-${sessionId}.json`);
+  }
+
+  uploadStatusPath(sessionId = this.sessionId) {
+    return normalizePath(`${this.logRoot}/upload-status-${sessionId}.json`);
+  }
+
+  elapsedMs() {
+    return Math.max(0, Math.round((performance.now() - this.sessionStartMonotonic) * 10) / 10);
+  }
+
+  nextSequence(stream) {
+    this.globalSequence += 1;
+    this.streamSequences[stream] = (this.streamSequences[stream] ?? 0) + 1;
+    return { q: this.globalSequence, sq: this.streamSequences[stream] };
+  }
+
+  count(stream, eventName) {
+    const group = this.counts[stream] ?? (this.counts[stream] = {});
+    group[eventName] = (group[eventName] ?? 0) + 1;
+  }
+
+  async ensureFolder(folderPath) {
+    const adapter = this.app.vault.adapter;
+    const normalized = normalizePath(folderPath);
+    const parts = normalized.split('/').filter(Boolean);
+    let current = normalized.startsWith('/') ? '/' : '';
+    for (const part of parts) {
+      current = current ? normalizePath(`${current}/${part}`) : part;
+      if (!(await adapter.exists(current))) {
+        try {
+          await adapter.mkdir(current);
+        } catch (error) {
+          if (!(await adapter.exists(current))) throw error;
+        }
+      }
+    }
+  }
+
+  async persistSettings() {
+    await this.saveData(this.settings);
+  }
+
+  scheduleSettingsSave() {
+    window.clearTimeout(this.settingsSaveTimer);
+    this.settingsSaveTimer = window.setTimeout(() => {
+      void this.persistSettings().catch((error) => this.captureError('settings_save_failed', error));
+    }, 750);
+  }
+
+  getFileId(fileOrPath) {
+    const filePath = typeof fileOrPath === 'string' ? fileOrPath : fileOrPath?.path;
+    if (!filePath) return null;
+    if (!this.settings.fileIds[filePath]) {
+      this.settings.fileIds[filePath] = this.settings.nextFileId++;
+      this.scheduleSettingsSave();
+    }
+    return this.settings.fileIds[filePath];
+  }
+
+  migrateFileId(oldPath, newPath) {
+    const id = this.settings.fileIds[oldPath] ?? this.settings.nextFileId++;
+    delete this.settings.fileIds[oldPath];
+    this.settings.fileIds[newPath] = id;
+    this.scheduleSettingsSave();
+    return id;
+  }
+
+  getLeafId(leaf) {
+    if (!leaf) return null;
+    if (!this.leafIds.has(leaf)) this.leafIds.set(leaf, this.nextLeafId++);
+    return this.leafIds.get(leaf);
+  }
+
+  fileContext(fileOrPath) {
+    const file = typeof fileOrPath === 'string' ? this.app.vault.getAbstractFileByPath(fileOrPath) : fileOrPath;
+    const filePath = typeof fileOrPath === 'string' ? fileOrPath : file?.path;
+    if (!filePath) return { f: null, path: null };
+    const context = { f: this.getFileId(filePath), path: filePath };
+    if (file instanceof TFile) {
+      context.ext = file.extension;
+      context.size = file.stat?.size ?? null;
+      context.mtime = file.stat?.mtime ?? null;
+    }
+    if (file instanceof TFolder) context.folder = true;
+    return context;
+  }
+
+  leafContext(leaf) {
+    const view = leaf?.view;
+    const file = view?.file instanceof TFile ? view.file : null;
+    return {
+      l: this.getLeafId(leaf),
+      vt: view?.getViewType?.() ?? null,
+      vm: view instanceof MarkdownView ? view.getMode() : null,
+      ...this.fileContext(file),
+    };
+  }
+
+  buildCompactRecord(stream, eventName, category, source, payload = {}, context = {}, sourceRange = null) {
+    const seq = this.nextSequence(stream);
+    const record = {
+      v: 2,
+      q: seq.q,
+      sq: seq.sq,
+      t: this.elapsedMs(),
+      e: eventName,
+      c: category,
+      s: source,
+    };
+    if (context.f != null) record.f = context.f;
+    if (context.l != null) record.l = context.l;
+    if (context.path != null && stream !== 'forensic') record.path = context.path;
+    if (sourceRange) record.src = sourceRange;
+    if (payload && Object.keys(payload).length) record.x = payload;
+    return record;
+  }
+
+  logForensic(category, eventName, source, payload = {}, context = {}) {
+    if (!this.host.hasTelemetryConsent?.()) return null;
+    if (!this.isLogging && category !== 'logger' && category !== 'error') return null;
+    const record = this.buildCompactRecord('forensic', eventName, category, source, payload, context);
+    this.count('forensic', eventName);
+    if (this.enqueue('forensic', record) === false) return null;
+    return record.q;
+  }
+
+  logResearch(eventName, payload = {}, context = {}, sourceRange = null) {
+    if (!this.isLogging) return null;
+    const record = this.buildCompactRecord('research', eventName, 'research', 'derived_live', payload, context, sourceRange);
+    this.count('research', eventName);
+    if (this.enqueue('research', record) === false) return null;
+    return record.q;
+  }
+
+  logEpisode(eventName, startT, endT, payload = {}, context = {}, sourceRange = null) {
+    if (!this.isLogging) return null;
+    const seq = this.nextSequence('episodes');
+    const record = {
+      v: 2,
+      q: seq.q,
+      sq: seq.sq,
+      t0: Math.round(startT * 10) / 10,
+      t1: Math.round(endT * 10) / 10,
+      dur: Math.max(0, Math.round((endT - startT) * 10) / 10),
+      e: eventName,
+    };
+    if (context.f != null) record.f = context.f;
+    if (context.path != null) record.path = context.path;
+    if (sourceRange) record.src = sourceRange;
+    if (payload && Object.keys(payload).length) record.x = payload;
+    this.count('episodes', eventName);
+    if (this.enqueue('episodes', record) === false) return null;
+    return record.q;
+  }
+
+  logCheckpoint(eventName, payload = {}, context = {}) {
+    if (!this.isLogging) return null;
+    const record = this.buildCompactRecord('checkpoints', eventName, 'checkpoint', 'derived', payload, context);
+    this.count('checkpoints', eventName);
+    if (this.enqueue('checkpoints', record) === false) return null;
+    return record.q;
+  }
+
+  enqueue(stream, record) {
+    if (this.queue.length >= this.settings.maxBufferedRecords) {
+      this.droppedRecords += 1;
+      return;
+    }
+    this.queue.push({ stream, record });
+    if (!this.flushTimer) {
+      this.flushTimer = window.setTimeout(() => {
+        this.flushTimer = null;
+        void this.flush();
+      }, Math.max(100, this.settings.flushIntervalMs));
+    }
+  }
+
+  async appendText(filePath, text) {
+    const adapter = this.app.vault.adapter;
+    if (!(await adapter.exists(filePath))) {
+      await adapter.write(filePath, text);
+      return;
+    }
+    if (typeof adapter.append === 'function') {
+      await adapter.append(filePath, text);
+      return;
+    }
+    const previous = await adapter.read(filePath);
+    await adapter.write(filePath, previous + text);
+  }
+
+  async flush() {
+    if (this.flushPromise) return this.flushPromise;
+    if (!this.queue.length && !this.droppedRecords) return;
+
+    this.flushPromise = (async () => {
+      await this.ensureFolder(this.logRoot);
+      const batch = this.queue.splice(0, this.queue.length);
+      if (this.droppedRecords > 0) {
+        const count = this.droppedRecords;
+        this.droppedRecords = 0;
+        const seq = this.nextSequence('errors');
+        batch.unshift({
+          stream: 'errors',
+          record: {
+            v: 2, q: seq.q, sq: seq.sq, t: this.elapsedMs(), e: 'records_dropped', c: 'error', s: 'logger',
+            x: { count, max_buffered_records: this.settings.maxBufferedRecords },
+          },
+        });
+        this.count('errors', 'records_dropped');
+      }
+
+      const groups = new Map();
+      for (const item of batch) {
+        if (!groups.has(item.stream)) groups.set(item.stream, []);
+        groups.get(item.stream).push(item.record);
+      }
+
+      try {
+        let forensicContentForUpload = null;
+        for (const [stream, records] of groups) {
+          const content = `${records.map((record) => safeStringify(record)).join('\n')}\n`;
+          await this.appendText(this.streamPath(stream), content);
+          if (stream === 'forensic') forensicContentForUpload = content;
+        }
+        // Network transfer is never awaited by the local flush. We only stage bytes
+        // after the local append succeeds, so the local files remain the source of truth.
+        if (forensicContentForUpload) this.stageLiveForensicUpload(forensicContentForUpload);
+      } catch (error) {
+        this.queue.unshift(...batch);
+        console.error('[Markdown Learning Coach / Telemetry] Flush failed', error);
+      } finally {
+        }
+    })();
+
+    try {
+      await this.flushPromise;
+    } finally {
+      this.flushPromise = null;
+      if (this.queue.length) window.setTimeout(() => void this.flush(), 250);
+    }
+  }
+
+  createLiveUploadState(sessionId, participantId) {
+    return {
+      sessionId,
+      participantId,
+      pending: [],
+      pendingBytes: 0,
+      nextChunkId: 1,
+      chain: Promise.resolve(),
+      failed: false,
+      lastError: null,
+      uploadedChunks: 0,
+    };
+  }
+
+  stageLiveForensicUpload(content) {
+    const state = this.liveUploadState;
+    if (!state || state.sessionId !== this.sessionId || !this.settings.uploadEnabled || !this.host.hasTelemetryConsent?.()) return;
+    state.pending.push(content);
+    state.pendingBytes += Buffer.byteLength(content, 'utf8');
+    if (state.pendingBytes >= Math.max(16 * 1024, Number(this.settings.uploadChunkTargetBytes) || 128 * 1024)) {
+      this.queueLiveForensicChunk(state, 'size');
+    }
+  }
+
+  queueLiveForensicChunk(state, reason = 'interval') {
+    if (!state || !state.pending.length) return state?.chain ?? Promise.resolve();
+    const text = state.pending.join('');
+    state.pending = [];
+    state.pendingBytes = 0;
+    const chunkId = String(state.nextChunkId++).padStart(8, '0');
+    state.chain = state.chain.then(async () => {
+      try {
+        await this.uploadForensicChunk(state.participantId, state.sessionId, chunkId, text, reason);
+        state.uploadedChunks += 1;
+      } catch (error) {
+        state.failed = true;
+        state.lastError = errorPayload(error);
+        console.error(`[Markdown Learning Coach / Telemetry] Live forensic chunk ${chunkId} failed; final upload will fall back to the local session file.`, error);
+      }
+    });
+    return state.chain;
+  }
+
+  normalizeChunkUploadUrl() {
+    const url = this.normalizeUploadUrl();
+    url.pathname = '/upload/chunk';
+    return url;
+  }
+
+  normalizeFinalizeUploadUrl() {
+    const url = this.normalizeUploadUrl();
+    url.pathname = '/upload/finalize';
+    return url;
+  }
+
+  async postGzipChunk(url, participantId, sessionId, chunkId, compressed) {
+    const token = await this.ensureUploadCredential();
+    const transport = url.protocol === 'https:' ? https : http;
+    let request;
+    const responsePromise = new Promise((resolve, reject) => {
+      request = transport.request(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/gzip',
+          'Content-Length': String(compressed.length),
+          'X-Participant-Id': sanitizeMultipartValue(participantId),
+          'X-Session-Id': sanitizeMultipartValue(sessionId),
+          'X-Chunk-Id': sanitizeMultipartValue(chunkId),
+          'User-Agent': `Markdown-Learning-Coach/${this.manifest.version}`,
+        },
+      }, (response) => {
+        const chunks = [];
+        let length = 0;
+        response.on('data', (chunk) => {
+          if (length < 1024 * 1024) {
+            chunks.push(chunk);
+            length += chunk.length;
+          }
+        });
+        response.on('end', () => resolve({
+          status: response.statusCode ?? 0,
+          body: Buffer.concat(chunks).toString('utf8').slice(0, 1024 * 1024),
+        }));
+      });
+      request.on('error', reject);
+      request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
+        request.destroy(new Error('Live telemetry chunk upload timed out.'));
+      });
+    });
+    request.end(compressed);
+    const response = await responsePromise;
+    if (response.status < 200 || response.status >= 300) {
+      const error = new Error(`Chunk upload failed with HTTP ${response.status}: ${response.body.slice(0, 1000)}`);
+      error.httpStatus = response.status;
+      throw error;
+    }
+    return response;
+  }
+
+  async uploadForensicChunk(participantId, sessionId, chunkId, text, _reason) {
+    if (!text) return true;
+    const compressed = await gzipBuffer(Buffer.from(text, 'utf8'));
+    const url = this.normalizeChunkUploadUrl();
+    try {
+      await this.postGzipChunk(url, participantId, sessionId, chunkId, compressed);
+    } catch (error) {
+      if (error?.httpStatus !== 401) throw error;
+      await this.resetUploadCredential();
+      await this.ensureUploadCredential();
+      await this.postGzipChunk(url, participantId, sessionId, chunkId, compressed);
+    }
+    return true;
+  }
+
+  async collectSessionFinalBundleFiles(sessionId) {
+    const adapter = this.app.vault.adapter;
+    if (!(adapter instanceof FileSystemAdapter)) {
+      throw new Error('Server upload requires Obsidian Desktop with FileSystemAdapter.');
+    }
+    const relativePaths = [
+      this.summaryPath(sessionId),
+      this.streamPath('research', sessionId),
+      this.streamPath('episodes', sessionId),
+      this.streamPath('checkpoints', sessionId),
+      this.streamPath('errors', sessionId),
+      this.sessionPath(sessionId),
+    ];
+    const files = [];
+    for (const relativePath of relativePaths) {
+      if (!(await adapter.exists(relativePath))) continue;
+      const fullPath = path.join(adapter.getBasePath(), relativePath);
+      const stat = await fs.promises.stat(fullPath);
+      if (stat.isFile()) files.push({ relativePath, fullPath, filename: path.basename(relativePath), size: stat.size });
+    }
+    return files;
+  }
+
+  async uploadFinalBundle(sessionId, participantId) {
+    const files = await this.collectSessionFinalBundleFiles(sessionId);
+    const url = this.normalizeFinalizeUploadUrl();
+    try {
+      return await this.postMultipartSession(url, participantId, sessionId, files);
+    } catch (error) {
+      if (error?.httpStatus !== 401) throw error;
+      await this.resetUploadCredential();
+      await this.ensureUploadCredential();
+      return await this.postMultipartSession(url, participantId, sessionId, files);
+    }
+  }
+
+  scheduleBackgroundSessionTransfer(sessionId, participantId, state) {
+    const task = (async () => {
+      try {
+        let previous = {};
+        try {
+          const adapter = this.app.vault.adapter;
+          const statusPath = this.uploadStatusPath(sessionId);
+          if (await adapter.exists(statusPath)) previous = JSON.parse(await adapter.read(statusPath));
+        } catch (_error) { previous = {}; }
+        await this.writeUploadStatus(sessionId, {
+          participant_id: participantId,
+          server_url: this.settings.uploadServerUrl,
+          status: 'uploading',
+          attempt_count: (Number(previous.attempt_count) || 0) + 1,
+          last_attempt_utc: new Date().toISOString(),
+          last_error: null,
+        });
+        if (state) {
+          this.queueLiveForensicChunk(state, 'session_end');
+          await state.chain;
+        }
+
+        if (state?.failed) {
+          // Network failed during live chunks. Compress locally in the background and
+          // fall back to one complete multipart request; local data is never deleted.
+          if (this.settings.compressForensicOnStop) {
+            await this.compressForensicFile(sessionId, { captureError: false });
+          }
+          await this.uploadSession(sessionId, participantId, { showNotice: false });
+        } else {
+          // Normal fast path: forensic data has already travelled in gzip chunks.
+          // Send all small final files together in one request, and let the server
+          // concatenate the gzip members into the final forensic .jsonl.gz file.
+          await this.uploadFinalBundle(sessionId, participantId);
+          await this.writeUploadStatus(sessionId, {
+            participant_id: participantId,
+            server_url: this.settings.uploadServerUrl,
+            status: 'uploaded',
+            uploaded_at_utc: new Date().toISOString(),
+            response_status: 200,
+            response_body: safeStringify({ mode: 'chunked', live_chunks: state?.uploadedChunks ?? 0 }),
+            last_error: null,
+          });
+          if (this.settings.compressForensicOnStop) {
+            await this.compressForensicFile(sessionId, { captureError: false });
+          }
+        }
+      } catch (error) {
+        await this.writeUploadStatus(sessionId, {
+          participant_id: participantId,
+          server_url: this.settings.uploadServerUrl,
+          status: 'failed',
+          last_attempt_utc: new Date().toISOString(),
+          last_error: errorPayload(error),
+        }).catch(() => {});
+        console.error(`[Markdown Learning Coach / Telemetry] Background session transfer failed for ${sessionId}; it will retry next launch.`, error);
+      }
+    })();
+    this.backgroundTransferTasks.add(task);
+    void task.finally(() => this.backgroundTransferTasks.delete(task));
+  }
+
+  async writeUploadStatus(sessionId, patch = {}) {
+    if (!sessionId) return;
+    const adapter = this.app.vault.adapter;
+    const statusPath = this.uploadStatusPath(sessionId);
+    let previous = {};
+    try {
+      if (await adapter.exists(statusPath)) previous = JSON.parse(await adapter.read(statusPath));
+    } catch (_error) {
+      previous = {};
+    }
+    const pick = (key, fallback) => Object.prototype.hasOwnProperty.call(patch, key)
+      ? patch[key]
+      : (Object.prototype.hasOwnProperty.call(previous, key) ? previous[key] : fallback);
+    const data = {
+      schema_version: '1.0.0',
+      participant_id: pick('participant_id', this.settings.participantId),
+      session_id: sessionId,
+      server_url: pick('server_url', this.settings.uploadServerUrl),
+      status: pick('status', 'pending'),
+      attempt_count: pick('attempt_count', 0),
+      last_attempt_utc: pick('last_attempt_utc', null),
+      uploaded_at_utc: pick('uploaded_at_utc', null),
+      files: pick('files', []),
+      response_status: pick('response_status', null),
+      response_body: pick('response_body', null),
+      transport_version: pick('transport_version', null),
+      shutdown_local_finalize_ms: pick('shutdown_local_finalize_ms', null),
+      bytes_uploaded: pick('bytes_uploaded', null),
+      http_requests: pick('http_requests', null),
+      last_error: pick('last_error', null),
+    };
+    await adapter.write(statusPath, safeStringify(data, true));
+  }
+
+  async collectSessionUploadFiles(sessionId) {
+    const adapter = this.app.vault.adapter;
+    if (!(adapter instanceof FileSystemAdapter)) {
+      throw new Error('Server upload requires Obsidian Desktop with FileSystemAdapter.');
+    }
+
+    // Upload data files first and the session manifest last. On the server,
+    // the manifest can therefore act as a practical completion marker.
+    const relativePaths = [
+      this.summaryPath(sessionId),
+      this.streamPath('research', sessionId),
+      this.streamPath('episodes', sessionId),
+      this.streamPath('checkpoints', sessionId),
+      this.streamPath('errors', sessionId),
+    ];
+
+    const forensicPlain = this.streamPath('forensic', sessionId);
+    const forensicGzip = `${forensicPlain}.gz`;
+    if (await adapter.exists(forensicGzip)) relativePaths.push(forensicGzip);
+    else relativePaths.push(forensicPlain);
+    relativePaths.push(this.sessionPath(sessionId));
+
+    const files = [];
+    for (const relativePath of relativePaths) {
+      if (!(await adapter.exists(relativePath))) continue;
+      const fullPath = path.join(adapter.getBasePath(), relativePath);
+      const stat = await fs.promises.stat(fullPath);
+      if (!stat.isFile()) continue;
+      files.push({
+        relativePath,
+        fullPath,
+        filename: path.basename(relativePath),
+        size: stat.size,
+      });
+    }
+
+    if (!files.some((file) => file.relativePath === this.sessionPath(sessionId))) {
+      throw new Error(`Session manifest not found for ${sessionId}.`);
+    }
+    if (!files.some((file) => file.relativePath === this.summaryPath(sessionId))) {
+      throw new Error(`Session summary not found for ${sessionId}; stop the session before uploading.`);
+    }
+    return files;
+  }
+
+  normalizeRegistrationUrl() {
+    const raw = String(this.settings.uploadRegistrationUrl ?? '').trim();
+    if (!raw) throw new Error('Registration server URL is empty.');
+    const url = new URL(raw);
+    if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Registration URL must use HTTP or HTTPS.');
+    const localHttp = url.protocol === 'http:' && ['127.0.0.1', 'localhost', '::1'].includes(url.hostname);
+    if (url.protocol !== 'https:' && !localHttp) throw new Error('Remote registration URL must use HTTPS.');
+    if (!url.pathname || url.pathname === '/') url.pathname = '/register';
+    return url;
+  }
+
+  async postJson(url, payload, extraHeaders = {}) {
+    const body = Buffer.from(JSON.stringify(payload), 'utf8');
+    const transport = url.protocol === 'https:' ? https : http;
+    let request;
+    const responsePromise = new Promise((resolve, reject) => {
+      request = transport.request(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': String(body.length),
+          'User-Agent': `Markdown-Learning-Coach/${this.manifest.version}`,
+          ...extraHeaders,
+        },
+      }, (response) => {
+        const chunks = [];
+        let length = 0;
+        response.on('data', (chunk) => {
+          if (length < 1024 * 1024) {
+            chunks.push(chunk);
+            length += chunk.length;
+          }
+        });
+        response.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8').slice(0, 1024 * 1024);
+          let json = null;
+          try { json = text ? JSON.parse(text) : null; } catch (_error) { json = null; }
+          resolve({ status: response.statusCode ?? 0, body: text, json });
+        });
+      });
+      request.on('error', reject);
+      request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
+        request.destroy(new Error('Registration request timed out.'));
+      });
+    });
+    request.end(body);
+    const response = await responsePromise;
+    if (response.status < 200 || response.status >= 300) {
+      const error = new Error(`Registration failed with HTTP ${response.status}: ${response.body.slice(0, 1000)}`);
+      error.httpStatus = response.status;
+      throw error;
+    }
+    return response;
+  }
+
+  async ensureUploadCredential() {
+    if (!this.host.hasTelemetryConsent?.()) throw new Error('Research logging consent is not active.');
+    const existing = String(this.settings.uploadToken ?? '').trim();
+    if (existing) return existing;
+    if (this.enrollmentPromise) return await this.enrollmentPromise;
+
+    this.enrollmentPromise = (async () => {
+      const url = this.normalizeRegistrationUrl();
+      const response = await this.postJson(url, {
+        install_id: this.settings.deviceId,
+        participant_id: this.settings.participantId,
+        plugin_id: this.manifest.id,
+        plugin_version: this.manifest.version,
+        consent_version: this.host.telemetryConsent?.version ?? 3,
+      });
+      const token = String(response.json?.token ?? '').trim();
+      if (!token) throw new Error('Registration succeeded but the server did not return an upload token.');
+      const clientId = String(response.json?.client_id ?? '').trim();
+      const participantId = String(response.json?.participant_id ?? '').trim();
+      if (participantId && /^[A-Za-z0-9._-]+$/.test(participantId)) this.settings.participantId = participantId;
+      this.settings.uploadToken = token;
+      this.settings.uploadClientId = clientId;
+      this.settings.uploadRegisteredAtUtc = new Date().toISOString();
+      await this.persistSettings();
+      return token;
+    })();
+
+    try {
+      return await this.enrollmentPromise;
+    } finally {
+      this.enrollmentPromise = null;
+    }
+  }
+
+  async resetUploadCredential() {
+    this.settings.uploadToken = '';
+    this.settings.uploadClientId = '';
+    this.settings.uploadRegisteredAtUtc = null;
+    await this.persistSettings();
+  }
+
+  normalizeUploadUrl() {
+    const raw = String(this.settings.uploadServerUrl ?? '').trim();
+    if (!raw) throw new Error('Upload server URL is empty.');
+    const url = new URL(raw);
+    if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Upload URL must use HTTP or HTTPS.');
+    const localHttp = url.protocol === 'http:' && ['127.0.0.1', 'localhost', '::1'].includes(url.hostname);
+    if (url.protocol !== 'https:' && !localHttp) throw new Error('Remote upload URL must use HTTPS.');
+    if (!url.pathname || url.pathname === '/') url.pathname = '/upload';
+    return url;
+  }
+
+  async postMultipartSession(url, participantId, sessionId, files) {
+    const token = await this.ensureUploadCredential();
+
+    const boundary = `----PKMTelemetry${makeId('upload').replace(/[^A-Za-z0-9]/g, '')}`;
+    const participantPart = Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name=\"participant_id\"\r\n\r\n${sanitizeMultipartValue(participantId)}\r\n`,
+      'utf8',
+    );
+    const sessionPart = Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name=\"session_id\"\r\n\r\n${sanitizeMultipartValue(sessionId)}\r\n`,
+      'utf8',
+    );
+    const fileHeaders = files.map((file) => Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"${sanitizeMultipartFilename(file.filename)}\"\r\nContent-Type: application/octet-stream\r\n\r\n`,
+      'utf8',
+    ));
+    const betweenFile = Buffer.from('\r\n', 'utf8');
+    const closing = Buffer.from(`--${boundary}--\r\n`, 'utf8');
+    const contentLength = participantPart.length
+      + sessionPart.length
+      + files.reduce((sum, file, index) => sum + fileHeaders[index].length + file.size + betweenFile.length, 0)
+      + closing.length;
+
+    const transport = url.protocol === 'https:' ? https : http;
+    let request;
+    const responsePromise = new Promise((resolve, reject) => {
+      request = transport.request(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          'Content-Length': String(contentLength),
+          'User-Agent': `Markdown-Learning-Coach/${this.manifest.version}`,
+        },
+      }, (response) => {
+        const chunks = [];
+        let length = 0;
+        response.on('data', (chunk) => {
+          if (length < 1024 * 1024) {
+            chunks.push(chunk);
+            length += chunk.length;
+          }
+        });
+        response.on('end', () => {
+          resolve({
+            status: response.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString('utf8').slice(0, 1024 * 1024),
+          });
+        });
+      });
+      request.on('error', reject);
+      request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
+        request.destroy(new Error('Upload request timed out.'));
+      });
+    });
+
+    await writeRequestChunk(request, participantPart);
+    await writeRequestChunk(request, sessionPart);
+    for (let index = 0; index < files.length; index += 1) {
+      await writeRequestChunk(request, fileHeaders[index]);
+      const stream = fs.createReadStream(files[index].fullPath);
+      for await (const chunk of stream) await writeRequestChunk(request, chunk);
+      await writeRequestChunk(request, betweenFile);
+    }
+    request.end(closing);
+
+    const response = await responsePromise;
+    if (response.status < 200 || response.status >= 300) {
+      const error = new Error(`Upload failed with HTTP ${response.status}: ${response.body.slice(0, 1000)}`);
+      error.httpStatus = response.status;
+      throw error;
+    }
+    return response;
+  }
+
+  async uploadSession(sessionId = this.sessionId, participantId = this.settings.participantId, { showNotice = true } = {}) {
+    if (!this.host.hasTelemetryConsent?.()) throw new Error('Research logging consent is not active.');
+    if (!sessionId) throw new Error('No session is available to upload.');
+    if (!this.settings.uploadEnabled) throw new Error('Server upload is disabled in settings.');
+    if (!/^[A-Za-z0-9._-]+$/.test(String(participantId))) throw new Error('Participant ID for server upload may only contain letters, numbers, dot, underscore, and hyphen.');
+    if (!/^[A-Za-z0-9._-]+$/.test(String(sessionId))) throw new Error('Session ID contains unsupported characters for server upload.');
+
+    if (this.uploadPromise) {
+      try { await this.uploadPromise; } catch (_error) { /* Previous upload failure must not block a retry. */ }
+    }
+    this.uploadPromise = (async () => {
+      const url = this.normalizeUploadUrl();
+      const files = await this.collectSessionUploadFiles(sessionId);
+      const adapter = this.app.vault.adapter;
+      const statusPath = this.uploadStatusPath(sessionId);
+      let previous = {};
+      try {
+        if (await adapter.exists(statusPath)) previous = JSON.parse(await adapter.read(statusPath));
+      } catch (_error) {
+        previous = {};
+      }
+      const attemptCount = (Number(previous.attempt_count) || 0) + 1;
+      await this.writeUploadStatus(sessionId, {
+        participant_id: participantId,
+        server_url: url.toString(),
+        status: 'uploading',
+        attempt_count: attemptCount,
+        last_attempt_utc: new Date().toISOString(),
+        files: files.map((file) => file.filename),
+        response_status: null,
+        response_body: null,
+        last_error: null,
+      });
+
+      try {
+        // Fallback/retry uses one multipart request for the whole session instead of
+        // six sequential HTTPS handshakes. The server already accepts multiple files.
+        let response;
+        try {
+          response = await this.postMultipartSession(url, participantId, sessionId, files);
+        } catch (error) {
+          if (error?.httpStatus !== 401) throw error;
+          await this.resetUploadCredential();
+          await this.ensureUploadCredential();
+          response = await this.postMultipartSession(url, participantId, sessionId, files);
+        }
+        await this.writeUploadStatus(sessionId, {
+          participant_id: participantId,
+          server_url: url.toString(),
+          status: 'uploaded',
+          attempt_count: attemptCount,
+          uploaded_at_utc: new Date().toISOString(),
+          files: files.map((file) => file.filename),
+          response_status: response.status,
+          response_body: response.body.slice(0, 4000),
+          last_error: null,
+        });
+        if (showNotice) new Notice(`Session آموزش ارسال شد: ${sessionId}`, 3500);
+        return true;
+      } catch (error) {
+        await this.writeUploadStatus(sessionId, {
+          participant_id: participantId,
+          server_url: url.toString(),
+          status: 'failed',
+          attempt_count: attemptCount,
+          last_attempt_utc: new Date().toISOString(),
+          files: files.map((file) => file.filename),
+          last_error: errorPayload(error),
+        });
+        if (showNotice) new Notice(`Upload ناموفق بود؛ فایل‌ها برای تلاش دوباره محلی ماندند.`, 5000);
+        throw error;
+      }
+    })();
+
+    try {
+      return await this.uploadPromise;
+    } finally {
+      this.uploadPromise = null;
+    }
+  }
+
+  async retryPendingUploads({ showNotice = true } = {}) {
+    if (!this.host.hasTelemetryConsent?.()) return { attempted: 0, uploaded: 0 };
+    if (!this.settings.uploadEnabled) return { attempted: 0, uploaded: 0 };
+    const adapter = this.app.vault.adapter;
+    if (!(await adapter.exists(this.logRoot))) return { attempted: 0, uploaded: 0 };
+    const listing = await adapter.list(this.logRoot);
+    const statusFiles = (listing.files ?? []).filter((filePath) => path.basename(filePath).startsWith('upload-status-') && filePath.endsWith('.json'));
+    let attempted = 0;
+    let uploaded = 0;
+
+    for (const statusPath of statusFiles) {
+      try {
+        const status = JSON.parse(await adapter.read(statusPath));
+        if (!['pending', 'failed', 'uploading'].includes(status.status)) continue;
+        if (!status.session_id) continue;
+        attempted += 1;
+        try {
+          if (this.settings.compressForensicOnStop) {
+            await this.compressForensicFile(status.session_id, { captureError: false });
+          }
+          await this.uploadSession(status.session_id, status.participant_id ?? this.settings.participantId, { showNotice: false });
+          uploaded += 1;
+        } catch (error) {
+          console.error(`[PKM Telemetry Logger] Pending upload failed for ${status.session_id}`, error);
+        }
+      } catch (error) {
+        console.error('[Markdown Learning Coach / Telemetry] Failed to read upload status', statusPath, error);
+      }
+    }
+
+    if (showNotice) new Notice(`تلاش دوباره Upload آموزش: ${uploaded}/${attempted} uploaded.`, 3500);
+    return { attempted, uploaded };
+  }
+
+  async startLogging(reason = 'manual_start') {
+    if (!this.host.hasTelemetryConsent?.()) return;
+    if (this.isLogging || this.isStopping) return;
+    await this.ensureFolder(this.logRoot);
+
+    this.sessionId = `${this.settings.participantId}-${compactDate()}-${makeId('s').split('-').pop().slice(0, 8)}`;
+    this.sessionStartedUtc = new Date().toISOString();
+    this.sessionStartMonotonic = performance.now();
+    this.globalSequence = 0;
+    this.streamSequences = { forensic: 0, research: 0, episodes: 0, checkpoints: 0, errors: 0 };
+    this.queue = [];
+    this.droppedRecords = 0;
+    this.lastInteractionT = 0;
+    this.idleStartT = null;
+    this.currentInactiveStartT = this.windowFocused ? null : 0;
+    this.currentInactiveReason = this.windowFocused ? null : 'window_blur';
+    this.activeVisit = null;
+    this.noteVisitCounts.clear();
+    this.editBursts.clear();
+    this.scrollEpisode = null;
+    this.restructuringEpisode = null;
+    this.metadataState.clear();
+    this.dirtyFiles.clear();
+    this.baselineFiles.clear();
+    this.lastEditorChangeAt.clear();
+    this.lastGraphCaptureAt = 0;
+    this.lastPointerMoveWrittenT = -Infinity;
+    this.resetCountsAndMetrics();
+    this.isLogging = true;
+    this.liveUploadState = this.settings.uploadEnabled && this.host.hasTelemetryConsent?.()
+      ? this.createLiveUploadState(this.sessionId, this.settings.participantId)
+      : null;
+
+    await this.writeReadme();
+    this.seedMetadataState();
+    await this.writeSessionManifest('running', reason);
+    const sourceQ = this.logForensic('logger', 'session_started', 'logger', { reason });
+    this.logResearch('session_started', { reason }, {}, sourceQ ? [sourceQ, sourceQ] : null);
+    await this.captureWorkspaceCheckpoint('session_start');
+    await this.captureGraphCheckpoint('session_start');
+    this.startTimers();
+
+    const activeFile = this.app.workspace.getActiveFile();
+    if (activeFile) {
+      this.startVisit(activeFile, null, 'session_start');
+      await this.captureFileCheckpoint(activeFile, 'session_start');
+    }
+
+  }
+
+  resetCountsAndMetrics() {
+    this.counts = { forensic: {}, research: {}, episodes: {}, checkpoints: {}, errors: {} };
+    this.metrics = {
+      active_ms: 0,
+      idle_ms: 0,
+      window_blur_ms: 0,
+      inserted_chars: 0,
+      deleted_chars: 0,
+      edit_operations: 0,
+      notes_opened: 0,
+      unique_notes_opened: new Set(),
+      links_added: 0,
+      links_removed: 0,
+      files_created: 0,
+      files_deleted: 0,
+      files_renamed_or_moved: 0,
+    };
+    this.graphStartStats = null;
+    this.graphEndStats = null;
+  }
+
+  async stopLogging(reason = 'manual_stop') {
+    if (!this.isLogging || this.isStopping) return;
+    const stopStartedAt = performance.now();
+    this.isStopping = true;
+    this.stopTimers();
+    const completedSessionId = this.sessionId;
+    const completedParticipantId = this.settings.participantId;
+    let completed = false;
+
+    try {
+      await this.flushAllAggregates('session_stop');
+      this.closeVisit(this.elapsedMs(), 'session_stop');
+
+      if (this.idleStartT !== null) this.endIdle('session_stop');
+      if (this.currentInactiveStartT !== null) this.endInactive('session_stop');
+
+      const activeFile = this.app.workspace.getActiveFile();
+      // No repeated full-document snapshot on normal session end: initial baseline +
+      // ordered editor patches are enough; server derives interval/final checkpoints.
+      if (activeFile && !this.baselineFiles.has(activeFile.path)) await this.captureFileCheckpoint(activeFile, 'session_end_baseline');
+      await this.captureGraphCheckpoint('session_end');
+
+      const sourceQ = this.logForensic('logger', 'session_ended', 'logger', { reason });
+      this.logResearch('session_ended', { reason }, {}, sourceQ ? [sourceQ, sourceQ] : null);
+      await this.flush();
+      // A flush already in progress may have left newly enqueued records behind.
+      for (let retry = 0; retry < 64 && (this.queue.length || this.droppedRecords) && !this.storageSuspended; retry++) await this.flush();
+      if (this.queue.length || this.droppedRecords || this.storageSuspended) throw new Error('Session cannot be marked complete while local records are pending');
+      await this.writeSummary(reason);
+      // Compression and all network I/O happen after stopLogging returns. This keeps
+      // Obsidian shutdown independent from upload speed.
+      await this.writeSessionManifest('completed', reason);
+      completed = true;
+    } catch (error) {
+      this.captureError('session_stop_failed', error, { reason });
+      await this.flush();
+    } finally {
+      // Stop telemetry before any potentially slow network upload. Otherwise user
+      // activity during upload could be appended after the final session manifest.
+      this.isLogging = false;
+      this.isStopping = false;
+    }
+
+    const localFinalizeMs = Math.max(0, performance.now() - stopStartedAt);
+    const completedLiveUploadState = this.liveUploadState;
+    this.liveUploadState = null;
+    if (completed && this.host.hasTelemetryConsent?.() && this.settings.uploadEnabled) {
+      try {
+        await this.writeUploadStatus(completedSessionId, {
+          participant_id: completedParticipantId,
+          server_url: this.settings.uploadServerUrl,
+          status: 'pending',
+          last_attempt_utc: null,
+          transport_version: 4,
+          shutdown_local_finalize_ms: Math.round(localFinalizeMs * 10) / 10,
+        });
+        if (this.settings.uploadOnSessionStop && !this.unloaded && reason !== 'plugin_unload' && reason !== 'app_quit') {
+          // During an ordinary tutorial stop, transfer in the background. During
+          // actual plugin/app shutdown, do NOT start fresh network I/O: leave the
+          // complete local session as pending and let the retry worker recover it
+          // shortly after the next launch of this Vault.
+          this.scheduleBackgroundSessionTransfer(completedSessionId, completedParticipantId, completedLiveUploadState);
+        }
+      } catch (error) {
+        console.error('[Markdown Learning Coach / Telemetry] Failed to prepare session upload status.', error);
+      }
+    }
+  }
+
+  startTimers() {
+    this.stopTimers();
+    this.heartbeatTimer = window.setInterval(() => {
+      this.logForensic('session', 'heartbeat', 'logger', {
+        queue: this.queue.length,
+        visibility: document.visibilityState,
+        focused: this.windowFocused,
+      });
+    }, Math.max(5, this.settings.heartbeatSeconds) * 1000);
+
+    this.idleTimer = window.setInterval(() => this.checkIdleState(), 1000);
+
+    this.activeCheckpointTimer = window.setInterval(() => {
+      const file = this.app.workspace.getActiveFile();
+      // Full periodic snapshots are derived from baseline and change log on the server.
+    }, Math.max(30, this.settings.activeFileCheckpointSeconds) * 1000);
+
+    this.graphCheckpointTimer = window.setInterval(() => {
+      void this.captureGraphCheckpoint('periodic');
+    }, Math.max(60, this.settings.graphCheckpointSeconds) * 1000);
+
+    this.liveUploadTimer = window.setInterval(() => {
+      const state = this.liveUploadState;
+      if (state?.pending.length) this.queueLiveForensicChunk(state, 'interval');
+    }, Math.max(5, Number(this.settings.uploadChunkIntervalSeconds) || 15) * 1000);
+  }
+
+  stopTimers() {
+    for (const timer of [this.heartbeatTimer, this.idleTimer, this.activeCheckpointTimer, this.graphCheckpointTimer, this.liveUploadTimer]) {
+      if (timer) window.clearInterval(timer);
+    }
+    this.heartbeatTimer = null;
+    this.idleTimer = null;
+    this.activeCheckpointTimer = null;
+    this.graphCheckpointTimer = null;
+    this.liveUploadTimer = null;
+
+    for (const timer of this.checkpointTimers.values()) window.clearTimeout(timer);
+    this.checkpointTimers.clear();
+    window.clearTimeout(this.graphDebounceTimer);
+    this.graphDebounceTimer = null;
+
+    for (const burst of this.editBursts.values()) window.clearTimeout(burst.timer);
+    if (this.scrollEpisode?.timer) window.clearTimeout(this.scrollEpisode.timer);
+    if (this.restructuringEpisode?.timer) window.clearTimeout(this.restructuringEpisode.timer);
+  }
+
+  markInteraction(source) {
+    if (!this.isLogging) return;
+    const now = this.elapsedMs();
+    this.lastInteractionT = now;
+    if (this.idleStartT !== null) this.endIdle(source);
+  }
+
+  checkIdleState() {
+    if (!this.isLogging || this.idleStartT !== null) return;
+    const now = this.elapsedMs();
+    if (now - this.lastInteractionT >= this.settings.idleThresholdSeconds * 1000) {
+      const start = this.lastInteractionT + this.settings.idleThresholdSeconds * 1000;
+      this.idleStartT = start;
+      this.beginInactive(start, 'idle');
+      const q = this.logForensic('session', 'idle_started', 'derived', { threshold_ms: this.settings.idleThresholdSeconds * 1000 });
+      this.logResearch('idle_started', {}, {}, q ? [q, q] : null);
+    }
+  }
+
+  endIdle(resumedBy) {
+    if (this.idleStartT === null) return;
+    const now = this.elapsedMs();
+    const duration = Math.max(0, now - this.idleStartT);
+    this.metrics.idle_ms += duration;
+    const q = this.logForensic('session', 'idle_ended', 'derived', { duration_ms: duration, resumed_by: resumedBy });
+    this.logEpisode('idle_episode', this.idleStartT, now, { resumed_by: resumedBy }, {}, q ? [q, q] : null);
+    this.logResearch('idle_ended', { duration_ms: duration, resumed_by: resumedBy }, {}, q ? [q, q] : null);
+    this.idleStartT = null;
+    this.endInactive(resumedBy);
+  }
+
+  beginInactive(startT, reason) {
+    if (this.currentInactiveStartT === null) {
+      this.currentInactiveStartT = startT;
+      this.currentInactiveReason = reason;
+      if (this.activeVisit) this.activeVisit.inactiveReason = reason;
+    }
+  }
+
+  endInactive(_reason) {
+    if (this.currentInactiveStartT === null) return;
+    const now = this.elapsedMs();
+    const duration = Math.max(0, now - this.currentInactiveStartT);
+    if (this.activeVisit) this.activeVisit.inactiveMs += duration;
+    if (this.currentInactiveReason === 'window_blur') this.metrics.window_blur_ms += duration;
+    this.currentInactiveStartT = null;
+    this.currentInactiveReason = null;
+  }
+
+  registerCommands() {
+    this.addCommand({
+      id: 'flush-learning-telemetry-now',
+      name: 'ثبت آموزش: نوشتن فوری لاگ‌ها روی دیسک',
+      callback: async () => {
+        await this.flushAllAggregates('manual_flush');
+        await this.flush();
+        new Notice('لاگ‌های آموزش روی دیسک نوشته شدند.', 2000);
+      },
+    });
+
+    this.addCommand({
+      id: 'capture-learning-telemetry-checkpoints',
+      name: 'ثبت آموزش: گرفتن Checkpoint از Note و Graph',
+      callback: async () => {
+        const file = this.app.workspace.getActiveFile();
+        if (file) await this.captureFileCheckpoint(file, 'manual_command');
+        await this.captureGraphCheckpoint('manual_command');
+        new Notice('Checkpointهای آموزش ثبت شدند.', 2000);
+      },
+    });
+
+  }
+
+  registerVaultEvents() {
+    this.registerEvent(this.app.vault.on('create', (file) => {
+      if (this.isOwnPath(file.path)) return;
+      const context = this.fileContext(file);
+      const event = file instanceof TFolder ? 'folder_created' : 'file_created';
+      const q = this.logForensic('vault', event, 'obsidian_api', { path: file.path }, context);
+      this.logResearch(event, { path: file.path }, context, q ? [q, q] : null);
+      this.addStructuralAction(event, context, { path: file.path }, q);
+      if (file instanceof TFile) {
+        this.metrics.files_created += 1;
+        this.dirtyFiles.add(file.path);
+        this.scheduleFileCheckpoint(file, 'file_created', 1000);
+      }
+    }));
+
+    this.registerEvent(this.app.vault.on('modify', (file) => {
+      if (this.isOwnPath(file.path)) return;
+      const context = this.fileContext(file);
+      this.logForensic('vault', 'file_modified', 'obsidian_api', { size: file.stat?.size ?? null, mtime: file.stat?.mtime ?? null }, context);
+      if (file instanceof TFile) {
+        this.dirtyFiles.add(file.path);
+        // Obsidian's own delayed write follows CodeMirror updates. Avoid repeatedly
+        // snapshotting it; reconcile a modification with no recent editor event.
+        if (Date.now() - (this.lastEditorChangeAt.get(file.path) || 0) > 5000) {
+          this.baselineFiles.delete(file.path);
+          this.scheduleFileCheckpoint(file, 'external_modify', 2800);
+        }
+      }
+    }));
+
+    this.registerEvent(this.app.vault.on('delete', (file) => {
+      if (this.isOwnPath(file.path)) return;
+      const context = this.fileContext(file);
+      const event = file instanceof TFolder ? 'folder_deleted' : 'file_deleted';
+      const q = this.logForensic('vault', event, 'obsidian_api', { path: file.path }, context);
+      this.logResearch(event, { path: file.path }, context, q ? [q, q] : null);
+      this.addStructuralAction(event, context, { path: file.path }, q);
+      this.metrics.files_deleted += file instanceof TFile ? 1 : 0;
+      this.dirtyFiles.delete(file.path);
+      this.baselineFiles.delete(file.path);
+      this.lastEditorChangeAt.delete(file.path);
+    }));
+
+    this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+      if (this.isOwnPath(oldPath) || this.isOwnPath(file.path)) return;
+      const id = this.migrateFileId(oldPath, file.path);
+      const context = { ...this.fileContext(file), f: id };
+      const oldParent = oldPath.split('/').slice(0, -1).join('/');
+      const newParent = file.path.split('/').slice(0, -1).join('/');
+      const moved = oldParent !== newParent;
+      const event = file instanceof TFolder ? 'folder_renamed_or_moved' : (moved ? 'file_moved' : 'file_renamed');
+      const payload = { old_path: oldPath, new_path: file.path };
+      const q = this.logForensic('vault', event, 'obsidian_api', payload, context);
+      this.logResearch(event, payload, context, q ? [q, q] : null);
+      this.addStructuralAction(event, context, payload, q);
+      this.metrics.files_renamed_or_moved += file instanceof TFile ? 1 : 0;
+      if (file instanceof TFile) {
+        this.dirtyFiles.delete(oldPath);
+        this.dirtyFiles.add(file.path);
+        if (this.baselineFiles.delete(oldPath)) this.baselineFiles.add(file.path);
+        if (this.lastEditorChangeAt.has(oldPath)) {
+          this.lastEditorChangeAt.set(file.path, this.lastEditorChangeAt.get(oldPath));
+          this.lastEditorChangeAt.delete(oldPath);
+        }
+      }
+    }));
+  }
+
+  registerWorkspaceEvents() {
+    this.registerEvent(this.app.workspace.on('file-open', (file) => {
+      const context = this.fileContext(file);
+      const q = this.logForensic('workspace', file ? 'file_opened' : 'file_closed', 'obsidian_api', {}, context);
+      this.closeVisit(this.elapsedMs(), 'file_change');
+      if (file) this.startVisit(file, q, 'file_opened');
+      if (file) this.scheduleFileCheckpoint(file, 'file_opened', 1200);
+    }));
+
+    this.registerEvent(this.app.workspace.on('active-leaf-change', (leaf) => {
+      const context = this.leafContext(leaf);
+      this.logForensic('workspace', 'active_leaf_changed', 'obsidian_api', { vt: context.vt, vm: context.vm }, context);
+    }));
+
+    this.registerEvent(this.app.workspace.on('layout-change', () => {
+      this.logForensic('workspace', 'layout_changed', 'obsidian_api', {});
+    }));
+
+    this.registerEvent(this.app.workspace.on('resize', () => {
+      this.logForensic('workspace', 'workspace_resized', 'obsidian_api', { w: window.innerWidth, h: window.innerHeight });
+    }));
+
+    this.registerEvent(this.app.workspace.on('window-open', (_workspaceWindow, newWindow) => {
+      this.logForensic('workspace', 'window_opened', 'obsidian_api', { w: newWindow.innerWidth, h: newWindow.innerHeight });
+      this.registerGlobalDomEvents(newWindow);
+    }));
+
+    this.registerEvent(this.app.workspace.on('window-close', (_workspaceWindow, closedWindow) => {
+      this.logForensic('workspace', 'window_closed', 'obsidian_api', { w: closedWindow.innerWidth, h: closedWindow.innerHeight });
+    }));
+
+    this.registerEvent(this.app.workspace.on('css-change', () => {
+      this.logForensic('environment', 'css_changed', 'obsidian_api', { dark: this.app.isDarkMode?.() ?? document.body.classList.contains('theme-dark') });
+    }));
+
+    this.registerEvent(this.app.workspace.on('quick-preview', (file, data) => {
+      if (this.isOwnPath(file.path)) return;
+      this.dirtyFiles.add(file.path);
+      this.logForensic('editor', 'quick_preview_changed', 'obsidian_api', { len: data.length }, this.fileContext(file));
+    }));
+
+    this.registerEvent(this.app.workspace.on('editor-change', (editor, info) => {
+      const file = info?.file ?? this.app.workspace.getActiveFile();
+      if (file) {
+        this.dirtyFiles.add(file.path);
+        this.lastEditorChangeAt.set(file.path, Date.now());
+      }
+      this.logForensic('editor', 'editor_change_applied', 'obsidian_api', {
+        cursor: editor.getCursor?.() ?? null,
+        selection_len: editor.getSelection?.()?.length ?? 0,
+        lines: editor.lineCount?.() ?? null,
+      }, this.fileContext(file));
+    }));
+
+    this.registerEvent(this.app.workspace.on('editor-paste', (event, editor, info) => {
+      const file = info?.file ?? this.app.workspace.getActiveFile();
+      this.markInteraction('editor_paste');
+      const payload = {
+        types: Array.from(event.clipboardData?.types ?? []),
+        file_count: event.clipboardData?.files?.length ?? 0,
+        cursor: editor.getCursor?.() ?? null,
+      };
+      if (this.settings.captureClipboardContent) {
+        payload.text = event.clipboardData?.getData('text/plain') ?? null;
+        payload.html = event.clipboardData?.getData('text/html') ?? null;
+      }
+      const q = this.logForensic('clipboard', 'editor_paste', 'obsidian_api', payload, this.fileContext(file));
+      this.logResearch('paste', { chars: payload.text?.length ?? null, types: payload.types }, this.fileContext(file), q ? [q, q] : null);
+    }));
+
+    this.registerEvent(this.app.workspace.on('editor-drop', (event, editor, info) => {
+      const file = info?.file ?? this.app.workspace.getActiveFile();
+      this.markInteraction('editor_drop');
+      const transferredFiles = Array.from(event.dataTransfer?.files ?? []).map((item) => ({ name: item.name, size: item.size, type: item.type }));
+      const payload = { types: Array.from(event.dataTransfer?.types ?? []), files: transferredFiles, x: event.clientX, y: event.clientY, cursor: editor.getCursor?.() ?? null };
+      if (this.settings.captureClipboardContent) payload.text = event.dataTransfer?.getData('text/plain') ?? null;
+      const q = this.logForensic('clipboard', 'editor_drop', 'obsidian_api', payload, this.fileContext(file));
+      this.logResearch('drop', { file_count: transferredFiles.length, chars: payload.text?.length ?? null }, this.fileContext(file), q ? [q, q] : null);
+    }));
+
+    this.registerEvent(this.app.workspace.on('file-menu', (_menu, file, source, leaf) => {
+      this.logForensic('ui', 'file_context_menu_opened', 'obsidian_api', { source }, { ...this.fileContext(file), l: this.getLeafId(leaf) });
+    }));
+
+    this.registerEvent(this.app.workspace.on('editor-menu', (_menu, editor, info) => {
+      const file = info?.file ?? this.app.workspace.getActiveFile();
+      this.logForensic('ui', 'editor_context_menu_opened', 'obsidian_api', { cursor: editor.getCursor?.() ?? null, selection_len: editor.getSelection?.()?.length ?? 0 }, this.fileContext(file));
+    }));
+
+    this.registerEvent(this.app.workspace.on('quit', (tasks) => {
+      tasks.addPromise(this.stopLogging('app_quit'));
+    }));
+  }
+
+  seedMetadataState() {
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      this.metadataState.set(file.path, normalizeMetadata(this.app.metadataCache.getFileCache(file)));
+    }
+  }
+
+  registerMetadataEvents() {
+    this.registerEvent(this.app.metadataCache.on('changed', (file, data, cache) => {
+      if (this.isOwnPath(file.path)) return;
+      const current = normalizeMetadata(cache);
+      const previous = this.metadataState.get(file.path);
+      this.metadataState.set(file.path, current);
+      const context = this.fileContext(file);
+
+      const rawPayload = { len: data.length };
+      if (this.settings.captureRawMetadata) rawPayload.cache = cloneMetadata(cache);
+      const rawQ = this.logForensic('metadata', 'metadata_changed', 'obsidian_api', rawPayload, context);
+
+      if (previous) {
+        this.emitMetadataDiff(file, previous, current, rawQ);
+      }
+      this.scheduleGraphCheckpoint('metadata_changed');
+    }));
+
+    this.registerEvent(this.app.metadataCache.on('deleted', (file, previousCache) => {
+      this.metadataState.delete(file.path);
+      const payload = this.settings.captureRawMetadata ? { cache: cloneMetadata(previousCache) } : {};
+      this.logForensic('metadata', 'metadata_deleted', 'obsidian_api', payload, this.fileContext(file));
+      this.scheduleGraphCheckpoint('metadata_deleted');
+    }));
+
+    this.registerEvent(this.app.metadataCache.on('resolve', (file) => {
+      this.logForensic('metadata', 'links_resolved', 'obsidian_api', {
+        resolved: this.app.metadataCache.resolvedLinks[file.path] ?? {},
+        unresolved: this.app.metadataCache.unresolvedLinks[file.path] ?? {},
+      }, this.fileContext(file));
+    }));
+  }
+
+  emitMetadataDiff(file, previous, current, sourceQ) {
+    const context = this.fileContext(file);
+    const linkDiff = multisetDiff(previous.links, current.links);
+    const embedDiff = multisetDiff(previous.embeds, current.embeds);
+    const tagDiff = multisetDiff(previous.tags, current.tags);
+    const headingDiff = multisetDiff(previous.headings, current.headings);
+
+    for (const item of linkDiff.added) {
+      const targetFile = this.app.metadataCache.getFirstLinkpathDest(item.value, file.path);
+      const payload = { link_text: item.value, count: item.count, target_file_id: targetFile ? this.getFileId(targetFile) : null, target_path: targetFile?.path ?? null, resolved: Boolean(targetFile) };
+      this.logResearch('link_added', payload, context, sourceQ ? [sourceQ, sourceQ] : null);
+      this.metrics.links_added += item.count;
+      this.addStructuralAction('link_added', context, payload, sourceQ);
+      if (this.activeVisit?.f === context.f) { this.activeVisit.linkChanges += item.count; this.activeVisit.lastQ = sourceQ ?? this.activeVisit.lastQ; }
+    }
+
+    for (const item of linkDiff.removed) {
+      const payload = { link_text: item.value, count: item.count };
+      this.logResearch('link_removed', payload, context, sourceQ ? [sourceQ, sourceQ] : null);
+      this.metrics.links_removed += item.count;
+      this.addStructuralAction('link_removed', context, payload, sourceQ);
+      if (this.activeVisit?.f === context.f) { this.activeVisit.linkChanges += item.count; this.activeVisit.lastQ = sourceQ ?? this.activeVisit.lastQ; }
+    }
+
+    for (const item of embedDiff.added) this.logResearch('embed_added', { target: item.value, count: item.count }, context, sourceQ ? [sourceQ, sourceQ] : null);
+    for (const item of embedDiff.removed) this.logResearch('embed_removed', { target: item.value, count: item.count }, context, sourceQ ? [sourceQ, sourceQ] : null);
+    for (const item of tagDiff.added) this.logResearch('tag_added', { tag: item.value, count: item.count }, context, sourceQ ? [sourceQ, sourceQ] : null);
+    for (const item of tagDiff.removed) this.logResearch('tag_removed', { tag: item.value, count: item.count }, context, sourceQ ? [sourceQ, sourceQ] : null);
+    for (const item of headingDiff.added) this.logResearch('heading_added', { heading: item.value, count: item.count }, context, sourceQ ? [sourceQ, sourceQ] : null);
+    for (const item of headingDiff.removed) this.logResearch('heading_removed', { heading: item.value, count: item.count }, context, sourceQ ? [sourceQ, sourceQ] : null);
+
+    if (safeStringify(previous.frontmatter) !== safeStringify(current.frontmatter)) {
+      this.logResearch('frontmatter_changed', {}, context, sourceQ ? [sourceQ, sourceQ] : null);
+    }
+  }
+
+  registerCodeMirrorTelemetry() {
+    const extension = EditorView.updateListener.of((update) => {
+      if (!this.isLogging) return;
+      try {
+      if (!(update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged || update.geometryChanged)) return;
+      let info = null;
+      try { info = update.state.field(editorInfoField, false); } catch (_error) { /* best effort */ }
+      const file = info?.file ?? this.app.workspace.getActiveFile();
+      if (file && this.isOwnPath(file.path)) return;
+      const context = this.fileContext(file);
+      const now = Date.now();
+      if (!update.docChanged) {
+        // UI-only changes need not allocate per-transaction change arrays.
+        // Keep the original collection switches intact; coalesce high-rate updates.
+        if (now - (this.lastUiEditorEventAt || 0) < 200 && !update.focusChanged) return;
+        this.lastUiEditorEventAt = now;
+        this.markInteraction('codemirror_ui');
+        this.logForensic('editor', 'editor_ui_update', 'codemirror', {
+          ss: update.selectionSet, vc: update.viewportChanged,
+          fc: update.focusChanged, gc: update.geometryChanged,
+          sel: update.selectionSet ? update.state.selection.ranges.map(r => ({a:r.anchor,h:r.head,f:r.from,t:r.to,empty:r.empty})) : null,
+          vp: update.viewportChanged ? { f:update.view.viewport.from,t:update.view.viewport.to,
+            st:update.view.scrollDOM.scrollTop,sl:update.view.scrollDOM.scrollLeft } : null,
+          focus: update.view.hasFocus,
+        }, context);
+        return;
+      }
+      // Never let a huge pre-existing document block the editing UI to construct
+      // a baseline which cannot fit within the protected memory budget.
+      if (file && !this.baselineFiles.has(file.path) && update.startState.doc.length * 2 > this.settings.maxBufferedBytes * .75) {
+        this.rSuspend('oversized_editor_baseline',new Error('Initial editor document exceeds safe baseline budget'));
+        return;
+      }
+      // A baseline must precede patches. Capture the actual *pre-update* document,
+      // not an asynchronous vault.read which can race subsequent edits.
+      if (file && !this.baselineFiles.has(file.path)) {
+        this.baselineFiles.add(file.path);
+        this.logCheckpoint('file_checkpoint', {
+          reason: 'editor_baseline', content: this.settings.captureFullContentInCheckpoints ? update.startState.doc.toString() : undefined,
+          chars: update.startState.doc.length, reconstruction_baseline: true,
+        }, context);
+      }
+      const transactions = update.transactions.map((transaction, index) => {
+        const changes = [];
+        transaction.changes.iterChanges((fromBefore,toBefore,fromAfter,toAfter,inserted) => {
+          if ((toBefore-fromBefore+inserted.length)*2 > this.settings.maxBufferedBytes * .75) {
+            throw new Error('Oversized edit exceeds safe local recording budget');
+          }
+          changes.push({fb:fromBefore,tb:toBefore,fa:fromAfter,ta:toAfter,
+            // Each transaction has its own startState; update.startState is wrong
+            // for a batch of multiple successive transactions.
+            del:transaction.startState.doc.sliceString(fromBefore,toBefore),ins:inserted.toString()});
+        });
+        return {i:index,ue:transaction.annotation(Transaction.userEvent) ?? null,ch:changes,
+          sel: transaction.newSelection ? transaction.newSelection.ranges.map(r=>({a:r.anchor,h:r.head,f:r.from,t:r.to})) : null};
+      });
+      const payload = {dc:true, lb:update.startState.doc.length, la:update.state.doc.length, tr:transactions};
+      if (this.settings.captureDocumentEveryTransaction) payload.doc = update.state.doc.toString();
+      this.markInteraction('codemirror_update');
+      const q = this.logForensic('editor','editor_update','codemirror',payload,context);
+      if (file) {
+        this.lastEditorChangeAt.set(file.path, now);
+        this.dirtyFiles.add(file.path);
+        this.addToEditBurst(context, transactions, q);
+      }
+      } catch (error) { this.rSuspend('editor_capture_failed',error); }
+    });
+    this.registerEditorExtension(extension);
+  }
+
+  addToEditBurst(context, transactions, sourceQ) {
+    if (context.f == null) return;
+    const now = this.elapsedMs();
+    let burst = this.editBursts.get(context.f);
+    if (!burst) {
+      burst = {
+        f: context.f,
+        path: context.path,
+        start: now,
+        end: now,
+        firstQ: sourceQ,
+        lastQ: sourceQ,
+        inserted: 0,
+        deleted: 0,
+        operations: 0,
+        transactionCount: 0,
+        userEvents: new Set(),
+        timer: null,
+      };
+      this.editBursts.set(context.f, burst);
+    }
+
+    burst.end = now;
+    burst.lastQ = sourceQ ?? burst.lastQ;
+    burst.transactionCount += transactions.length;
+    for (const transaction of transactions) {
+      if (transaction.ue) burst.userEvents.add(transaction.ue);
+      for (const change of transaction.ch) {
+        burst.inserted += change.ins.length;
+        burst.deleted += change.del.length;
+        burst.operations += 1;
+      }
+    }
+
+    window.clearTimeout(burst.timer);
+    burst.timer = window.setTimeout(() => void this.flushEditBurst(context.f), Math.max(150, this.settings.editBurstGapMs));
+  }
+
+  async flushEditBurst(fileId) {
+    const burst = this.editBursts.get(fileId);
+    if (!burst) return;
+    window.clearTimeout(burst.timer);
+    this.editBursts.delete(fileId);
+    const duration = Math.max(0, burst.end - burst.start);
+    const payload = {
+      inserted_chars: burst.inserted,
+      deleted_chars: burst.deleted,
+      operations: burst.operations,
+      transaction_count: burst.transactionCount,
+      user_events: Array.from(burst.userEvents),
+      net_chars: burst.inserted - burst.deleted,
+    };
+    this.logEpisode('edit_burst', burst.start, burst.end, payload, { f: burst.f, path: burst.path }, burst.firstQ ? [burst.firstQ, burst.lastQ] : null);
+    this.logResearch('edit_burst_completed', { ...payload, duration_ms: duration }, { f: burst.f, path: burst.path }, burst.firstQ ? [burst.firstQ, burst.lastQ] : null);
+    this.metrics.inserted_chars += burst.inserted;
+    this.metrics.deleted_chars += burst.deleted;
+    this.metrics.edit_operations += burst.operations;
+    if (this.activeVisit?.f === burst.f) {
+      this.activeVisit.lastQ = burst.lastQ ?? this.activeVisit.lastQ;
+      this.activeVisit.editingMs += duration;
+      this.activeVisit.inserted += burst.inserted;
+      this.activeVisit.deleted += burst.deleted;
+      this.activeVisit.editBursts += 1;
+    }
+  }
+
+  registerGlobalDomEvents(targetWindow) {
+    const doc = targetWindow.document;
+
+    this.registerDomEvent(targetWindow, 'focus', () => {
+      this.windowFocused = true;
+      this.markInteraction('window_focus');
+      this.endInactive('window_focus');
+      const q = this.logForensic('session', 'window_focus', 'dom', {});
+      this.logResearch('window_focus', {}, {}, q ? [q, q] : null);
+    });
+
+    this.registerDomEvent(targetWindow, 'blur', () => {
+      this.windowFocused = false;
+      const now = this.elapsedMs();
+      this.beginInactive(now, 'window_blur');
+      const q = this.logForensic('session', 'window_blur', 'dom', {});
+      this.logResearch('window_blur', {}, {}, q ? [q, q] : null);
+    });
+
+    this.registerDomEvent(doc, 'visibilitychange', () => {
+      const event = doc.visibilityState === 'visible' ? 'document_visible' : 'document_hidden';
+      this.logForensic('session', event, 'dom', { state: doc.visibilityState });
+    });
+
+    this.registerDomEvent(targetWindow, 'error', (event) => {
+      this.captureError('window_error', event.error ?? event.message, { filename: event.filename, line: event.lineno, col: event.colno });
+    });
+
+    this.registerDomEvent(targetWindow, 'unhandledrejection', (event) => {
+      this.captureError('unhandled_promise_rejection', event.reason);
+    });
+
+    if (this.settings.captureKeyboard) {
+      for (const type of ['keydown', 'keyup']) {
+        this.registerDomEvent(doc, type, (event) => {
+          this.markInteraction(type);
+          const context = this.fileContext(this.app.workspace.getActiveFile());
+          const q = this.logForensic('keyboard', type, 'dom', {
+            key: event.key,
+            code: event.code,
+            loc: event.location,
+            rep: event.repeat,
+            comp: event.isComposing,
+            ctrl: event.ctrlKey,
+            shift: event.shiftKey,
+            alt: event.altKey,
+            meta: event.metaKey,
+            target: targetDescriptor(event.target),
+          }, context);
+          if (type === 'keydown' && (event.ctrlKey || event.metaKey || event.altKey)) {
+            this.logResearch('shortcut_used', { key: event.key, code: event.code, ctrl: event.ctrlKey, shift: event.shiftKey, alt: event.altKey, meta: event.metaKey }, context, q ? [q, q] : null);
+          }
+        }, true);
+      }
+
+      for (const type of ['compositionstart', 'compositionupdate', 'compositionend']) {
+        this.registerDomEvent(doc, type, (event) => {
+          this.markInteraction(type);
+          this.logForensic('keyboard', type, 'dom', { data: event.data, target: targetDescriptor(event.target) }, this.fileContext(this.app.workspace.getActiveFile()));
+        }, true);
+      }
+    }
+
+    if (this.settings.capturePointer) {
+      for (const type of ['pointerdown', 'pointerup', 'click', 'dblclick', 'contextmenu']) {
+        this.registerDomEvent(doc, type, (event) => {
+          this.markInteraction(type);
+          const target = targetDescriptor(event.target);
+          const context = this.fileContext(this.app.workspace.getActiveFile());
+          const q = this.logForensic('pointer', type, 'dom', {
+            x: event.clientX,
+            y: event.clientY,
+            sx: event.screenX,
+            sy: event.screenY,
+            b: event.button,
+            bs: event.buttons,
+            pt: event.pointerType ?? null,
+            p: event.pressure ?? null,
+            ctrl: event.ctrlKey,
+            shift: event.shiftKey,
+            alt: event.altKey,
+            meta: event.metaKey,
+            target,
+          }, context);
+          if (type === 'click' && target.semantic) {
+            this.logResearch('ui_click', { target: target.semantic, text: target.text }, context, q ? [q, q] : null);
+          }
+        }, true);
+      }
+
+      if (this.settings.capturePointerMove) {
+        this.registerDomEvent(doc, 'pointermove', (event) => {
+          if (!this.isLogging) return;
+          const now = this.elapsedMs();
+          if (this.settings.pointerMoveSampleMs > 0 && now - this.lastPointerMoveWrittenT < this.settings.pointerMoveSampleMs) return;
+          this.lastPointerMoveWrittenT = now;
+          this.logForensic('pointer', 'pointermove', 'dom', {
+            x: event.clientX,
+            y: event.clientY,
+            sx: event.screenX,
+            sy: event.screenY,
+            bs: event.buttons,
+            pt: event.pointerType ?? null,
+            p: event.pressure ?? null,
+            target: targetDescriptor(event.target),
+          }, this.fileContext(this.app.workspace.getActiveFile()));
+        }, { capture: true, passive: true });
+      }
+
+      this.registerDomEvent(doc, 'wheel', (event) => {
+        this.markInteraction('wheel');
+        const context = this.fileContext(this.app.workspace.getActiveFile());
+        const q = this.logForensic('pointer', 'wheel', 'dom', {
+          dx: event.deltaX,
+          dy: event.deltaY,
+          dz: event.deltaZ,
+          mode: event.deltaMode,
+          x: event.clientX,
+          y: event.clientY,
+          target: targetDescriptor(event.target),
+        }, context);
+        this.addToScrollEpisode(context, event, q);
+      }, { capture: true, passive: true });
+    }
+
+    for (const type of ['copy', 'cut', 'paste']) {
+      this.registerDomEvent(doc, type, (event) => {
+        this.markInteraction(type);
+        const context = this.fileContext(this.app.workspace.getActiveFile());
+        const payload = {
+          types: Array.from(event.clipboardData?.types ?? []),
+          target: targetDescriptor(event.target),
+        };
+        if (this.settings.captureClipboardContent) {
+          payload.text = event.clipboardData?.getData('text/plain') ?? (type !== 'paste' ? this.app.workspace.activeEditor?.editor?.getSelection?.() ?? null : null);
+          payload.html = event.clipboardData?.getData('text/html') ?? null;
+        }
+        const q = this.logForensic('clipboard', `dom_${type}`, 'dom', payload, context);
+        this.logResearch(type, { chars: payload.text?.length ?? null, types: payload.types }, context, q ? [q, q] : null);
+      }, true);
+    }
+
+    this.registerDomEvent(doc, 'input', (event) => {
+      const target = targetDescriptor(event.target);
+      const value = typeof event.target?.value === 'string' ? event.target.value : null;
+      const context = this.fileContext(this.app.workspace.getActiveFile());
+      const q = this.logForensic('ui', 'dom_input', 'dom', { target, value }, context);
+      if (target.semantic === 'search_input') {
+        this.logResearch('search_query_changed', { query: value }, context, q ? [q, q] : null);
+      } else if (target.semantic === 'prompt_input') {
+        this.logResearch('prompt_query_changed', { query: value }, context, q ? [q, q] : null);
+      }
+    }, true);
+  }
+
+  addToScrollEpisode(context, event, sourceQ) {
+    const now = this.elapsedMs();
+    if (!this.scrollEpisode || this.scrollEpisode.f !== context.f) {
+      this.flushScrollEpisode();
+      this.scrollEpisode = {
+        f: context.f,
+        path: context.path,
+        start: now,
+        end: now,
+        firstQ: sourceQ,
+        lastQ: sourceQ,
+        dx: 0,
+        dy: 0,
+        count: 0,
+        timer: null,
+      };
+    }
+    this.scrollEpisode.end = now;
+    this.scrollEpisode.lastQ = sourceQ ?? this.scrollEpisode.lastQ;
+    this.scrollEpisode.dx += event.deltaX;
+    this.scrollEpisode.dy += event.deltaY;
+    this.scrollEpisode.count += 1;
+    window.clearTimeout(this.scrollEpisode.timer);
+    this.scrollEpisode.timer = window.setTimeout(() => this.flushScrollEpisode(), Math.max(100, this.settings.scrollEpisodeGapMs));
+  }
+
+  flushScrollEpisode() {
+    const episode = this.scrollEpisode;
+    if (!episode) return;
+    window.clearTimeout(episode.timer);
+    this.scrollEpisode = null;
+    this.logEpisode('scroll_episode', episode.start, episode.end, { delta_x: episode.dx, delta_y: episode.dy, wheel_events: episode.count }, { f: episode.f, path: episode.path }, episode.firstQ ? [episode.firstQ, episode.lastQ] : null);
+  }
+
+  startVisit(file, sourceQ, reason) {
+    const context = this.fileContext(file);
+    if (context.f == null) return;
+    const now = this.elapsedMs();
+    const count = (this.noteVisitCounts.get(context.f) ?? 0) + 1;
+    this.noteVisitCounts.set(context.f, count);
+    this.metrics.notes_opened += 1;
+    this.metrics.unique_notes_opened.add(context.f);
+    this.activeVisit = {
+      f: context.f,
+      path: context.path,
+      start: now,
+      firstQ: sourceQ,
+      lastQ: sourceQ,
+      visitIndex: count,
+      inactiveMs: 0,
+      editingMs: 0,
+      inserted: 0,
+      deleted: 0,
+      editBursts: 0,
+      linkChanges: 0,
+    };
+    this.logResearch('note_opened', { visit_index: count, revisit: count > 1, reason }, context, sourceQ ? [sourceQ, sourceQ] : null);
+  }
+
+  closeVisit(endT, reason) {
+    const visit = this.activeVisit;
+    if (!visit) return;
+    if (this.currentInactiveStartT !== null) {
+      visit.inactiveMs += Math.max(0, endT - this.currentInactiveStartT);
+      this.currentInactiveStartT = endT;
+    }
+    const gross = Math.max(0, endT - visit.start);
+    const active = Math.max(0, gross - visit.inactiveMs);
+    const reading = Math.max(0, active - visit.editingMs);
+    this.metrics.active_ms += active;
+    this.logEpisode('note_visit', visit.start, endT, {
+      visit_index: visit.visitIndex,
+      gross_ms: gross,
+      active_ms: active,
+      inactive_ms: visit.inactiveMs,
+      editing_ms: visit.editingMs,
+      reading_or_navigation_ms: reading,
+      inserted_chars: visit.inserted,
+      deleted_chars: visit.deleted,
+      edit_bursts: visit.editBursts,
+      link_changes: visit.linkChanges,
+      end_reason: reason,
+    }, { f: visit.f, path: visit.path }, visit.firstQ ? [visit.firstQ, visit.lastQ ?? visit.firstQ] : null);
+    this.activeVisit = null;
+  }
+
+  addStructuralAction(type, context, payload, sourceQ) {
+    const now = this.elapsedMs();
+    if (!this.restructuringEpisode) {
+      this.restructuringEpisode = {
+        start: now,
+        end: now,
+        firstQ: sourceQ,
+        lastQ: sourceQ,
+        files: new Set(),
+        counts: {},
+        actions: [],
+        timer: null,
+      };
+    }
+    const episode = this.restructuringEpisode;
+    episode.end = now;
+    episode.lastQ = sourceQ ?? episode.lastQ;
+    if (context.f != null) episode.files.add(context.f);
+    episode.counts[type] = (episode.counts[type] ?? 0) + (payload.count ?? 1);
+    episode.actions.push({ type, f: context.f ?? null, target_file_id: payload.target_file_id ?? null });
+    window.clearTimeout(episode.timer);
+    episode.timer = window.setTimeout(() => this.flushRestructuringEpisode(), Math.max(1000, this.settings.restructuringGapMs));
+  }
+
+  flushRestructuringEpisode() {
+    const episode = this.restructuringEpisode;
+    if (!episode) return;
+    window.clearTimeout(episode.timer);
+    this.restructuringEpisode = null;
+    this.logEpisode('restructuring_episode', episode.start, episode.end, {
+      files: Array.from(episode.files),
+      counts: episode.counts,
+      action_count: episode.actions.length,
+      actions: episode.actions,
+    }, {}, episode.firstQ ? [episode.firstQ, episode.lastQ] : null);
+  }
+
+  async flushAllAggregates(_reason) {
+    const ids = Array.from(this.editBursts.keys());
+    for (const id of ids) await this.flushEditBurst(id);
+    this.flushScrollEpisode();
+    this.flushRestructuringEpisode();
+  }
+
+  scheduleFileCheckpoint(file, reason, delay = 2500) {
+    if (!this.isLogging || !file || this.isOwnPath(file.path)) return;
+    if (this.baselineFiles.has(file.path) && reason !== 'manual_command') return;
+    const previous = this.checkpointTimers.get(file.path);
+    if (previous) window.clearTimeout(previous);
+    const timer = window.setTimeout(() => {
+      this.checkpointTimers.delete(file.path);
+      void this.captureFileCheckpoint(file, reason);
+    }, delay);
+    this.checkpointTimers.set(file.path, timer);
+  }
+
+  async captureFileCheckpoint(file, reason) {
+    if (!this.isLogging || !(file instanceof TFile) || this.isOwnPath(file.path)) return;
+    if (this.baselineFiles.has(file.path) && reason !== 'manual_command') return;
+    try {
+      const content = file.extension === 'md' || file.extension === 'txt' ? await this.app.vault.read(file) : null;
+      const payload = {
+        reason,
+        // Expensive hash/word/line statistics are derived by server replay.
+        hash: null,
+        chars: content?.length ?? null,
+        lines: null,
+        words_approx: null,
+      };
+      if (this.settings.captureFullContentInCheckpoints) payload.content = content;
+      if (this.settings.captureRawMetadata && file.extension === 'md') payload.metadata = cloneMetadata(this.app.metadataCache.getFileCache(file));
+      // An editor transaction may have captured a synchronous pre-edit baseline
+      // while vault.read was awaiting disk: never append an out-of-order snapshot.
+      if (this.baselineFiles.has(file.path) && reason !== 'manual_command') return;
+      payload.reconstruction_baseline = true;
+      this.logCheckpoint('file_checkpoint', payload, this.fileContext(file));
+      this.baselineFiles.add(file.path);
+      this.dirtyFiles.delete(file.path);
+    } catch (error) {
+      this.captureError('file_checkpoint_failed', error, { file_path: file.path, reason });
+    }
+  }
+
+  scheduleGraphCheckpoint(reason) {
+    window.clearTimeout(this.graphDebounceTimer);
+    const wait = Math.max(2500, 60000 - (Date.now() - (this.lastGraphCaptureAt || 0)));
+    this.graphDebounceTimer = window.setTimeout(() => {
+      this.graphDebounceTimer = null;
+      void this.captureGraphCheckpoint(reason);
+    }, wait);
+  }
+
+  async captureGraphCheckpoint(reason) {
+    if (!this.isLogging) return;
+    if (!['session_start','session_end','manual_command'].includes(reason) && Date.now() - (this.lastGraphCaptureAt || 0) < 60000) return;
+    this.lastGraphCaptureAt = Date.now();
+    try {
+      const files = this.app.vault.getMarkdownFiles();
+      const nodes = files.map((file) => ({ f: this.getFileId(file), path: file.path, size: file.stat.size, mtime: file.stat.mtime }));
+      const resolved = [];
+      const unresolved = [];
+
+      for (const [sourcePath, targets] of Object.entries(this.app.metadataCache.resolvedLinks ?? {})) {
+        for (const [targetPath, count] of Object.entries(targets ?? {})) {
+          resolved.push({ s: this.getFileId(sourcePath), t: this.getFileId(targetPath), n: count });
+        }
+      }
+      for (const [sourcePath, targets] of Object.entries(this.app.metadataCache.unresolvedLinks ?? {})) {
+        for (const [targetText, count] of Object.entries(targets ?? {})) {
+          unresolved.push({ s: this.getFileId(sourcePath), target: targetText, n: count });
+        }
+      }
+
+      const degree = new Map(nodes.map((node) => [node.f, 0]));
+      for (const edge of resolved) {
+        degree.set(edge.s, (degree.get(edge.s) ?? 0) + edge.n);
+        degree.set(edge.t, (degree.get(edge.t) ?? 0) + edge.n);
+      }
+      const orphans = Array.from(degree.entries()).filter(([, d]) => d === 0).map(([f]) => f);
+      const stats = {
+        nodes: nodes.length,
+        resolved_pairs: resolved.length,
+        resolved_occurrences: resolved.reduce((sum, edge) => sum + Number(edge.n), 0),
+        unresolved_pairs: unresolved.length,
+        unresolved_occurrences: unresolved.reduce((sum, edge) => sum + Number(edge.n), 0),
+        orphans: orphans.length,
+      };
+      if (reason === 'session_start') this.graphStartStats = stats;
+      if (reason === 'session_end') this.graphEndStats = stats;
+      this.logCheckpoint('graph_checkpoint', { reason, stats, nodes, resolved_edges: resolved, unresolved_edges: unresolved, orphan_file_ids: orphans });
+    } catch (error) {
+      this.captureError('graph_checkpoint_failed', error, { reason });
+    }
+  }
+
+  async captureWorkspaceCheckpoint(reason) {
+    if (!this.isLogging) return;
+    try {
+      const leaves = [];
+      this.app.workspace.iterateAllLeaves((leaf) => leaves.push(this.leafContext(leaf)));
+      this.logCheckpoint('workspace_checkpoint', { reason, layout: this.app.workspace.getLayout(), leaves });
+    } catch (error) {
+      this.captureError('workspace_checkpoint_failed', error, { reason });
+    }
+  }
+
+  captureError(eventName, error, extra = {}) {
+    if (!this.isLogging || !this.host.hasTelemetryConsent?.()) return;
+    const seq = this.nextSequence('errors');
+    const record = { v: 2, q: seq.q, sq: seq.sq, t: this.elapsedMs(), e: eventName, c: 'error', s: 'logger', x: { error: errorPayload(error), ...extra } };
+    this.count('errors', eventName);
+    this.enqueue('errors', record);
+  }
+
+  isOwnPath(filePath) {
+    if (!filePath) return false;
+    const normalized = normalizePath(filePath);
+    return normalized === this.logRoot || normalized.startsWith(`${this.logRoot}/`);
+  }
+
+  environmentSnapshot() {
+    const appAny = this.app;
+    let enabledCommunityPlugins = null;
+    let enabledCorePlugins = null;
+    try {
+      enabledCommunityPlugins = Array.from(appAny.plugins?.enabledPlugins ?? []);
+      enabledCorePlugins = Object.entries(appAny.internalPlugins?.plugins ?? {})
+        .filter(([, plugin]) => plugin?._loaded || plugin?.enabled)
+        .map(([id]) => id);
+    } catch (_error) {
+      // Internal API fields are best effort.
+    }
+    return {
+      obsidian_api_version: apiVersion,
+      obsidian_app_from_user_agent: (navigator.userAgent.match(/obsidian\/([^\s]+)/i) ?? [])[1] ?? null,
+      plugin_version: this.manifest.version,
+      platform: {
+        desktop: Platform.isDesktop,
+        mobile: Platform.isMobile,
+        windows: Platform.isWin,
+        macos: Platform.isMacOS,
+        linux: Platform.isLinux,
+        ios: Platform.isIosApp,
+        android: Platform.isAndroidApp,
+      },
+      navigator_platform: navigator.platform ?? null,
+      user_agent: navigator.userAgent ?? null,
+      language: navigator.language ?? null,
+      languages: navigator.languages ?? [],
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? null,
+      screen: globalThis.screen ? {
+        width: screen.width,
+        height: screen.height,
+        available_width: screen.availWidth,
+        available_height: screen.availHeight,
+        device_pixel_ratio: globalThis.devicePixelRatio,
+      } : null,
+      window: { inner_width: window.innerWidth, inner_height: window.innerHeight, outer_width: window.outerWidth, outer_height: window.outerHeight },
+      vault_name: this.app.vault.getName(),
+      config_dir: this.app.vault.configDir,
+      dark_mode: this.app.isDarkMode?.() ?? document.body.classList.contains('theme-dark'),
+      enabled_community_plugins_experimental: enabledCommunityPlugins,
+      enabled_core_plugins_experimental: enabledCorePlugins,
+    };
+  }
+
+  fileDictionary() {
+    return Object.fromEntries(Object.entries(this.settings.fileIds).map(([filePath, id]) => [String(id), filePath]));
+  }
+
+  async writeSessionManifest(status, reason) {
+    const data = {
+      schema_version: SCHEMA_VERSION,
+      status,
+      participant_id: this.settings.participantId,
+      session_id: this.sessionId,
+      started_at_utc: this.sessionStartedUtc,
+      ended_at_utc: status === 'completed' ? new Date().toISOString() : null,
+      duration_ms: status === 'completed' ? this.elapsedMs() : null,
+      reason,
+      app_instance_id: this.appInstanceId,
+      device_id: this.settings.deviceId,
+      vault_id: this.settings.vaultId,
+      environment: this.environmentSnapshot(),
+      settings: {
+        ...this.settings,
+        fileIds: undefined,
+        uploadToken: undefined,
+        uploadClientId: undefined,
+        uploadRegisteredAtUtc: undefined,
+        uploadRegistrationUrl: undefined,
+        uploadTokenConfigured: Boolean(this.settings.uploadToken),
+      },
+      streams: {
+        forensic: status === 'completed' && this.settings.compressForensicOnStop && !this.settings.keepPlainForensicAfterCompression
+          ? `${this.streamPath('forensic')}.gz`
+          : this.streamPath('forensic'),
+        forensic_compressed_copy: status === 'completed' && this.settings.compressForensicOnStop
+          ? `${this.streamPath('forensic')}.gz`
+          : null,
+        research: this.streamPath('research'),
+        episodes: this.streamPath('episodes'),
+        checkpoints: this.streamPath('checkpoints'),
+        errors: this.streamPath('errors'),
+      },
+      file_dictionary: this.fileDictionary(),
+      event_counts: this.counts,
+    };
+    await this.app.vault.adapter.write(this.sessionPath(), safeStringify(data, true));
+  }
+
+  async writeSummary(reason) {
+    const duration = this.elapsedMs();
+    const summary = {
+      schema_version: SCHEMA_VERSION,
+      participant_id: this.settings.participantId,
+      session_id: this.sessionId,
+      start_utc: this.sessionStartedUtc,
+      end_utc: new Date().toISOString(),
+      duration_ms: duration,
+      reason,
+      event_counts: this.counts,
+      metrics: {
+        ...this.metrics,
+        unique_notes_opened: this.metrics.unique_notes_opened.size,
+        active_ratio: duration > 0 ? this.metrics.active_ms / duration : null,
+      },
+      graph_start: this.graphStartStats,
+      graph_end: this.graphEndStats,
+      graph_change: this.graphStartStats && this.graphEndStats ? {
+        nodes: this.graphEndStats.nodes - this.graphStartStats.nodes,
+        resolved_pairs: this.graphEndStats.resolved_pairs - this.graphStartStats.resolved_pairs,
+        resolved_occurrences: this.graphEndStats.resolved_occurrences - this.graphStartStats.resolved_occurrences,
+        unresolved_pairs: this.graphEndStats.unresolved_pairs - this.graphStartStats.unresolved_pairs,
+        orphans: this.graphEndStats.orphans - this.graphStartStats.orphans,
+      } : null,
+      file_dictionary: this.fileDictionary(),
+    };
+    await this.app.vault.adapter.write(this.summaryPath(), safeStringify(summary, true));
+  }
+
+  async compressForensicFile(sessionId = this.sessionId, { captureError = true } = {}) {
+    try {
+      const adapter = this.app.vault.adapter;
+      if (!(adapter instanceof FileSystemAdapter)) {
+        if (captureError && this.isLogging && sessionId === this.sessionId) {
+          this.captureError('forensic_compression_skipped', new Error('FileSystemAdapter is unavailable.'));
+        }
+        return false;
+      }
+      const relative = this.streamPath('forensic', sessionId);
+      const compressedRelative = `${relative}.gz`;
+      if (await adapter.exists(compressedRelative)) return true;
+      if (!(await adapter.exists(relative))) return false;
+      const fullInput = path.join(adapter.getBasePath(), relative);
+      const fullOutput = path.join(adapter.getBasePath(), compressedRelative);
+      const temporary = `${fullOutput}.tmp`;
+      await pipeline(fs.createReadStream(fullInput), zlib.createGzip({ level: 6 }), fs.createWriteStream(temporary));
+      await fs.promises.rename(temporary, fullOutput);
+      if (!this.settings.keepPlainForensicAfterCompression) await fs.promises.unlink(fullInput);
+      return true;
+    } catch (error) {
+      if (captureError && this.isLogging && sessionId === this.sessionId) {
+        this.captureError('forensic_compression_failed', error);
+        await this.flush();
+      } else {
+        console.error(`[Markdown Learning Coach / Telemetry] Background forensic compression failed for ${sessionId}`, error);
+      }
+      return false;
+    }
+  }
+
+  async writeReadme() {
+    const readmePath = normalizePath(`${this.logRoot}/README-v2.txt`);
+    if (await this.app.vault.adapter.exists(readmePath)) return;
+    const text = [
+      'School Research Recorder 6.3 local telemetry output',
+      '',
+      'session-<id>.json             Session metadata and file dictionary',
+      'forensic-raw-<id>.jsonl(.gz)  Compact raw events for reconstruction',
+      'research-events-<id>.jsonl    Live semantic PKM events',
+      'research-episodes-<id>.jsonl  Aggregated note visits, edit bursts, scrolling, restructuring, idle',
+      'checkpoints-<id>.jsonl        File baselines/recovery snapshots, graph and workspace checkpoints',
+      'wal-<id>.json                Atomic recovery journal (transient)',
+      'recorder-health.json         Latest known local recording health (best effort)',
+      'summary-<id>.json             Final session metrics and graph change',
+      'errors-<id>.jsonl             Logger errors and dropped records',
+      'upload-status-<id>.json        Local upload state; never contains the API token',
+      '',
+      'All JSONL files contain one independent JSON object per line.',
+      'Time field t is milliseconds since session start. q is global order; sq is order inside the stream.',
+    ].join('\n');
+    await this.app.vault.adapter.write(readmePath, text);
+  }
+}
+
+
+
+return { TelemetrySubsystem, DEFAULT_SETTINGS };
+})();
+
+// ---- 91-telemetry-06-telemetry-codec-v4.js ----
+// ============================================================================
+// Telemetry transport v4 binary codec (pure JS; no Obsidian dependency)
+//
+// This is a transport codec, not a research schema. Canonical JSON/JSONL remains
+// unchanged on disk and is reconstructed by the server. The codec removes
+// representation redundancy using dictionaries, context deltas, target
+// references and specialized pointer/keyboard payloads before gzip.
+// ============================================================================
+
+const V4C_crypto = require('crypto');
+
+const V4C_RECORD_MAGIC = Buffer.from('PKM4RS01', 'ascii');
+const V4C_BUNDLE_MAGIC = Buffer.from('PKM4B001', 'ascii');
+const V4C_PACK_MAGIC = Buffer.from('PKM4PK01', 'ascii');
+const V4C_CODEC_VERSION = 1;
+
+const V4C_TAG_NULL = 0;
+const V4C_TAG_FALSE = 1;
+const V4C_TAG_TRUE = 2;
+const V4C_TAG_INT = 3;
+const V4C_TAG_FLOAT64 = 4;
+const V4C_TAG_STRING = 5;
+const V4C_TAG_ARRAY = 6;
+const V4C_TAG_OBJECT = 7;
+const V4C_TAG_TARGET = 8;
+const V4C_TAG_POINTER = 9;
+const V4C_TAG_KEYBOARD = 10;
+
+function v4cSha256Buffer(buffer) {
+  return V4C_crypto.createHash('sha256').update(buffer).digest();
+}
+
+function v4cIdentityDigest(identity) {
+  return v4cSha256Buffer(Buffer.from(String(identity), 'utf8')).subarray(0, 16);
+}
+
+function v4cRoundTenths(value) {
+  if (value == null || !Number.isFinite(Number(value))) return null;
+  return Math.round(Number(value) * 10);
+}
+
+function v4cStableTargetKey(target) {
+  if (!target || typeof target !== 'object' || Array.isArray(target)) return null;
+  const known = ['tag', 'id', 'cls', 'role', 'semantic', 'text'];
+  const extra = {};
+  for (const key of Object.keys(target).sort()) if (!known.includes(key)) extra[key] = target[key];
+  return JSON.stringify([
+    target.tag ?? null,
+    target.id ?? null,
+    Array.isArray(target.cls) ? target.cls : [],
+    target.role ?? null,
+    target.semantic ?? null,
+    target.text ?? null,
+    extra,
+  ]);
+}
+
+class V4CWriter {
+  constructor() { this.parts = []; this.length = 0; }
+  bytes(value) { const b = Buffer.isBuffer(value) ? value : Buffer.from(value); this.parts.push(b); this.length += b.length; }
+  u8(value) { const b = Buffer.allocUnsafe(1); b[0] = Number(value) & 0xff; this.bytes(b); }
+  uvar(value) {
+    let n = Number(value);
+    if (!Number.isSafeInteger(n) || n < 0) throw new Error(`Invalid unsigned varint: ${value}`);
+    const out = [];
+    while (n >= 128) { out.push((n % 128) + 128); n = Math.floor(n / 128); }
+    out.push(n);
+    this.bytes(Buffer.from(out));
+  }
+  svar(value) {
+    const n = Number(value);
+    if (!Number.isSafeInteger(n)) throw new Error(`Invalid signed varint: ${value}`);
+    const zz = n >= 0 ? n * 2 : (-n * 2) - 1;
+    this.uvar(zz);
+  }
+  f64(value) { const b = Buffer.allocUnsafe(8); b.writeDoubleLE(Number(value), 0); this.bytes(b); }
+  string(value) { const b = Buffer.from(String(value), 'utf8'); this.uvar(b.length); this.bytes(b); }
+  finish() { return Buffer.concat(this.parts, this.length); }
+}
+
+class V4CReader {
+  constructor(buffer) { this.buffer = Buffer.from(buffer); this.offset = 0; }
+  need(n) { if (this.offset + n > this.buffer.length) throw new Error('Unexpected end of v4 binary payload'); }
+  bytes(n) { this.need(n); const b = this.buffer.subarray(this.offset, this.offset + n); this.offset += n; return b; }
+  u8() { this.need(1); return this.buffer[this.offset++]; }
+  uvar() {
+    let value = 0; let mul = 1; let count = 0;
+    while (true) {
+      const byte = this.u8(); count += 1;
+      value += (byte & 0x7f) * mul;
+      if ((byte & 0x80) === 0) break;
+      mul *= 128;
+      if (count > 8 || value > Number.MAX_SAFE_INTEGER) throw new Error('Invalid v4 varint');
+    }
+    return value;
+  }
+  svar() { const zz = this.uvar(); return (zz % 2 === 0) ? zz / 2 : -((zz + 1) / 2); }
+  f64() { this.need(8); const value = this.buffer.readDoubleLE(this.offset); this.offset += 8; return value; }
+  string() { const n = this.uvar(); return this.bytes(n).toString('utf8'); }
+  done() { return this.offset === this.buffer.length; }
+}
+
+function v4cCollectStrings(value, set) {
+  if (typeof value === 'string') { set.add(value); return; }
+  if (Array.isArray(value)) { for (const item of value) v4cCollectStrings(item, set); return; }
+  if (value && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) { set.add(key); v4cCollectStrings(item, set); }
+  }
+}
+
+function v4cBuildTables(records) {
+  const strings = new Set();
+  const targets = [];
+  const targetMap = new Map();
+  for (const record of records) {
+    v4cCollectStrings(record, strings);
+    const target = record?.x?.target;
+    if (target && typeof target === 'object' && !Array.isArray(target)) {
+      const key = v4cStableTargetKey(target);
+      if (key != null && !targetMap.has(key)) { targetMap.set(key, targets.length); targets.push(target); }
+    }
+  }
+  const stringList = Array.from(strings);
+  const stringMap = new Map(stringList.map((value, index) => [value, index]));
+  return { strings: stringList, stringMap, targets, targetMap };
+}
+
+function v4cWriteStringRef(writer, tables, value) {
+  if (value == null) { writer.uvar(0); return; }
+  const idx = tables.stringMap.get(String(value));
+  if (idx == null) throw new Error(`Missing v4 string dictionary value: ${value}`);
+  writer.uvar(idx + 1);
+}
+
+function v4cReadStringRef(reader, tables) {
+  const encoded = reader.uvar();
+  if (encoded === 0) return null;
+  const idx = encoded - 1;
+  if (idx < 0 || idx >= tables.strings.length) throw new Error('v4 string dictionary index out of range');
+  return tables.strings[idx];
+}
+
+function v4cWriteTarget(writer, tables, target) {
+  v4cWriteStringRef(writer, tables, target?.tag ?? null);
+  v4cWriteStringRef(writer, tables, target?.id ?? null);
+  const classes = Array.isArray(target?.cls) ? target.cls : [];
+  writer.uvar(classes.length);
+  for (const cls of classes) v4cWriteStringRef(writer, tables, cls);
+  v4cWriteStringRef(writer, tables, target?.role ?? null);
+  v4cWriteStringRef(writer, tables, target?.semantic ?? null);
+  v4cWriteStringRef(writer, tables, target?.text ?? null);
+  const extra = {};
+  for (const [key, value] of Object.entries(target ?? {})) {
+    if (!['tag', 'id', 'cls', 'role', 'semantic', 'text'].includes(key)) extra[key] = value;
+  }
+  v4cWriteGeneric(writer, tables, extra, null);
+}
+
+function v4cReadTarget(reader, tables) {
+  const target = {
+    tag: v4cReadStringRef(reader, tables),
+    id: v4cReadStringRef(reader, tables),
+    cls: Array.from({ length: reader.uvar() }, () => v4cReadStringRef(reader, tables)),
+    role: v4cReadStringRef(reader, tables),
+    semantic: v4cReadStringRef(reader, tables),
+    text: v4cReadStringRef(reader, tables),
+  };
+  const extra = v4cReadGeneric(reader, tables, null);
+  if (extra && typeof extra === 'object' && !Array.isArray(extra)) Object.assign(target, extra);
+  return target;
+}
+
+function v4cTargetIndex(tables, target) {
+  const key = v4cStableTargetKey(target);
+  if (key == null) return null;
+  const idx = tables.targetMap.get(key);
+  return idx == null ? null : idx;
+}
+
+function v4cWritePointerPayload(writer, tables, eventName, payload) {
+  writer.u8(V4C_TAG_POINTER);
+  const isMove = eventName === 'pointermove';
+  let flags = 0;
+  const X=1, Y=2, SX=4, SXEQ=8, SY=16, SYEQ=32, B_NZ=64, BS_NZ=128,
+        PT_NON_MOUSE=256, P_NZ=512, CTRL=1024, SHIFT=2048, ALT=4096, META=8192,
+        TARGET=16384, REST=32768, PT_NULL=65536, P_NULL=131072;
+  if (Object.prototype.hasOwnProperty.call(payload, 'x')) flags |= X;
+  if (Object.prototype.hasOwnProperty.call(payload, 'y')) flags |= Y;
+  if (Object.prototype.hasOwnProperty.call(payload, 'sx')) { flags |= SX; if (payload.sx === payload.x) flags |= SXEQ; }
+  if (Object.prototype.hasOwnProperty.call(payload, 'sy')) { flags |= SY; if (payload.sy === payload.y) flags |= SYEQ; }
+  if (Number(payload.b || 0) !== 0) flags |= B_NZ;
+  if (Number(payload.bs || 0) !== 0) flags |= BS_NZ;
+  if (Object.prototype.hasOwnProperty.call(payload, 'pt') && payload.pt == null) flags |= PT_NULL;
+  else if (payload.pt != null && payload.pt !== 'mouse') flags |= PT_NON_MOUSE;
+  if (Object.prototype.hasOwnProperty.call(payload, 'p') && payload.p == null) flags |= P_NULL;
+  else if (Number(payload.p || 0) !== 0) flags |= P_NZ;
+  if (payload.ctrl === true) flags |= CTRL;
+  if (payload.shift === true) flags |= SHIFT;
+  if (payload.alt === true) flags |= ALT;
+  if (payload.meta === true) flags |= META;
+  const targetIndex = v4cTargetIndex(tables, payload.target);
+  if (targetIndex != null) flags |= TARGET;
+  const known = new Set(['x','y','sx','sy','b','bs','pt','p','ctrl','shift','alt','meta','target']);
+  const rest = {};
+  for (const [key, value] of Object.entries(payload)) if (!known.has(key)) rest[key] = value;
+  if (Object.keys(rest).length) flags |= REST;
+  writer.uvar(flags);
+  if (flags & X) writer.f64(payload.x);
+  if (flags & Y) writer.f64(payload.y);
+  if ((flags & SX) && !(flags & SXEQ)) writer.f64(payload.sx);
+  if ((flags & SY) && !(flags & SYEQ)) writer.f64(payload.sy);
+  if (flags & B_NZ) writer.svar(Math.trunc(Number(payload.b)));
+  if (flags & BS_NZ) writer.svar(Math.trunc(Number(payload.bs)));
+  if (flags & PT_NON_MOUSE) v4cWriteStringRef(writer, tables, payload.pt);
+  if (flags & P_NZ) writer.f64(payload.p);
+  if (flags & TARGET) writer.uvar(targetIndex + 1);
+  if (flags & REST) v4cWriteGeneric(writer, tables, rest, null);
+}
+
+function v4cReadPointerPayload(reader, tables, eventName) {
+  const isMove = eventName === 'pointermove';
+  const flags = reader.uvar();
+  const X=1, Y=2, SX=4, SXEQ=8, SY=16, SYEQ=32, B_NZ=64, BS_NZ=128,
+        PT_NON_MOUSE=256, P_NZ=512, CTRL=1024, SHIFT=2048, ALT=4096, META=8192,
+        TARGET=16384, REST=32768, PT_NULL=65536, P_NULL=131072;
+  const payload = {};
+  if (flags & X) payload.x = reader.f64();
+  if (flags & Y) payload.y = reader.f64();
+  if (flags & SX) payload.sx = (flags & SXEQ) ? payload.x : reader.f64();
+  if (flags & SY) payload.sy = (flags & SYEQ) ? payload.y : reader.f64();
+  if (!isMove) payload.b = (flags & B_NZ) ? reader.svar() : 0;
+  payload.bs = (flags & BS_NZ) ? reader.svar() : 0;
+  payload.pt = (flags & PT_NULL) ? null : ((flags & PT_NON_MOUSE) ? v4cReadStringRef(reader, tables) : 'mouse');
+  payload.p = (flags & P_NULL) ? null : ((flags & P_NZ) ? reader.f64() : 0);
+  if (!isMove) {
+    payload.ctrl = Boolean(flags & CTRL);
+    payload.shift = Boolean(flags & SHIFT);
+    payload.alt = Boolean(flags & ALT);
+    payload.meta = Boolean(flags & META);
+  }
+  if (flags & TARGET) {
+    const idx = reader.uvar() - 1;
+    if (idx < 0 || idx >= tables.targets.length) throw new Error('v4 target index out of range');
+    payload.target = tables.targets[idx];
+  }
+  if (flags & REST) {
+    const rest = v4cReadGeneric(reader, tables, null);
+    if (rest && typeof rest === 'object' && !Array.isArray(rest)) Object.assign(payload, rest);
+  }
+  return payload;
+}
+
+function v4cWriteKeyboardPayload(writer, tables, payload) {
+  writer.u8(V4C_TAG_KEYBOARD);
+  v4cWriteStringRef(writer, tables, payload.key ?? null);
+  v4cWriteStringRef(writer, tables, payload.code ?? null);
+  let flags = 0;
+  const LOC_NZ=1, REP=2, COMP=4, CTRL=8, SHIFT=16, ALT=32, META=64, TARGET=128, REST=256;
+  if (Number(payload.loc || 0) !== 0) flags |= LOC_NZ;
+  if (payload.rep === true) flags |= REP;
+  if (payload.comp === true) flags |= COMP;
+  if (payload.ctrl === true) flags |= CTRL;
+  if (payload.shift === true) flags |= SHIFT;
+  if (payload.alt === true) flags |= ALT;
+  if (payload.meta === true) flags |= META;
+  const targetIndex = v4cTargetIndex(tables, payload.target);
+  if (targetIndex != null) flags |= TARGET;
+  const known = new Set(['key','code','loc','rep','comp','ctrl','shift','alt','meta','target']);
+  const rest = {};
+  for (const [key, value] of Object.entries(payload)) if (!known.has(key)) rest[key] = value;
+  if (Object.keys(rest).length) flags |= REST;
+  writer.uvar(flags);
+  if (flags & LOC_NZ) writer.svar(Math.trunc(Number(payload.loc)));
+  if (flags & TARGET) writer.uvar(targetIndex + 1);
+  if (flags & REST) v4cWriteGeneric(writer, tables, rest, null);
+}
+
+function v4cReadKeyboardPayload(reader, tables) {
+  const key = v4cReadStringRef(reader, tables);
+  const code = v4cReadStringRef(reader, tables);
+  const flags = reader.uvar();
+  const LOC_NZ=1, REP=2, COMP=4, CTRL=8, SHIFT=16, ALT=32, META=64, TARGET=128, REST=256;
+  const payload = {
+    key, code,
+    loc: (flags & LOC_NZ) ? reader.svar() : 0,
+    rep: Boolean(flags & REP), comp: Boolean(flags & COMP), ctrl: Boolean(flags & CTRL),
+    shift: Boolean(flags & SHIFT), alt: Boolean(flags & ALT), meta: Boolean(flags & META),
+  };
+  if (flags & TARGET) {
+    const idx = reader.uvar() - 1;
+    if (idx < 0 || idx >= tables.targets.length) throw new Error('v4 target index out of range');
+    payload.target = tables.targets[idx];
+  }
+  if (flags & REST) {
+    const rest = v4cReadGeneric(reader, tables, null);
+    if (rest && typeof rest === 'object' && !Array.isArray(rest)) Object.assign(payload, rest);
+  }
+  return payload;
+}
+
+function v4cWriteGeneric(writer, tables, value, keyContext = null) {
+  if (value == null) { writer.u8(V4C_TAG_NULL); return; }
+  if (value === false) { writer.u8(V4C_TAG_FALSE); return; }
+  if (value === true) { writer.u8(V4C_TAG_TRUE); return; }
+  if (typeof value === 'number') {
+    if (Number.isSafeInteger(value)) { writer.u8(V4C_TAG_INT); writer.svar(value); }
+    else { writer.u8(V4C_TAG_FLOAT64); writer.f64(value); }
+    return;
+  }
+  if (typeof value === 'string') { writer.u8(V4C_TAG_STRING); v4cWriteStringRef(writer, tables, value); return; }
+  if (Array.isArray(value)) {
+    writer.u8(V4C_TAG_ARRAY); writer.uvar(value.length);
+    for (const item of value) v4cWriteGeneric(writer, tables, item, null);
+    return;
+  }
+  if (typeof value === 'object') {
+    if (keyContext === 'target') {
+      const idx = v4cTargetIndex(tables, value);
+      if (idx != null) { writer.u8(V4C_TAG_TARGET); writer.uvar(idx + 1); return; }
+    }
+    writer.u8(V4C_TAG_OBJECT);
+    const entries = Object.entries(value);
+    writer.uvar(entries.length);
+    for (const [key, item] of entries) {
+      v4cWriteStringRef(writer, tables, key);
+      v4cWriteGeneric(writer, tables, item, key);
+    }
+    return;
+  }
+  throw new Error(`Unsupported v4 value type: ${typeof value}`);
+}
+
+function v4cReadGeneric(reader, tables, keyContext = null) {
+  const tag = reader.u8();
+  if (tag === V4C_TAG_NULL) return null;
+  if (tag === V4C_TAG_FALSE) return false;
+  if (tag === V4C_TAG_TRUE) return true;
+  if (tag === V4C_TAG_INT) return reader.svar();
+  if (tag === V4C_TAG_FLOAT64) return reader.f64();
+  if (tag === V4C_TAG_STRING) return v4cReadStringRef(reader, tables);
+  if (tag === V4C_TAG_ARRAY) return Array.from({ length: reader.uvar() }, () => v4cReadGeneric(reader, tables, null));
+  if (tag === V4C_TAG_OBJECT) {
+    const count = reader.uvar(); const out = {};
+    for (let i = 0; i < count; i += 1) {
+      const key = v4cReadStringRef(reader, tables);
+      out[key] = v4cReadGeneric(reader, tables, key);
+    }
+    return out;
+  }
+  if (tag === V4C_TAG_TARGET) {
+    const idx = reader.uvar() - 1;
+    if (idx < 0 || idx >= tables.targets.length) throw new Error('v4 target index out of range');
+    return tables.targets[idx];
+  }
+  throw new Error(`Unsupported v4 generic tag ${tag}`);
+}
+
+function v4cWritePayload(writer, tables, eventName, payload) {
+  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    if (['pointermove','pointerdown','pointerup','click','dblclick'].includes(eventName)) {
+      v4cWritePointerPayload(writer, tables, eventName, payload); return;
+    }
+    if (['keydown','keyup'].includes(eventName)) {
+      v4cWriteKeyboardPayload(writer, tables, payload); return;
+    }
+  }
+  v4cWriteGeneric(writer, tables, payload, null);
+}
+
+function v4cReadPayload(reader, tables, eventName) {
+  const tag = reader.buffer[reader.offset];
+  if (tag === V4C_TAG_POINTER) { reader.offset += 1; return v4cReadPointerPayload(reader, tables, eventName); }
+  if (tag === V4C_TAG_KEYBOARD) { reader.offset += 1; return v4cReadKeyboardPayload(reader, tables); }
+  return v4cReadGeneric(reader, tables, null);
+}
+
+function v4cWriteTables(writer, tables) {
+  writer.uvar(tables.strings.length);
+  for (const value of tables.strings) writer.string(value);
+  writer.uvar(tables.targets.length);
+  for (const target of tables.targets) v4cWriteTarget(writer, tables, target);
+}
+
+function v4cReadTables(reader) {
+  const strings = Array.from({ length: reader.uvar() }, () => reader.string());
+  const stringMap = new Map(strings.map((value, index) => [value, index]));
+  const tables = { strings, stringMap, targets: [], targetMap: new Map() };
+  const targetCount = reader.uvar();
+  for (let i = 0; i < targetCount; i += 1) tables.targets.push(v4cReadTarget(reader, tables));
+  return tables;
+}
+
+function v4cGetExtra(record, known) {
+  const extra = {};
+  for (const [key, value] of Object.entries(record)) if (!known.has(key)) extra[key] = value;
+  return extra;
+}
+
+function v4cEncodeRecordSet(records, kind = 'event', { identity = '', rawBytes = 0 } = {}) {
+  const tables = v4cBuildTables(records);
+  const writer = new V4CWriter();
+  writer.bytes(V4C_RECORD_MAGIC);
+  writer.uvar(V4C_CODEC_VERSION);
+  writer.u8(kind === 'episode' ? 1 : 0);
+  writer.bytes(v4cIdentityDigest(identity));
+  writer.uvar(Math.max(0, Number(rawBytes) || 0));
+  writer.uvar(records.length);
+  writer.uvar(Math.max(0, Number(records[0]?.q) || 0));
+  writer.uvar(Math.max(0, Number(records[records.length - 1]?.q) || 0));
+  writer.uvar(Number(records[0]?.v) || 2);
+  v4cWriteTables(writer, tables);
+  writer.uvar(records.length);
+
+  let previousQ = 0, previousSq = 0, previousT = 0;
+  let ce = Symbol('unset'), cc = Symbol('unset'), cs = Symbol('unset'), cf = Symbol('unset'), cl = Symbol('unset'), cp = Symbol('unset');
+  for (const record of records) {
+    const q = Number(record.q) || 0, sq = Number(record.sq) || 0;
+    writer.uvar(Math.max(0, q - previousQ));
+    writer.uvar(Math.max(0, sq - previousSq));
+    if (kind === 'episode' || record.t0 != null) {
+      const t0 = v4cRoundTenths(record.t0) ?? 0;
+      const t1 = v4cRoundTenths(record.t1) ?? t0;
+      writer.svar(t0 - previousT); writer.svar(t1 - t0); writer.svar(v4cRoundTenths(record.dur) ?? (t1 - t0));
+      let mask = 0;
+      const e = record.e ?? null, f = Object.prototype.hasOwnProperty.call(record,'f') ? record.f : null, path = record.path ?? null;
+      if (e !== ce) mask |= 1;
+      if (f !== cf) mask |= 2;
+      if (path !== cp) mask |= 4;
+      if (Object.prototype.hasOwnProperty.call(record,'src')) mask |= 8;
+      if (Object.prototype.hasOwnProperty.call(record,'x')) mask |= 16;
+      const extra = v4cGetExtra(record, new Set(['v','q','sq','t0','t1','dur','e','f','path','src','x']));
+      if (Object.keys(extra).length) mask |= 32;
+      writer.uvar(mask);
+      if (mask & 1) v4cWriteStringRef(writer, tables, e);
+      if (mask & 2) writer.svar(f == null ? -1 : Number(f));
+      if (mask & 4) v4cWriteStringRef(writer, tables, path);
+      if (mask & 8) v4cWriteGeneric(writer, tables, record.src, null);
+      if (mask & 16) v4cWritePayload(writer, tables, e, record.x);
+      if (mask & 32) v4cWriteGeneric(writer, tables, extra, null);
+      ce=e; cf=f; cp=path; previousT=t0;
+    } else {
+      const t = v4cRoundTenths(record.t) ?? 0;
+      writer.svar(t - previousT);
+      const e=record.e??null, c=record.c??null, s=record.s??null;
+      const f=Object.prototype.hasOwnProperty.call(record,'f') ? record.f : null;
+      const l=Object.prototype.hasOwnProperty.call(record,'l') ? record.l : null;
+      const path=record.path??null;
+      let mask=0;
+      if(e!==ce) mask|=1; if(c!==cc) mask|=2; if(s!==cs) mask|=4; if(f!==cf) mask|=8; if(l!==cl) mask|=16; if(path!==cp) mask|=32;
+      if(Object.prototype.hasOwnProperty.call(record,'src')) mask|=64;
+      if(Object.prototype.hasOwnProperty.call(record,'x')) mask|=128;
+      const extra=v4cGetExtra(record,new Set(['v','q','sq','t','e','c','s','f','l','path','src','x']));
+      if(Object.keys(extra).length) mask|=256;
+      writer.uvar(mask);
+      if(mask&1) v4cWriteStringRef(writer,tables,e);
+      if(mask&2) v4cWriteStringRef(writer,tables,c);
+      if(mask&4) v4cWriteStringRef(writer,tables,s);
+      if(mask&8) writer.svar(f==null?-1:Number(f));
+      if(mask&16) v4cWriteGeneric(writer,tables,l,null);
+      if(mask&32) v4cWriteStringRef(writer,tables,path);
+      if(mask&64) v4cWriteGeneric(writer,tables,record.src,null);
+      if(mask&128) v4cWritePayload(writer,tables,e,record.x);
+      if(mask&256) v4cWriteGeneric(writer,tables,extra,null);
+      ce=e; cc=c; cs=s; cf=f; cl=l; cp=path; previousT=t;
+    }
+    previousQ=q; previousSq=sq;
+  }
+  return writer.finish();
+}
+
+function v4cInspectRecordSet(buffer, { identity = null } = {}) {
+  const reader = new V4CReader(buffer);
+  if (!reader.bytes(8).equals(V4C_RECORD_MAGIC)) throw new Error('Invalid v4 record-set magic');
+  const version = reader.uvar(); if (version !== V4C_CODEC_VERSION) throw new Error('Unsupported v4 record-set version');
+  const kind = reader.u8() === 1 ? 'episode' : 'event';
+  const identityDigest = reader.bytes(16);
+  if (identity != null && !identityDigest.equals(v4cIdentityDigest(identity))) throw new Error('v4 record-set identity mismatch');
+  return { version, kind, identityDigest, rawBytes: reader.uvar(), eventCount: reader.uvar(), firstQ: reader.uvar(), lastQ: reader.uvar(), recordVersion: reader.uvar(), reader };
+}
+
+function v4cDecodeRecordSet(buffer, { identity = null } = {}) {
+  const inspected = v4cInspectRecordSet(buffer, { identity });
+  const { reader, kind, eventCount, recordVersion: rv } = inspected;
+  const tables = v4cReadTables(reader);
+  const rowCount = reader.uvar();
+  if (rowCount !== eventCount) throw new Error('v4 record-set event count mismatch');
+  const result=[];
+  let q=0,sq=0,t=0,ce=null,cc=null,cs=null,cf=null,cl=null,cp=null;
+  for(let i=0;i<rowCount;i+=1){
+    q += reader.uvar(); sq += reader.uvar();
+    if(kind==='episode'){
+      t += reader.svar(); const t1=t+reader.svar(); const dur=reader.svar(); const mask=reader.uvar();
+      if(mask&1) ce=v4cReadStringRef(reader,tables);
+      if(mask&2){ const f=reader.svar(); cf=f<0?null:f; }
+      if(mask&4) cp=v4cReadStringRef(reader,tables);
+      const r={v:rv,q,sq,t0:t/10,t1:t1/10,dur:dur/10,e:ce};
+      if(cf!=null) r.f=cf; if(cp!=null) r.path=cp;
+      if(mask&8) r.src=v4cReadGeneric(reader,tables,null);
+      if(mask&16) r.x=v4cReadPayload(reader,tables,ce);
+      if(mask&32){ const ex=v4cReadGeneric(reader,tables,null); if(ex&&typeof ex==='object'&&!Array.isArray(ex)) Object.assign(r,ex); }
+      result.push(r);
+    }else{
+      t += reader.svar(); const mask=reader.uvar();
+      if(mask&1) ce=v4cReadStringRef(reader,tables);
+      if(mask&2) cc=v4cReadStringRef(reader,tables);
+      if(mask&4) cs=v4cReadStringRef(reader,tables);
+      if(mask&8){ const f=reader.svar(); cf=f<0?null:f; }
+      if(mask&16) cl=v4cReadGeneric(reader,tables,null);
+      if(mask&32) cp=v4cReadStringRef(reader,tables);
+      const r={v:rv,q,sq,t:t/10,e:ce,c:cc,s:cs};
+      if(cf!=null) r.f=cf; if(cl!=null) r.l=cl; if(cp!=null) r.path=cp;
+      if(mask&64) r.src=v4cReadGeneric(reader,tables,null);
+      if(mask&128) r.x=v4cReadPayload(reader,tables,ce);
+      if(mask&256){ const ex=v4cReadGeneric(reader,tables,null); if(ex&&typeof ex==='object'&&!Array.isArray(ex)) Object.assign(r,ex); }
+      result.push(r);
+    }
+  }
+  if(!reader.done()) throw new Error('Unexpected trailing v4 record-set bytes');
+  return { ...inspected, records: result };
+}
+
+function v4cEncodeBundle({ participantId, sessionId, environmentRef, researchSchemaVersion='2.0.0', streams, summary, session, expectedEventCounts }) {
+  const writer=new V4CWriter(); writer.bytes(V4C_BUNDLE_MAGIC); writer.uvar(V4C_CODEC_VERSION);
+  writer.bytes(v4cIdentityDigest(`${participantId}\0${sessionId}\0bundle`));
+  const env=Buffer.from(String(environmentRef),'hex'); if(env.length!==32) throw new Error('Invalid v4 environment hash'); writer.bytes(env);
+  writer.string(researchSchemaVersion);
+  for(const [name,kind] of [['research','event'],['episodes','episode'],['checkpoints','event'],['errors','event']]){
+    const records=streams?.[name]??[];
+    const canonical=records.length?`${records.map(r=>JSON.stringify(r)).join('\n')}\n`:'';
+    const blob=v4cEncodeRecordSet(records,kind,{identity:`${participantId}\0${sessionId}\0${name}`,rawBytes:Buffer.byteLength(canonical,'utf8')});
+    writer.uvar(blob.length); writer.bytes(blob);
+  }
+  for(const value of [summary,session,expectedEventCounts]){
+    const b=Buffer.from(JSON.stringify(value??null),'utf8'); writer.uvar(b.length); writer.bytes(b);
+  }
+  return writer.finish();
+}
+
+function v4cDecodeBundle(buffer,{participantId,sessionId}){
+  const reader=new V4CReader(buffer); if(!reader.bytes(8).equals(V4C_BUNDLE_MAGIC)) throw new Error('Invalid v4 bundle magic');
+  const version=reader.uvar(); if(version!==V4C_CODEC_VERSION) throw new Error('Unsupported v4 bundle version');
+  if(!reader.bytes(16).equals(v4cIdentityDigest(`${participantId}\0${sessionId}\0bundle`))) throw new Error('v4 bundle identity mismatch');
+  const environmentRef=reader.bytes(32).toString('hex'); const researchSchemaVersion=reader.string();
+  const streams={};
+  for(const [name,kind] of [['research','event'],['episodes','episode'],['checkpoints','event'],['errors','event']]){
+    const n=reader.uvar(); const blob=reader.bytes(n); streams[name]=v4cDecodeRecordSet(blob,{identity:`${participantId}\0${sessionId}\0${name}`}).records;
+  }
+  const readJson=()=>{const n=reader.uvar(); return JSON.parse(reader.bytes(n).toString('utf8'));};
+  const summary=readJson(), session=readJson(), expectedEventCounts=readJson();
+  if(!reader.done()) throw new Error('Unexpected trailing v4 bundle bytes');
+  return {version,environmentRef,researchSchemaVersion,streams,summary,session,expectedEventCounts};
+}
+
+// ---- 92-telemetry-07-telemetry-transport-v4.js ----
+// ============================================================================
+// Telemetry transport v4
+// Production-oriented, disk-backed transport for IntegratedTelemetry.
+//
+// Research/storage files remain the canonical local format. Network transport is
+// deliberately different: forensic records are delta/dictionary encoded, gzip
+// compressed, checksummed and uploaded as durable chunks. Small semantic streams
+// are compacted into one gzip bundle. The server reconstructs readable research
+// files only after every required component is present and validated.
+// ============================================================================
+
+const V4_fs = require('fs');
+const V4_path = require('path');
+const V4_zlib = require('zlib');
+const V4_http = require('http');
+const V4_https = require('https');
+const V4_crypto = require('crypto');
+const V4_readline = require('readline');
+const { Worker: V4Worker } = require('worker_threads');
+const V4_INLINE_WORKER_SOURCE = "// ============================================================================\n// Telemetry transport v4 binary codec (pure JS; no Obsidian dependency)\n//\n// This is a transport codec, not a research schema. Canonical JSON/JSONL remains\n// unchanged on disk and is reconstructed by the server. The codec removes\n// representation redundancy using dictionaries, context deltas, target\n// references and specialized pointer/keyboard payloads before gzip.\n// ============================================================================\n\nconst V4C_crypto = require('crypto');\n\nconst V4C_RECORD_MAGIC = Buffer.from('PKM4RS01', 'ascii');\nconst V4C_BUNDLE_MAGIC = Buffer.from('PKM4B001', 'ascii');\nconst V4C_PACK_MAGIC = Buffer.from('PKM4PK01', 'ascii');\nconst V4C_CODEC_VERSION = 1;\n\nconst V4C_TAG_NULL = 0;\nconst V4C_TAG_FALSE = 1;\nconst V4C_TAG_TRUE = 2;\nconst V4C_TAG_INT = 3;\nconst V4C_TAG_FLOAT64 = 4;\nconst V4C_TAG_STRING = 5;\nconst V4C_TAG_ARRAY = 6;\nconst V4C_TAG_OBJECT = 7;\nconst V4C_TAG_TARGET = 8;\nconst V4C_TAG_POINTER = 9;\nconst V4C_TAG_KEYBOARD = 10;\n\nfunction v4cSha256Buffer(buffer) {\n  return V4C_crypto.createHash('sha256').update(buffer).digest();\n}\n\nfunction v4cIdentityDigest(identity) {\n  return v4cSha256Buffer(Buffer.from(String(identity), 'utf8')).subarray(0, 16);\n}\n\nfunction v4cRoundTenths(value) {\n  if (value == null || !Number.isFinite(Number(value))) return null;\n  return Math.round(Number(value) * 10);\n}\n\nfunction v4cStableTargetKey(target) {\n  if (!target || typeof target !== 'object' || Array.isArray(target)) return null;\n  const known = ['tag', 'id', 'cls', 'role', 'semantic', 'text'];\n  const extra = {};\n  for (const key of Object.keys(target).sort()) if (!known.includes(key)) extra[key] = target[key];\n  return JSON.stringify([\n    target.tag ?? null,\n    target.id ?? null,\n    Array.isArray(target.cls) ? target.cls : [],\n    target.role ?? null,\n    target.semantic ?? null,\n    target.text ?? null,\n    extra,\n  ]);\n}\n\nclass V4CWriter {\n  constructor() { this.parts = []; this.length = 0; }\n  bytes(value) { const b = Buffer.isBuffer(value) ? value : Buffer.from(value); this.parts.push(b); this.length += b.length; }\n  u8(value) { const b = Buffer.allocUnsafe(1); b[0] = Number(value) & 0xff; this.bytes(b); }\n  uvar(value) {\n    let n = Number(value);\n    if (!Number.isSafeInteger(n) || n < 0) throw new Error(`Invalid unsigned varint: ${value}`);\n    const out = [];\n    while (n >= 128) { out.push((n % 128) + 128); n = Math.floor(n / 128); }\n    out.push(n);\n    this.bytes(Buffer.from(out));\n  }\n  svar(value) {\n    const n = Number(value);\n    if (!Number.isSafeInteger(n)) throw new Error(`Invalid signed varint: ${value}`);\n    const zz = n >= 0 ? n * 2 : (-n * 2) - 1;\n    this.uvar(zz);\n  }\n  f64(value) { const b = Buffer.allocUnsafe(8); b.writeDoubleLE(Number(value), 0); this.bytes(b); }\n  string(value) { const b = Buffer.from(String(value), 'utf8'); this.uvar(b.length); this.bytes(b); }\n  finish() { return Buffer.concat(this.parts, this.length); }\n}\n\nclass V4CReader {\n  constructor(buffer) { this.buffer = Buffer.from(buffer); this.offset = 0; }\n  need(n) { if (this.offset + n > this.buffer.length) throw new Error('Unexpected end of v4 binary payload'); }\n  bytes(n) { this.need(n); const b = this.buffer.subarray(this.offset, this.offset + n); this.offset += n; return b; }\n  u8() { this.need(1); return this.buffer[this.offset++]; }\n  uvar() {\n    let value = 0; let mul = 1; let count = 0;\n    while (true) {\n      const byte = this.u8(); count += 1;\n      value += (byte & 0x7f) * mul;\n      if ((byte & 0x80) === 0) break;\n      mul *= 128;\n      if (count > 8 || value > Number.MAX_SAFE_INTEGER) throw new Error('Invalid v4 varint');\n    }\n    return value;\n  }\n  svar() { const zz = this.uvar(); return (zz % 2 === 0) ? zz / 2 : -((zz + 1) / 2); }\n  f64() { this.need(8); const value = this.buffer.readDoubleLE(this.offset); this.offset += 8; return value; }\n  string() { const n = this.uvar(); return this.bytes(n).toString('utf8'); }\n  done() { return this.offset === this.buffer.length; }\n}\n\nfunction v4cCollectStrings(value, set) {\n  if (typeof value === 'string') { set.add(value); return; }\n  if (Array.isArray(value)) { for (const item of value) v4cCollectStrings(item, set); return; }\n  if (value && typeof value === 'object') {\n    for (const [key, item] of Object.entries(value)) { set.add(key); v4cCollectStrings(item, set); }\n  }\n}\n\nfunction v4cBuildTables(records) {\n  const strings = new Set();\n  const targets = [];\n  const targetMap = new Map();\n  for (const record of records) {\n    v4cCollectStrings(record, strings);\n    const target = record?.x?.target;\n    if (target && typeof target === 'object' && !Array.isArray(target)) {\n      const key = v4cStableTargetKey(target);\n      if (key != null && !targetMap.has(key)) { targetMap.set(key, targets.length); targets.push(target); }\n    }\n  }\n  const stringList = Array.from(strings);\n  const stringMap = new Map(stringList.map((value, index) => [value, index]));\n  return { strings: stringList, stringMap, targets, targetMap };\n}\n\nfunction v4cWriteStringRef(writer, tables, value) {\n  if (value == null) { writer.uvar(0); return; }\n  const idx = tables.stringMap.get(String(value));\n  if (idx == null) throw new Error(`Missing v4 string dictionary value: ${value}`);\n  writer.uvar(idx + 1);\n}\n\nfunction v4cReadStringRef(reader, tables) {\n  const encoded = reader.uvar();\n  if (encoded === 0) return null;\n  const idx = encoded - 1;\n  if (idx < 0 || idx >= tables.strings.length) throw new Error('v4 string dictionary index out of range');\n  return tables.strings[idx];\n}\n\nfunction v4cWriteTarget(writer, tables, target) {\n  v4cWriteStringRef(writer, tables, target?.tag ?? null);\n  v4cWriteStringRef(writer, tables, target?.id ?? null);\n  const classes = Array.isArray(target?.cls) ? target.cls : [];\n  writer.uvar(classes.length);\n  for (const cls of classes) v4cWriteStringRef(writer, tables, cls);\n  v4cWriteStringRef(writer, tables, target?.role ?? null);\n  v4cWriteStringRef(writer, tables, target?.semantic ?? null);\n  v4cWriteStringRef(writer, tables, target?.text ?? null);\n  const extra = {};\n  for (const [key, value] of Object.entries(target ?? {})) {\n    if (!['tag', 'id', 'cls', 'role', 'semantic', 'text'].includes(key)) extra[key] = value;\n  }\n  v4cWriteGeneric(writer, tables, extra, null);\n}\n\nfunction v4cReadTarget(reader, tables) {\n  const target = {\n    tag: v4cReadStringRef(reader, tables),\n    id: v4cReadStringRef(reader, tables),\n    cls: Array.from({ length: reader.uvar() }, () => v4cReadStringRef(reader, tables)),\n    role: v4cReadStringRef(reader, tables),\n    semantic: v4cReadStringRef(reader, tables),\n    text: v4cReadStringRef(reader, tables),\n  };\n  const extra = v4cReadGeneric(reader, tables, null);\n  if (extra && typeof extra === 'object' && !Array.isArray(extra)) Object.assign(target, extra);\n  return target;\n}\n\nfunction v4cTargetIndex(tables, target) {\n  const key = v4cStableTargetKey(target);\n  if (key == null) return null;\n  const idx = tables.targetMap.get(key);\n  return idx == null ? null : idx;\n}\n\nfunction v4cWritePointerPayload(writer, tables, eventName, payload) {\n  writer.u8(V4C_TAG_POINTER);\n  const isMove = eventName === 'pointermove';\n  let flags = 0;\n  const X=1, Y=2, SX=4, SXEQ=8, SY=16, SYEQ=32, B_NZ=64, BS_NZ=128,\n        PT_NON_MOUSE=256, P_NZ=512, CTRL=1024, SHIFT=2048, ALT=4096, META=8192,\n        TARGET=16384, REST=32768, PT_NULL=65536, P_NULL=131072;\n  if (Object.prototype.hasOwnProperty.call(payload, 'x')) flags |= X;\n  if (Object.prototype.hasOwnProperty.call(payload, 'y')) flags |= Y;\n  if (Object.prototype.hasOwnProperty.call(payload, 'sx')) { flags |= SX; if (payload.sx === payload.x) flags |= SXEQ; }\n  if (Object.prototype.hasOwnProperty.call(payload, 'sy')) { flags |= SY; if (payload.sy === payload.y) flags |= SYEQ; }\n  if (Number(payload.b || 0) !== 0) flags |= B_NZ;\n  if (Number(payload.bs || 0) !== 0) flags |= BS_NZ;\n  if (Object.prototype.hasOwnProperty.call(payload, 'pt') && payload.pt == null) flags |= PT_NULL;\n  else if (payload.pt != null && payload.pt !== 'mouse') flags |= PT_NON_MOUSE;\n  if (Object.prototype.hasOwnProperty.call(payload, 'p') && payload.p == null) flags |= P_NULL;\n  else if (Number(payload.p || 0) !== 0) flags |= P_NZ;\n  if (payload.ctrl === true) flags |= CTRL;\n  if (payload.shift === true) flags |= SHIFT;\n  if (payload.alt === true) flags |= ALT;\n  if (payload.meta === true) flags |= META;\n  const targetIndex = v4cTargetIndex(tables, payload.target);\n  if (targetIndex != null) flags |= TARGET;\n  const known = new Set(['x','y','sx','sy','b','bs','pt','p','ctrl','shift','alt','meta','target']);\n  const rest = {};\n  for (const [key, value] of Object.entries(payload)) if (!known.has(key)) rest[key] = value;\n  if (Object.keys(rest).length) flags |= REST;\n  writer.uvar(flags);\n  if (flags & X) writer.f64(payload.x);\n  if (flags & Y) writer.f64(payload.y);\n  if ((flags & SX) && !(flags & SXEQ)) writer.f64(payload.sx);\n  if ((flags & SY) && !(flags & SYEQ)) writer.f64(payload.sy);\n  if (flags & B_NZ) writer.svar(Math.trunc(Number(payload.b)));\n  if (flags & BS_NZ) writer.svar(Math.trunc(Number(payload.bs)));\n  if (flags & PT_NON_MOUSE) v4cWriteStringRef(writer, tables, payload.pt);\n  if (flags & P_NZ) writer.f64(payload.p);\n  if (flags & TARGET) writer.uvar(targetIndex + 1);\n  if (flags & REST) v4cWriteGeneric(writer, tables, rest, null);\n}\n\nfunction v4cReadPointerPayload(reader, tables, eventName) {\n  const isMove = eventName === 'pointermove';\n  const flags = reader.uvar();\n  const X=1, Y=2, SX=4, SXEQ=8, SY=16, SYEQ=32, B_NZ=64, BS_NZ=128,\n        PT_NON_MOUSE=256, P_NZ=512, CTRL=1024, SHIFT=2048, ALT=4096, META=8192,\n        TARGET=16384, REST=32768, PT_NULL=65536, P_NULL=131072;\n  const payload = {};\n  if (flags & X) payload.x = reader.f64();\n  if (flags & Y) payload.y = reader.f64();\n  if (flags & SX) payload.sx = (flags & SXEQ) ? payload.x : reader.f64();\n  if (flags & SY) payload.sy = (flags & SYEQ) ? payload.y : reader.f64();\n  if (!isMove) payload.b = (flags & B_NZ) ? reader.svar() : 0;\n  payload.bs = (flags & BS_NZ) ? reader.svar() : 0;\n  payload.pt = (flags & PT_NULL) ? null : ((flags & PT_NON_MOUSE) ? v4cReadStringRef(reader, tables) : 'mouse');\n  payload.p = (flags & P_NULL) ? null : ((flags & P_NZ) ? reader.f64() : 0);\n  if (!isMove) {\n    payload.ctrl = Boolean(flags & CTRL);\n    payload.shift = Boolean(flags & SHIFT);\n    payload.alt = Boolean(flags & ALT);\n    payload.meta = Boolean(flags & META);\n  }\n  if (flags & TARGET) {\n    const idx = reader.uvar() - 1;\n    if (idx < 0 || idx >= tables.targets.length) throw new Error('v4 target index out of range');\n    payload.target = tables.targets[idx];\n  }\n  if (flags & REST) {\n    const rest = v4cReadGeneric(reader, tables, null);\n    if (rest && typeof rest === 'object' && !Array.isArray(rest)) Object.assign(payload, rest);\n  }\n  return payload;\n}\n\nfunction v4cWriteKeyboardPayload(writer, tables, payload) {\n  writer.u8(V4C_TAG_KEYBOARD);\n  v4cWriteStringRef(writer, tables, payload.key ?? null);\n  v4cWriteStringRef(writer, tables, payload.code ?? null);\n  let flags = 0;\n  const LOC_NZ=1, REP=2, COMP=4, CTRL=8, SHIFT=16, ALT=32, META=64, TARGET=128, REST=256;\n  if (Number(payload.loc || 0) !== 0) flags |= LOC_NZ;\n  if (payload.rep === true) flags |= REP;\n  if (payload.comp === true) flags |= COMP;\n  if (payload.ctrl === true) flags |= CTRL;\n  if (payload.shift === true) flags |= SHIFT;\n  if (payload.alt === true) flags |= ALT;\n  if (payload.meta === true) flags |= META;\n  const targetIndex = v4cTargetIndex(tables, payload.target);\n  if (targetIndex != null) flags |= TARGET;\n  const known = new Set(['key','code','loc','rep','comp','ctrl','shift','alt','meta','target']);\n  const rest = {};\n  for (const [key, value] of Object.entries(payload)) if (!known.has(key)) rest[key] = value;\n  if (Object.keys(rest).length) flags |= REST;\n  writer.uvar(flags);\n  if (flags & LOC_NZ) writer.svar(Math.trunc(Number(payload.loc)));\n  if (flags & TARGET) writer.uvar(targetIndex + 1);\n  if (flags & REST) v4cWriteGeneric(writer, tables, rest, null);\n}\n\nfunction v4cReadKeyboardPayload(reader, tables) {\n  const key = v4cReadStringRef(reader, tables);\n  const code = v4cReadStringRef(reader, tables);\n  const flags = reader.uvar();\n  const LOC_NZ=1, REP=2, COMP=4, CTRL=8, SHIFT=16, ALT=32, META=64, TARGET=128, REST=256;\n  const payload = {\n    key, code,\n    loc: (flags & LOC_NZ) ? reader.svar() : 0,\n    rep: Boolean(flags & REP), comp: Boolean(flags & COMP), ctrl: Boolean(flags & CTRL),\n    shift: Boolean(flags & SHIFT), alt: Boolean(flags & ALT), meta: Boolean(flags & META),\n  };\n  if (flags & TARGET) {\n    const idx = reader.uvar() - 1;\n    if (idx < 0 || idx >= tables.targets.length) throw new Error('v4 target index out of range');\n    payload.target = tables.targets[idx];\n  }\n  if (flags & REST) {\n    const rest = v4cReadGeneric(reader, tables, null);\n    if (rest && typeof rest === 'object' && !Array.isArray(rest)) Object.assign(payload, rest);\n  }\n  return payload;\n}\n\nfunction v4cWriteGeneric(writer, tables, value, keyContext = null) {\n  if (value == null) { writer.u8(V4C_TAG_NULL); return; }\n  if (value === false) { writer.u8(V4C_TAG_FALSE); return; }\n  if (value === true) { writer.u8(V4C_TAG_TRUE); return; }\n  if (typeof value === 'number') {\n    if (Number.isSafeInteger(value)) { writer.u8(V4C_TAG_INT); writer.svar(value); }\n    else { writer.u8(V4C_TAG_FLOAT64); writer.f64(value); }\n    return;\n  }\n  if (typeof value === 'string') { writer.u8(V4C_TAG_STRING); v4cWriteStringRef(writer, tables, value); return; }\n  if (Array.isArray(value)) {\n    writer.u8(V4C_TAG_ARRAY); writer.uvar(value.length);\n    for (const item of value) v4cWriteGeneric(writer, tables, item, null);\n    return;\n  }\n  if (typeof value === 'object') {\n    if (keyContext === 'target') {\n      const idx = v4cTargetIndex(tables, value);\n      if (idx != null) { writer.u8(V4C_TAG_TARGET); writer.uvar(idx + 1); return; }\n    }\n    writer.u8(V4C_TAG_OBJECT);\n    const entries = Object.entries(value);\n    writer.uvar(entries.length);\n    for (const [key, item] of entries) {\n      v4cWriteStringRef(writer, tables, key);\n      v4cWriteGeneric(writer, tables, item, key);\n    }\n    return;\n  }\n  throw new Error(`Unsupported v4 value type: ${typeof value}`);\n}\n\nfunction v4cReadGeneric(reader, tables, keyContext = null) {\n  const tag = reader.u8();\n  if (tag === V4C_TAG_NULL) return null;\n  if (tag === V4C_TAG_FALSE) return false;\n  if (tag === V4C_TAG_TRUE) return true;\n  if (tag === V4C_TAG_INT) return reader.svar();\n  if (tag === V4C_TAG_FLOAT64) return reader.f64();\n  if (tag === V4C_TAG_STRING) return v4cReadStringRef(reader, tables);\n  if (tag === V4C_TAG_ARRAY) return Array.from({ length: reader.uvar() }, () => v4cReadGeneric(reader, tables, null));\n  if (tag === V4C_TAG_OBJECT) {\n    const count = reader.uvar(); const out = {};\n    for (let i = 0; i < count; i += 1) {\n      const key = v4cReadStringRef(reader, tables);\n      out[key] = v4cReadGeneric(reader, tables, key);\n    }\n    return out;\n  }\n  if (tag === V4C_TAG_TARGET) {\n    const idx = reader.uvar() - 1;\n    if (idx < 0 || idx >= tables.targets.length) throw new Error('v4 target index out of range');\n    return tables.targets[idx];\n  }\n  throw new Error(`Unsupported v4 generic tag ${tag}`);\n}\n\nfunction v4cWritePayload(writer, tables, eventName, payload) {\n  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {\n    if (['pointermove','pointerdown','pointerup','click','dblclick'].includes(eventName)) {\n      v4cWritePointerPayload(writer, tables, eventName, payload); return;\n    }\n    if (['keydown','keyup'].includes(eventName)) {\n      v4cWriteKeyboardPayload(writer, tables, payload); return;\n    }\n  }\n  v4cWriteGeneric(writer, tables, payload, null);\n}\n\nfunction v4cReadPayload(reader, tables, eventName) {\n  const tag = reader.buffer[reader.offset];\n  if (tag === V4C_TAG_POINTER) { reader.offset += 1; return v4cReadPointerPayload(reader, tables, eventName); }\n  if (tag === V4C_TAG_KEYBOARD) { reader.offset += 1; return v4cReadKeyboardPayload(reader, tables); }\n  return v4cReadGeneric(reader, tables, null);\n}\n\nfunction v4cWriteTables(writer, tables) {\n  writer.uvar(tables.strings.length);\n  for (const value of tables.strings) writer.string(value);\n  writer.uvar(tables.targets.length);\n  for (const target of tables.targets) v4cWriteTarget(writer, tables, target);\n}\n\nfunction v4cReadTables(reader) {\n  const strings = Array.from({ length: reader.uvar() }, () => reader.string());\n  const stringMap = new Map(strings.map((value, index) => [value, index]));\n  const tables = { strings, stringMap, targets: [], targetMap: new Map() };\n  const targetCount = reader.uvar();\n  for (let i = 0; i < targetCount; i += 1) tables.targets.push(v4cReadTarget(reader, tables));\n  return tables;\n}\n\nfunction v4cGetExtra(record, known) {\n  const extra = {};\n  for (const [key, value] of Object.entries(record)) if (!known.has(key)) extra[key] = value;\n  return extra;\n}\n\nfunction v4cEncodeRecordSet(records, kind = 'event', { identity = '', rawBytes = 0 } = {}) {\n  const tables = v4cBuildTables(records);\n  const writer = new V4CWriter();\n  writer.bytes(V4C_RECORD_MAGIC);\n  writer.uvar(V4C_CODEC_VERSION);\n  writer.u8(kind === 'episode' ? 1 : 0);\n  writer.bytes(v4cIdentityDigest(identity));\n  writer.uvar(Math.max(0, Number(rawBytes) || 0));\n  writer.uvar(records.length);\n  writer.uvar(Math.max(0, Number(records[0]?.q) || 0));\n  writer.uvar(Math.max(0, Number(records[records.length - 1]?.q) || 0));\n  writer.uvar(Number(records[0]?.v) || 2);\n  v4cWriteTables(writer, tables);\n  writer.uvar(records.length);\n\n  let previousQ = 0, previousSq = 0, previousT = 0;\n  let ce = Symbol('unset'), cc = Symbol('unset'), cs = Symbol('unset'), cf = Symbol('unset'), cl = Symbol('unset'), cp = Symbol('unset');\n  for (const record of records) {\n    const q = Number(record.q) || 0, sq = Number(record.sq) || 0;\n    writer.uvar(Math.max(0, q - previousQ));\n    writer.uvar(Math.max(0, sq - previousSq));\n    if (kind === 'episode' || record.t0 != null) {\n      const t0 = v4cRoundTenths(record.t0) ?? 0;\n      const t1 = v4cRoundTenths(record.t1) ?? t0;\n      writer.svar(t0 - previousT); writer.svar(t1 - t0); writer.svar(v4cRoundTenths(record.dur) ?? (t1 - t0));\n      let mask = 0;\n      const e = record.e ?? null, f = Object.prototype.hasOwnProperty.call(record,'f') ? record.f : null, path = record.path ?? null;\n      if (e !== ce) mask |= 1;\n      if (f !== cf) mask |= 2;\n      if (path !== cp) mask |= 4;\n      if (Object.prototype.hasOwnProperty.call(record,'src')) mask |= 8;\n      if (Object.prototype.hasOwnProperty.call(record,'x')) mask |= 16;\n      const extra = v4cGetExtra(record, new Set(['v','q','sq','t0','t1','dur','e','f','path','src','x']));\n      if (Object.keys(extra).length) mask |= 32;\n      writer.uvar(mask);\n      if (mask & 1) v4cWriteStringRef(writer, tables, e);\n      if (mask & 2) writer.svar(f == null ? -1 : Number(f));\n      if (mask & 4) v4cWriteStringRef(writer, tables, path);\n      if (mask & 8) v4cWriteGeneric(writer, tables, record.src, null);\n      if (mask & 16) v4cWritePayload(writer, tables, e, record.x);\n      if (mask & 32) v4cWriteGeneric(writer, tables, extra, null);\n      ce=e; cf=f; cp=path; previousT=t0;\n    } else {\n      const t = v4cRoundTenths(record.t) ?? 0;\n      writer.svar(t - previousT);\n      const e=record.e??null, c=record.c??null, s=record.s??null;\n      const f=Object.prototype.hasOwnProperty.call(record,'f') ? record.f : null;\n      const l=Object.prototype.hasOwnProperty.call(record,'l') ? record.l : null;\n      const path=record.path??null;\n      let mask=0;\n      if(e!==ce) mask|=1; if(c!==cc) mask|=2; if(s!==cs) mask|=4; if(f!==cf) mask|=8; if(l!==cl) mask|=16; if(path!==cp) mask|=32;\n      if(Object.prototype.hasOwnProperty.call(record,'src')) mask|=64;\n      if(Object.prototype.hasOwnProperty.call(record,'x')) mask|=128;\n      const extra=v4cGetExtra(record,new Set(['v','q','sq','t','e','c','s','f','l','path','src','x']));\n      if(Object.keys(extra).length) mask|=256;\n      writer.uvar(mask);\n      if(mask&1) v4cWriteStringRef(writer,tables,e);\n      if(mask&2) v4cWriteStringRef(writer,tables,c);\n      if(mask&4) v4cWriteStringRef(writer,tables,s);\n      if(mask&8) writer.svar(f==null?-1:Number(f));\n      if(mask&16) v4cWriteGeneric(writer,tables,l,null);\n      if(mask&32) v4cWriteStringRef(writer,tables,path);\n      if(mask&64) v4cWriteGeneric(writer,tables,record.src,null);\n      if(mask&128) v4cWritePayload(writer,tables,e,record.x);\n      if(mask&256) v4cWriteGeneric(writer,tables,extra,null);\n      ce=e; cc=c; cs=s; cf=f; cl=l; cp=path; previousT=t;\n    }\n    previousQ=q; previousSq=sq;\n  }\n  return writer.finish();\n}\n\nfunction v4cInspectRecordSet(buffer, { identity = null } = {}) {\n  const reader = new V4CReader(buffer);\n  if (!reader.bytes(8).equals(V4C_RECORD_MAGIC)) throw new Error('Invalid v4 record-set magic');\n  const version = reader.uvar(); if (version !== V4C_CODEC_VERSION) throw new Error('Unsupported v4 record-set version');\n  const kind = reader.u8() === 1 ? 'episode' : 'event';\n  const identityDigest = reader.bytes(16);\n  if (identity != null && !identityDigest.equals(v4cIdentityDigest(identity))) throw new Error('v4 record-set identity mismatch');\n  return { version, kind, identityDigest, rawBytes: reader.uvar(), eventCount: reader.uvar(), firstQ: reader.uvar(), lastQ: reader.uvar(), recordVersion: reader.uvar(), reader };\n}\n\nfunction v4cDecodeRecordSet(buffer, { identity = null } = {}) {\n  const inspected = v4cInspectRecordSet(buffer, { identity });\n  const { reader, kind, eventCount, recordVersion: rv } = inspected;\n  const tables = v4cReadTables(reader);\n  const rowCount = reader.uvar();\n  if (rowCount !== eventCount) throw new Error('v4 record-set event count mismatch');\n  const result=[];\n  let q=0,sq=0,t=0,ce=null,cc=null,cs=null,cf=null,cl=null,cp=null;\n  for(let i=0;i<rowCount;i+=1){\n    q += reader.uvar(); sq += reader.uvar();\n    if(kind==='episode'){\n      t += reader.svar(); const t1=t+reader.svar(); const dur=reader.svar(); const mask=reader.uvar();\n      if(mask&1) ce=v4cReadStringRef(reader,tables);\n      if(mask&2){ const f=reader.svar(); cf=f<0?null:f; }\n      if(mask&4) cp=v4cReadStringRef(reader,tables);\n      const r={v:rv,q,sq,t0:t/10,t1:t1/10,dur:dur/10,e:ce};\n      if(cf!=null) r.f=cf; if(cp!=null) r.path=cp;\n      if(mask&8) r.src=v4cReadGeneric(reader,tables,null);\n      if(mask&16) r.x=v4cReadPayload(reader,tables,ce);\n      if(mask&32){ const ex=v4cReadGeneric(reader,tables,null); if(ex&&typeof ex==='object'&&!Array.isArray(ex)) Object.assign(r,ex); }\n      result.push(r);\n    }else{\n      t += reader.svar(); const mask=reader.uvar();\n      if(mask&1) ce=v4cReadStringRef(reader,tables);\n      if(mask&2) cc=v4cReadStringRef(reader,tables);\n      if(mask&4) cs=v4cReadStringRef(reader,tables);\n      if(mask&8){ const f=reader.svar(); cf=f<0?null:f; }\n      if(mask&16) cl=v4cReadGeneric(reader,tables,null);\n      if(mask&32) cp=v4cReadStringRef(reader,tables);\n      const r={v:rv,q,sq,t:t/10,e:ce,c:cc,s:cs};\n      if(cf!=null) r.f=cf; if(cl!=null) r.l=cl; if(cp!=null) r.path=cp;\n      if(mask&64) r.src=v4cReadGeneric(reader,tables,null);\n      if(mask&128) r.x=v4cReadPayload(reader,tables,ce);\n      if(mask&256){ const ex=v4cReadGeneric(reader,tables,null); if(ex&&typeof ex==='object'&&!Array.isArray(ex)) Object.assign(r,ex); }\n      result.push(r);\n    }\n  }\n  if(!reader.done()) throw new Error('Unexpected trailing v4 record-set bytes');\n  return { ...inspected, records: result };\n}\n\nfunction v4cEncodeBundle({ participantId, sessionId, environmentRef, researchSchemaVersion='2.0.0', streams, summary, session, expectedEventCounts }) {\n  const writer=new V4CWriter(); writer.bytes(V4C_BUNDLE_MAGIC); writer.uvar(V4C_CODEC_VERSION);\n  writer.bytes(v4cIdentityDigest(`${participantId}\\0${sessionId}\\0bundle`));\n  const env=Buffer.from(String(environmentRef),'hex'); if(env.length!==32) throw new Error('Invalid v4 environment hash'); writer.bytes(env);\n  writer.string(researchSchemaVersion);\n  for(const [name,kind] of [['research','event'],['episodes','episode'],['checkpoints','event'],['errors','event']]){\n    const records=streams?.[name]??[];\n    const canonical=records.length?`${records.map(r=>JSON.stringify(r)).join('\\n')}\\n`:'';\n    const blob=v4cEncodeRecordSet(records,kind,{identity:`${participantId}\\0${sessionId}\\0${name}`,rawBytes:Buffer.byteLength(canonical,'utf8')});\n    writer.uvar(blob.length); writer.bytes(blob);\n  }\n  for(const value of [summary,session,expectedEventCounts]){\n    const b=Buffer.from(JSON.stringify(value??null),'utf8'); writer.uvar(b.length); writer.bytes(b);\n  }\n  return writer.finish();\n}\n\nfunction v4cDecodeBundle(buffer,{participantId,sessionId}){\n  const reader=new V4CReader(buffer); if(!reader.bytes(8).equals(V4C_BUNDLE_MAGIC)) throw new Error('Invalid v4 bundle magic');\n  const version=reader.uvar(); if(version!==V4C_CODEC_VERSION) throw new Error('Unsupported v4 bundle version');\n  if(!reader.bytes(16).equals(v4cIdentityDigest(`${participantId}\\0${sessionId}\\0bundle`))) throw new Error('v4 bundle identity mismatch');\n  const environmentRef=reader.bytes(32).toString('hex'); const researchSchemaVersion=reader.string();\n  const streams={};\n  for(const [name,kind] of [['research','event'],['episodes','episode'],['checkpoints','event'],['errors','event']]){\n    const n=reader.uvar(); const blob=reader.bytes(n); streams[name]=v4cDecodeRecordSet(blob,{identity:`${participantId}\\0${sessionId}\\0${name}`}).records;\n  }\n  const readJson=()=>{const n=reader.uvar(); return JSON.parse(reader.bytes(n).toString('utf8'));};\n  const summary=readJson(), session=readJson(), expectedEventCounts=readJson();\n  if(!reader.done()) throw new Error('Unexpected trailing v4 bundle bytes');\n  return {version,environmentRef,researchSchemaVersion,streams,summary,session,expectedEventCounts};\n}\n\n\n\nconst { parentPort } = require('worker_threads');\nconst V4W_zlib = require('zlib');\nconst V4W_fs = require('fs');\n\nfunction v4wParseJsonl(text) {\n  const out = [];\n  for (const line of String(text || '').split(/\\r?\\n/)) {\n    if (line.trim()) out.push(JSON.parse(line));\n  }\n  return out;\n}\n\nfunction v4wReadJsonl(pathname) {\n  if (!pathname) return [];\n  try { return v4wParseJsonl(V4W_fs.readFileSync(pathname, 'utf8')); }\n  catch (error) { if (error && error.code === 'ENOENT') return []; throw error; }\n}\n\nfunction v4wRoundTenths(value) {\n  if (value == null || !Number.isFinite(Number(value))) return null;\n  return Math.round(Number(value) * 10);\n}\n\nfunction v4wDictIndex(map, list, value) {\n  if (value == null) return null;\n  const key = String(value);\n  if (!map.has(key)) { map.set(key, list.length); list.push(value); }\n  return map.get(key);\n}\n\nfunction v4wCompactRecords(records, kind = 'event') {\n  const eventDict = [], categoryDict = [], sourceDict = [], pathDict = [];\n  const eventMap = new Map(), categoryMap = new Map(), sourceMap = new Map(), pathMap = new Map();\n  const rows = [];\n  let previousQ = 0, previousSq = 0, previousT = 0;\n  for (const record of records) {\n    const q = Number(record.q) || 0, sq = Number(record.sq) || 0;\n    if (kind === 'episode' || record.t0 != null) {\n      const t0 = v4wRoundTenths(record.t0) ?? 0;\n      const t1 = v4wRoundTenths(record.t1) ?? t0;\n      const dur = v4wRoundTenths(record.dur) ?? Math.max(0, t1 - t0);\n      const known = new Set(['v','q','sq','t0','t1','dur','e','f','path','src','x']);\n      const extra = {};\n      for (const [key,value] of Object.entries(record)) if (!known.has(key)) extra[key] = value;\n      const row = [\n        q - previousQ, sq - previousSq, t0 - previousT, t1 - t0, dur,\n        v4wDictIndex(eventMap,eventDict,record.e), record.f ?? null,\n        v4wDictIndex(pathMap,pathDict,record.path), record.src ?? null, record.x ?? null,\n        Object.keys(extra).length ? extra : null,\n      ];\n      while (row.length && row[row.length - 1] == null) row.pop();\n      rows.push(row); previousT = t0;\n    } else {\n      const t = v4wRoundTenths(record.t) ?? 0;\n      const known = new Set(['v','q','sq','t','e','c','s','f','l','path','src','x']);\n      const extra = {};\n      for (const [key,value] of Object.entries(record)) if (!known.has(key)) extra[key] = value;\n      const row = [\n        q - previousQ, sq - previousSq, t - previousT,\n        v4wDictIndex(eventMap,eventDict,record.e),\n        v4wDictIndex(categoryMap,categoryDict,record.c),\n        v4wDictIndex(sourceMap,sourceDict,record.s),\n        record.f ?? null, record.l ?? null, v4wDictIndex(pathMap,pathDict,record.path),\n        record.src ?? null, record.x ?? null, Object.keys(extra).length ? extra : null,\n      ];\n      while (row.length && row[row.length - 1] == null) row.pop();\n      rows.push(row); previousT = t;\n    }\n    previousQ = q; previousSq = sq;\n  }\n  return {\n    f: 'pkm-t3-records', v: 1, k: kind === 'episode' ? 'p' : 'e', rv: records[0]?.v ?? 2,\n    d: { e: eventDict, c: categoryDict, s: sourceDict, p: pathDict }, r: rows,\n  };\n}\n\nfunction v4wEncodeBundle(message) {\n  const streams = {\n    research: v4wReadJsonl(message.paths?.research),\n    episodes: v4wReadJsonl(message.paths?.episodes),\n    checkpoints: v4wReadJsonl(message.paths?.checkpoints),\n    errors: v4wReadJsonl(message.paths?.errors),\n  };\n  const args = {\n    participantId: String(message.participantId || ''),\n    sessionId: String(message.sessionId || ''),\n    environmentRef: String(message.environmentRef || ''),\n    researchSchemaVersion: String(message.researchSchemaVersion || '2.0.0'),\n    streams,\n    summary: message.summary || {},\n    session: message.session || {},\n    expectedEventCounts: message.expectedEventCounts || null,\n  };\n  const binary = v4cEncodeBundle(args);\n  const binaryCompressed = V4W_zlib.gzipSync(binary, { level: 6 });\n  const jsonBundle = {\n    f: 'pkm-t4-bundle-json', v: 1,\n    participant_id: args.participantId,\n    session_id: args.sessionId,\n    research_schema_version: args.researchSchemaVersion,\n    environment_ref: args.environmentRef,\n    streams: {\n      research: v4wCompactRecords(streams.research, 'event'),\n      episodes: v4wCompactRecords(streams.episodes, 'episode'),\n      checkpoints: v4wCompactRecords(streams.checkpoints, 'event'),\n      errors: v4wCompactRecords(streams.errors, 'event'),\n    },\n    summary: args.summary,\n    session: args.session,\n    expected_event_counts: args.expectedEventCounts,\n  };\n  const jsonCompressed = V4W_zlib.gzipSync(Buffer.from(JSON.stringify(jsonBundle), 'utf8'), { level: 6 });\n  if (binaryCompressed.length < jsonCompressed.length) {\n    return { compressed: binaryCompressed, codec: 'pkm-v4-bundle-bin1', streamCounts: Object.fromEntries(Object.entries(streams).map(([k,v]) => [k,v.length])) };\n  }\n  return { compressed: jsonCompressed, codec: 'pkm-v4-bundle-json1', streamCounts: Object.fromEntries(Object.entries(streams).map(([k,v]) => [k,v.length])) };\n}\n\nparentPort.on('message', (message) => {\n  try {\n    if (!message || !message.type) throw new Error('Unsupported worker request');\n    if (message.type === 'encode-forensic') {\n      const rawText = String(message.rawText || '');\n      const records = v4wParseJsonl(rawText);\n      const binary = v4cEncodeRecordSet(records, 'event', {\n        identity: String(message.identity || ''),\n        rawBytes: Buffer.byteLength(rawText, 'utf8'),\n      });\n      const compressed = V4W_zlib.gzipSync(binary, { level: 6 });\n      parentPort.postMessage({\n        id: message.id, ok: true, operation: 'encode-forensic', compressed,\n        rawBytes: Buffer.byteLength(rawText, 'utf8'), eventCount: records.length,\n        firstQ: records[0]?.q ?? null, lastQ: records[records.length - 1]?.q ?? null,\n      });\n      return;\n    }\n    if (message.type === 'encode-bundle') {\n      const result = v4wEncodeBundle(message);\n      parentPort.postMessage({ id: message.id, ok: true, operation: 'encode-bundle', ...result });\n      return;\n    }\n    throw new Error('Unsupported worker request');\n  } catch (error) {\n    parentPort.postMessage({ id: message?.id, ok: false, error: { name: error?.name || 'Error', message: String(error?.message || error), stack: error?.stack || null } });\n  }\n});\n";
+const { FileSystemAdapter: V4FileSystemAdapter, Notice: V4Notice } = require('obsidian');
+
+const V4_TRANSPORT_VERSION = 4;
+const V4_STATE_SCHEMA = '4.0.0';
+// Chunk-pack magic is defined by the v4 codec file.
+const V4_PACK_MAGIC = V4C_PACK_MAGIC;
+const V4_CHUNK_TARGET_BYTES = 256 * 1024;
+const V4_CHUNK_TIMER_MS = 10 * 1000;
+const V4_CHUNK_MAX_AGE_MS = 60 * 1000;
+const V4_MAX_BATCH_CHUNKS = 4;
+const V4_MAX_BATCH_COMPRESSED_BYTES = 1024 * 1024;
+const V4_RETRY_BASE_MS = 3000;
+const V4_RETRY_MAX_MS = 5 * 60 * 1000;
+const V4_WORKER_TICK_MS = 10 * 1000;
+const V4_FIRST_RETRY_MS = 1500;
+// Transport v4.1 is wire-compatible with stored v4 chunks. Only request scheduling
+// and optional multipart bundle upload are new; never recompress a queued chunk.
+const V4_MIN_PACK_BYTES = 64 * 1024;
+const V4_BUNDLE_PART_BYTES = 128 * 1024;
+const V4_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+function v4ProtocolError(message, status = 0) {
+  const error = new Error(message);
+  error.httpStatus = status;
+  error.protocol = true;
+  return error;
+}
+function v4RetryAfterMs(header) {
+  if (!header) return null;
+  const seconds = Number(header);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now();
+  return Number.isFinite(ms) && ms >= 0 ? Math.min(ms, 24 * 3600 * 1000) : null;
+}
+function v4NetworkProfile(telemetry) {
+  return telemetry.v4Network ||= { targetBytes: V4_MAX_BATCH_COMPRESSED_BYTES, successes: 0, failures: 0, throughputBps: null, lastLatencyMs: null };
+}
+function v4ObserveTransfer(telemetry, bytes, ms) {
+  const profile = v4NetworkProfile(telemetry);
+  const rate = 1000 * bytes / Math.max(ms, 1);
+  profile.throughputBps = profile.throughputBps == null ? rate : profile.throughputBps * 0.75 + rate * 0.25;
+  profile.lastLatencyMs = ms;
+  profile.successes++;
+  profile.failures = 0;
+  // Additive increase, multiplicative decrease: slow links are not flooded.
+  if (profile.throughputBps < 16 * 1024 || ms > 30000) {
+    profile.targetBytes = Math.max(V4_MIN_PACK_BYTES, Math.floor(profile.targetBytes / 2));
+  } else if (profile.successes % 3 === 0 && ms < 20000) {
+    profile.targetBytes = Math.min(V4_MAX_BATCH_COMPRESSED_BYTES, profile.targetBytes + 64 * 1024);
+  }
+}
+function v4ObserveFailure(telemetry) {
+  const profile = v4NetworkProfile(telemetry);
+  profile.failures++;
+  profile.successes = 0;
+  profile.targetBytes = Math.max(V4_MIN_PACK_BYTES, Math.floor(profile.targetBytes / 2));
+}
+function v4ClassifyError(error) {
+  const status = Number(error?.httpStatus || 0);
+  if (status === 409 && ['missing_metadata','missing_chunks','missing_chunk_file'].includes(error?.response?.json?.detail?.code)) return 'transient';
+  if (error?.protocol || [400, 403, 409, 413, 422].includes(status)) return 'blocked';
+  if (status === 401) return 'auth_blocked';
+  return 'transient';
+}
+
+IntegratedTelemetry.DEFAULT_SETTINGS.uploadChunkIntervalSeconds = 60;
+IntegratedTelemetry.DEFAULT_SETTINGS.uploadChunkTargetBytes = V4_CHUNK_TARGET_BYTES;
+IntegratedTelemetry.DEFAULT_SETTINGS.transportVersion = V4_TRANSPORT_VERSION;
+
+const V4Telemetry = IntegratedTelemetry.TelemetrySubsystem;
+const V4LegacyFlush = V4Telemetry.prototype.flush;
+const V4LegacyMigrateSettings = V4Telemetry.prototype.migrateSettings;
+
+V4Telemetry.prototype.migrateSettings = function () {
+  V4LegacyMigrateSettings.call(this);
+  // Transport tuning is application-managed. Upgrade older 15 s / 128 KiB values
+  // automatically so existing installations actually receive the v4 batching model.
+  this.settings.transportVersion = V4_TRANSPORT_VERSION;
+  this.settings.uploadChunkIntervalSeconds = 60;
+  this.settings.uploadChunkTargetBytes = V4_CHUNK_TARGET_BYTES;
+  this.settings.uploadMetadataIds = Array.isArray(this.settings.uploadMetadataIds) ? this.settings.uploadMetadataIds.slice(-16) : [];
+};
+
+function v4Json(value) {
+  return JSON.stringify(value);
+}
+
+function v4Error(error) {
+  if (error instanceof Error) {
+    return { name: error.name, message: error.message, stack: error.stack ?? null };
+  }
+  return { name: typeof error, message: String(error), stack: null };
+}
+
+function v4Sha256Buffer(buffer) {
+  return V4_crypto.createHash('sha256').update(buffer).digest('hex');
+}
+async function v4Sha256File(filename) {
+  const digest = V4_crypto.createHash('sha256');
+  for await (const chunk of V4_fs.createReadStream(filename, {highWaterMark:64*1024})) digest.update(chunk);
+  return digest.digest('hex');
+}
+
+function v4Gzip(buffer) {
+  return new Promise((resolve, reject) => {
+    V4_zlib.gzip(buffer, { level: 6 }, (error, output) => error ? reject(error) : resolve(output));
+  });
+}
+
+function v4Gunzip(buffer) {
+  return new Promise((resolve, reject) => {
+    V4_zlib.gunzip(buffer, (error, output) => error ? reject(error) : resolve(output));
+  });
+}
+
+function v4RoundTenths(value) {
+  if (value == null || !Number.isFinite(Number(value))) return null;
+  return Math.round(Number(value) * 10);
+}
+
+function v4RestoreTenths(value) {
+  return value == null ? null : Number(value) / 10;
+}
+
+function v4DictIndex(map, list, value) {
+  if (value == null) return null;
+  const key = String(value);
+  if (!map.has(key)) {
+    map.set(key, list.length);
+    list.push(value);
+  }
+  return map.get(key);
+}
+
+function v4CompactRecords(records, kind = 'event') {
+  const eventDict = [];
+  const categoryDict = [];
+  const sourceDict = [];
+  const pathDict = [];
+  const eventMap = new Map();
+  const categoryMap = new Map();
+  const sourceMap = new Map();
+  const pathMap = new Map();
+  const rows = [];
+  let previousQ = 0;
+  let previousSq = 0;
+  let previousT = 0;
+
+  for (const record of records) {
+    const q = Number(record.q) || 0;
+    const sq = Number(record.sq) || 0;
+    if (kind === 'episode' || record.t0 != null) {
+      const t0 = v4RoundTenths(record.t0) ?? 0;
+      const t1 = v4RoundTenths(record.t1) ?? t0;
+      const dur = v4RoundTenths(record.dur) ?? Math.max(0, t1 - t0);
+      const known = new Set(['v', 'q', 'sq', 't0', 't1', 'dur', 'e', 'f', 'path', 'src', 'x']);
+      const extra = {};
+      for (const [key, value] of Object.entries(record)) if (!known.has(key)) extra[key] = value;
+      const row = [
+        q - previousQ,
+        sq - previousSq,
+        t0 - previousT,
+        t1 - t0,
+        dur,
+        v4DictIndex(eventMap, eventDict, record.e),
+        record.f ?? null,
+        v4DictIndex(pathMap, pathDict, record.path),
+        record.src ?? null,
+        record.x ?? null,
+        Object.keys(extra).length ? extra : null,
+      ];
+      while (row.length && row[row.length - 1] == null) row.pop();
+      rows.push(row);
+      previousT = t0;
+    } else {
+      const t = v4RoundTenths(record.t) ?? 0;
+      const known = new Set(['v', 'q', 'sq', 't', 'e', 'c', 's', 'f', 'l', 'path', 'src', 'x']);
+      const extra = {};
+      for (const [key, value] of Object.entries(record)) if (!known.has(key)) extra[key] = value;
+      const row = [
+        q - previousQ,
+        sq - previousSq,
+        t - previousT,
+        v4DictIndex(eventMap, eventDict, record.e),
+        v4DictIndex(categoryMap, categoryDict, record.c),
+        v4DictIndex(sourceMap, sourceDict, record.s),
+        record.f ?? null,
+        record.l ?? null,
+        v4DictIndex(pathMap, pathDict, record.path),
+        record.src ?? null,
+        record.x ?? null,
+        Object.keys(extra).length ? extra : null,
+      ];
+      while (row.length && row[row.length - 1] == null) row.pop();
+      rows.push(row);
+      previousT = t;
+    }
+    previousQ = q;
+    previousSq = sq;
+  }
+
+  return {
+    f: 'pkm-t3-records',
+    v: 1,
+    k: kind === 'episode' ? 'p' : 'e',
+    rv: records[0]?.v ?? 2,
+    d: { e: eventDict, c: categoryDict, s: sourceDict, p: pathDict },
+    r: rows,
+  };
+}
+
+function v4ParseJsonl(text) {
+  const records = [];
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    records.push(JSON.parse(line));
+  }
+  return records;
+}
+
+function v4CountByEvent(records) {
+  const counts = {};
+  for (const record of records) {
+    const key = String(record?.e ?? 'unknown');
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
+}
+
+function v4SplitJsonlByBytes(text, targetBytes) {
+  const output = [];
+  let lines = [];
+  let bytes = 0;
+  for (const rawLine of String(text ?? '').split(/(?<=\n)/)) {
+    if (!rawLine) continue;
+    const lineBytes = Buffer.byteLength(rawLine, 'utf8');
+    if (lines.length && bytes + lineBytes > targetBytes) {
+      output.push(lines.join(''));
+      lines = [];
+      bytes = 0;
+    }
+    lines.push(rawLine);
+    bytes += lineBytes;
+  }
+  if (lines.length) output.push(lines.join(''));
+  return output.filter((item) => item.trim().length > 0);
+}
+
+function v4BackoffMs(failures) {
+  const exponent = Math.max(0, Math.min(8, Number(failures) || 0));
+  const base = Math.min(V4_RETRY_MAX_MS, V4_RETRY_BASE_MS * (2 ** exponent));
+  const jitter = 0.8 + Math.random() * 0.4;
+  return Math.round(base * jitter);
+}
+
+V4Telemetry.prototype.v4Adapter = function () {
+  const adapter = this.app.vault.adapter;
+  if (!(adapter instanceof V4FileSystemAdapter)) {
+    throw new Error('Telemetry transport v4 requires Obsidian Desktop with FileSystemAdapter.');
+  }
+  return adapter;
+};
+
+V4Telemetry.prototype.v4FullPath = function (relativePath) {
+  return V4_path.join(this.v4Adapter().getBasePath(), relativePath);
+};
+
+V4Telemetry.prototype.v4TransportRoot = function () {
+  return `${this.logRoot}/.transport-v4`;
+};
+
+V4Telemetry.prototype.v4SessionDir = function (sessionId) {
+  return `${this.v4TransportRoot()}/${sessionId}`;
+};
+
+V4Telemetry.prototype.v4StatePath = function (sessionId) {
+  return `${this.v4SessionDir(sessionId)}/state.json`;
+};
+
+V4Telemetry.prototype.v4PendingPath = function (sessionId) {
+  return `${this.v4SessionDir(sessionId)}/forensic.pending.jsonl`;
+};
+
+V4Telemetry.prototype.v4RawDir = function (sessionId) {
+  return `${this.v4SessionDir(sessionId)}/raw`;
+};
+
+V4Telemetry.prototype.v4ChunkDir = function (sessionId) {
+  return `${this.v4SessionDir(sessionId)}/chunks`;
+};
+
+V4Telemetry.prototype.v4BundlePath = function (sessionId) {
+  return `${this.v4SessionDir(sessionId)}/final-bundle.pkm4.gz`;
+};
+
+V4Telemetry.prototype.v4LocalForensicArchivePath = function (sessionId) {
+  return `${this.v4SessionDir(sessionId)}/forensic-archive.pkm4pack`;
+};
+
+V4Telemetry.prototype.v4LocalStorageManifestPath = function (sessionId) {
+  return `${this.v4SessionDir(sessionId)}/local-storage.json`;
+};
+
+V4Telemetry.prototype.v4MetadataDir = function () {
+  return `${this.v4TransportRoot()}/_metadata`;
+};
+
+V4Telemetry.prototype.v4EnsureDir = async function (relativePath) {
+  await V4_fs.promises.mkdir(this.v4FullPath(relativePath), { recursive: true });
+};
+
+V4Telemetry.prototype.v4AtomicWriteJson = async function (relativePath, value) {
+  const full = this.v4FullPath(relativePath);
+  await V4_fs.promises.mkdir(V4_path.dirname(full), { recursive: true });
+  const temp = `${full}.${process.pid}.${Date.now()}.tmp`;
+  await V4_fs.promises.writeFile(temp, JSON.stringify(value), 'utf8');
+  await V4_fs.promises.rename(temp, full);
+};
+
+V4Telemetry.prototype.v4ReadState = async function (sessionId, participantId = this.settings.participantId) {
+  const full = this.v4FullPath(this.v4StatePath(sessionId));
+  try {
+    return JSON.parse(await V4_fs.promises.readFile(full, 'utf8'));
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+    return {
+      schema_version: V4_STATE_SCHEMA,
+      transport_version: V4_TRANSPORT_VERSION,
+      participant_id: participantId,
+      session_id: sessionId,
+      status: 'open',
+      session_closed: false,
+      next_chunk_id: 1,
+      chunks: [],
+      bundle: null,
+      metadata: null,
+      attempt_count: 0,
+      failure_count: 0,
+      next_retry_at_ms: 0,
+      blocked_reason: null,
+      last_attempt_utc: null,
+      uploaded_at_utc: null,
+      last_error: null,
+    };
+  }
+};
+
+V4Telemetry.prototype.v4WriteState = async function (state) {
+  state.updated_at_utc = new Date().toISOString();
+  await this.v4AtomicWriteJson(this.v4StatePath(state.session_id), state);
+};
+
+V4Telemetry.prototype.v4WithSpoolLock = function (task) {
+  this.v4SpoolChain ||= Promise.resolve();
+  const run = this.v4SpoolChain.catch(() => {}).then(task);
+  this.v4SpoolChain = run.catch(() => {});
+  return run;
+};
+
+V4Telemetry.prototype.v4InitializeSession = async function (sessionId, participantId) {
+  await this.v4EnsureDir(this.v4SessionDir(sessionId));
+  await this.v4EnsureDir(this.v4RawDir(sessionId));
+  await this.v4EnsureDir(this.v4ChunkDir(sessionId));
+  const state = await this.v4ReadState(sessionId, participantId);
+  if (!state.created_at_utc) state.created_at_utc = new Date().toISOString();
+  state.participant_id ||= participantId;
+  state.session_id = sessionId;
+  await this.v4WriteState(state);
+  return state;
+};
+
+V4Telemetry.prototype.createLiveUploadState = function (sessionId, participantId) {
+  // Only tiny identifiers live in RAM. The actual queue is always disk-backed.
+  return { sessionId, participantId };
+};
+
+V4Telemetry.prototype.v4StageForensicContent = async function (content) {
+  if (!content || !this.sessionId || !this.settings.uploadEnabled || !this.host.hasTelemetryConsent?.()) return;
+  const sessionId = this.sessionId;
+  const participantId = this.settings.participantId;
+  const bytes = Buffer.byteLength(content, 'utf8');
+  await this.v4WithSpoolLock(async () => {
+    await this.v4InitializeSession(sessionId, participantId);
+    const pendingFull = this.v4FullPath(this.v4PendingPath(sessionId));
+    await V4_fs.promises.appendFile(pendingFull, content, 'utf8');
+    if (!(this.v4PendingBytes > 0)) this.v4PendingSinceMs = Date.now();
+    this.v4PendingBytes = (this.v4PendingBytes ?? 0) + bytes;
+  });
+  if ((this.v4PendingBytes ?? 0) >= Math.max(64 * 1024, Number(this.settings.uploadChunkTargetBytes) || V4_CHUNK_TARGET_BYTES)) {
+    void this.v4SealPending(sessionId, participantId, 'size');
+  }
+};
+
+V4Telemetry.prototype.stageLiveForensicUpload = function (content) {
+  // Compatibility shim. v4 flush awaits v4StageForensicContent directly.
+  void this.v4StageForensicContent(content).catch((error) => {
+    console.error('[Telemetry v4] Failed to stage forensic content.', error);
+  });
+};
+
+
+V4Telemetry.prototype.v4RejectCodecWorkerPending = function (error) {
+  const pending = this.v4CodecWorkerPending;
+  this.v4CodecWorkerPending = new Map();
+  if (!pending) return;
+  for (const item of pending.values()) item.reject(error);
+};
+
+V4Telemetry.prototype.v4EnsureCodecWorker = async function () {
+  if (this.v4CodecWorker) return this.v4CodecWorker;
+  const pluginDir = this.v4FullPath(`${this.app.vault.configDir}/plugins/${this.manifest.id}`);
+  const workerPath = V4_path.join(pluginDir, 'telemetry-v4-worker.js');
+  let worker;
+  try {
+    await V4_fs.promises.access(workerPath);
+    worker = new V4Worker(workerPath);
+    this.v4CodecWorkerMode = 'file';
+  } catch (fileError) {
+    if (!V4_INLINE_WORKER_SOURCE) throw fileError;
+    worker = new V4Worker(V4_INLINE_WORKER_SOURCE, { eval: true });
+    this.v4CodecWorkerMode = 'inline';
+  }
+  this.v4CodecWorkerPending ||= new Map();
+  worker.on('message', (message) => {
+    const item = this.v4CodecWorkerPending?.get(message?.id);
+    if (!item) return;
+    this.v4CodecWorkerPending.delete(message.id);
+    if (!message?.ok) {
+      const error = new Error(message?.error?.message || 'Telemetry v4 worker failed.');
+      if (message?.error?.stack) error.stack = message.error.stack;
+      item.reject(error);
+      return;
+    }
+    item.resolve({
+      ...message,
+      compressed: message.compressed != null ? Buffer.from(message.compressed) : null,
+      rawBytes: Number(message.rawBytes) || 0,
+      eventCount: Number(message.eventCount) || 0,
+      firstQ: message.firstQ ?? null,
+      lastQ: message.lastQ ?? null,
+      offThread: true,
+    });
+  });
+  const reset = (error) => {
+    if (this.v4CodecWorker === worker) this.v4CodecWorker = null;
+    this.v4RejectCodecWorkerPending(error instanceof Error ? error : new Error(String(error)));
+  };
+  worker.on('error', reset);
+  worker.on('exit', (code) => {
+    if (code !== 0) reset(new Error(`Telemetry v4 worker exited with code ${code}.`));
+    else if (this.v4CodecWorker === worker) this.v4CodecWorker = null;
+  });
+  this.v4CodecWorker = worker;
+  return worker;
+};
+
+V4Telemetry.prototype.v4EncodeForensicPiece = async function (rawText, identity) {
+  const rawBytes = Buffer.byteLength(rawText, 'utf8');
+  try {
+    const worker = await this.v4EnsureCodecWorker();
+    const id = (this.v4CodecWorkerSeq = (Number(this.v4CodecWorkerSeq) || 0) + 1);
+    return await new Promise((resolve, reject) => {
+      this.v4CodecWorkerPending.set(id, { resolve, reject });
+      worker.postMessage({ type: 'encode-forensic', id, rawText, identity });
+    });
+  } catch (workerError) {
+    // Worker failures must never lose data. The durable raw sealing file remains
+    // until this function succeeds. Synchronous fallback is only a compatibility
+    // path for unusual desktop runtimes where worker_threads is unavailable.
+    const records = v4ParseJsonl(rawText);
+    const binary = v4cEncodeRecordSet(records, 'event', { identity, rawBytes });
+    const compressed = await v4Gzip(binary);
+    return {
+      compressed,
+      rawBytes,
+      eventCount: records.length,
+      firstQ: records[0]?.q ?? null,
+      lastQ: records[records.length - 1]?.q ?? null,
+      offThread: false,
+      workerError: v4Error(workerError),
+    };
+  }
+};
+
+V4Telemetry.prototype.v4EncodeBundleInWorker = async function ({ participantId, sessionId, environmentRef, researchSchemaVersion, paths, summary, session, expectedEventCounts }) {
+  const worker = await this.v4EnsureCodecWorker();
+  const id = (this.v4CodecWorkerSeq = (Number(this.v4CodecWorkerSeq) || 0) + 1);
+  return await new Promise((resolve, reject) => {
+    this.v4CodecWorkerPending.set(id, { resolve, reject });
+    worker.postMessage({
+      type: 'encode-bundle', id, participantId, sessionId, environmentRef,
+      researchSchemaVersion, paths, summary, session, expectedEventCounts,
+    });
+  });
+};
+
+V4Telemetry.prototype.v4EncodeAndStoreRaw = async function (sessionId, participantId, rawText, requestedChunkId = null) {
+  if (!rawText?.trim()) return [];
+  const targetBytes = Math.max(64 * 1024, Number(this.settings.uploadChunkTargetBytes) || V4_CHUNK_TARGET_BYTES);
+  const pieces = v4SplitJsonlByBytes(rawText, targetBytes);
+  const created = [];
+
+  for (const piece of pieces) {
+    const state = await this.v4ReadState(sessionId, participantId);
+    let numericId;
+    if (requestedChunkId != null && pieces.length === 1) numericId = Number(requestedChunkId);
+    else numericId = Number(state.next_chunk_id) || 1;
+    const chunkId = String(numericId).padStart(8, '0');
+    state.next_chunk_id = Math.max(Number(state.next_chunk_id) || 1, numericId + 1);
+
+    // v4: binary record set before gzip. Heavy dictionary construction and
+    // gzip run in telemetry-v4-worker.js, off the Obsidian UI thread.
+    const encoded = await this.v4EncodeForensicPiece(piece, `${participantId}\0${sessionId}\0${chunkId}`);
+    const compressed = encoded.compressed;
+    const sha256 = v4Sha256Buffer(compressed);
+    const relative = `${this.v4ChunkDir(sessionId)}/${chunkId}.pkt4.gz`;
+    const full = this.v4FullPath(relative);
+    await V4_fs.promises.mkdir(V4_path.dirname(full), { recursive: true });
+    const temp = `${full}.${Date.now()}.tmp`;
+    await V4_fs.promises.writeFile(temp, compressed);
+    await V4_fs.promises.rename(temp, full);
+
+    const existing = (state.chunks ?? []).find((item) => item.id === chunkId);
+    const metadata = {
+      id: chunkId,
+      file: V4_path.basename(relative),
+      sha256,
+      bytes: compressed.length,
+      raw_bytes: encoded.rawBytes,
+      event_count: encoded.eventCount,
+      first_q: encoded.firstQ,
+      last_q: encoded.lastQ,
+      acked: existing?.acked === true,
+      codec: 'pkm-v4-bin1',
+    };
+    state.chunks = (state.chunks ?? []).filter((item) => item.id !== chunkId);
+    state.chunks.push(metadata);
+    state.chunks.sort((a, b) => Number(a.id) - Number(b.id));
+    await this.v4WriteState(state);
+    created.push(metadata);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return created;
+};
+
+V4Telemetry.prototype.v4SealPending = function (sessionId, participantId, _reason = 'interval') {
+  this.v4SealPromise ||= Promise.resolve();
+  const task = this.v4SealPromise.catch(() => {}).then(async () => {
+    let rawFull = null;
+    let rawText = '';
+    await this.v4WithSpoolLock(async () => {
+      await this.v4InitializeSession(sessionId, participantId);
+      const pendingFull = this.v4FullPath(this.v4PendingPath(sessionId));
+      try {
+        const stat = await V4_fs.promises.stat(pendingFull);
+        if (!stat.size) return;
+      } catch (error) {
+        if (error?.code === 'ENOENT') return;
+        throw error;
+      }
+      const rawName = `sealing-${Date.now()}-${V4_crypto.randomBytes(3).toString('hex')}.jsonl`;
+      rawFull = this.v4FullPath(`${this.v4RawDir(sessionId)}/${rawName}`);
+      await V4_fs.promises.rename(pendingFull, rawFull);
+      this.v4PendingBytes = 0;
+      this.v4PendingSinceMs = null;
+    });
+    if (!rawFull) return [];
+    try {
+      rawText = await V4_fs.promises.readFile(rawFull, 'utf8');
+      const created = await this.v4EncodeAndStoreRaw(sessionId, participantId, rawText);
+      await V4_fs.promises.unlink(rawFull).catch(() => {});
+      if (created.length) this.v4KickTransportWorker();
+      return created;
+    } catch (error) {
+      // Keep the raw sealing file. Startup recovery will retry compression.
+      console.error('[Telemetry v4] Failed to seal forensic spool; durable raw file retained.', error);
+      throw error;
+    }
+  });
+  this.v4SealPromise = task;
+  return task;
+};
+
+V4Telemetry.prototype.queueLiveForensicChunk = function (state, reason = 'interval') {
+  if (!state?.sessionId) return Promise.resolve();
+  return this.v4SealPending(state.sessionId, state.participantId, reason);
+};
+
+V4Telemetry.prototype.v4RecoverRawFiles = async function (sessionId, participantId) {
+  await this.v4InitializeSession(sessionId, participantId);
+  const rawDir = this.v4FullPath(this.v4RawDir(sessionId));
+  let names = [];
+  try { names = await V4_fs.promises.readdir(rawDir); } catch (_error) { names = []; }
+  for (const name of names.filter((item) => item.endsWith('.jsonl')).sort()) {
+    const full = V4_path.join(rawDir, name);
+    const rawText = await V4_fs.promises.readFile(full, 'utf8');
+    await this.v4EncodeAndStoreRaw(sessionId, participantId, rawText);
+    await V4_fs.promises.unlink(full).catch(() => {});
+  }
+};
+
+V4Telemetry.prototype.v4RecoverChunkMetadata = async function (sessionId, participantId) {
+  const state = await this.v4ReadState(sessionId, participantId);
+  const known = new Map((state.chunks ?? []).map((item) => [item.id, item]));
+  const dir = this.v4FullPath(this.v4ChunkDir(sessionId));
+  let names = [];
+  try { names = await V4_fs.promises.readdir(dir); } catch (_error) { names = []; }
+  let changed = false;
+  for (const name of names.filter((item) => /^\d{8}\.pkt4\.gz$/.test(item)).sort()) {
+    const id = name.slice(0, 8);
+    if (known.has(id)) continue;
+    const compressed = await V4_fs.promises.readFile(V4_path.join(dir, name));
+    const binary = await v4Gunzip(compressed);
+    let inspected;
+    try {
+      inspected = v4cInspectRecordSet(binary, { identity: `${participantId}\0${sessionId}\0${id}` });
+    } catch (_error) { continue; }
+    const meta = {
+      id,
+      file: name,
+      sha256: v4Sha256Buffer(compressed),
+      bytes: compressed.length,
+      raw_bytes: inspected.rawBytes,
+      event_count: inspected.eventCount,
+      first_q: inspected.firstQ,
+      last_q: inspected.lastQ,
+      acked: false,
+      codec: 'pkm-v4-bin1',
+    };
+    state.chunks.push(meta);
+    state.next_chunk_id = Math.max(Number(state.next_chunk_id) || 1, Number(id) + 1);
+    changed = true;
+  }
+  if (changed) {
+    state.chunks.sort((a, b) => Number(a.id) - Number(b.id));
+    await this.v4WriteState(state);
+  }
+  return state;
+};
+
+V4Telemetry.prototype.v4MaxStagedQ = async function (sessionId, participantId) {
+  let state = await this.v4RecoverChunkMetadata(sessionId, participantId);
+  let maxQ = 0;
+  for (const chunk of state.chunks ?? []) maxQ = Math.max(maxQ, Number(chunk.last_q) || 0);
+  const pendingFull = this.v4FullPath(this.v4PendingPath(sessionId));
+  try {
+    const text = await V4_fs.promises.readFile(pendingFull, 'utf8');
+    for (const line of text.trim().split(/\r?\n/)) {
+      if (!line) continue;
+      const record = JSON.parse(line);
+      maxQ = Math.max(maxQ, Number(record.q) || 0);
+    }
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
+  return maxQ;
+};
+
+V4Telemetry.prototype.v4RecoverFromCanonicalForensic = async function (sessionId, participantId) {
+  const maxStagedQ = await this.v4MaxStagedQ(sessionId, participantId);
+  const adapter = this.v4Adapter();
+  const plainRelative = this.streamPath('forensic', sessionId);
+  const gzipRelative = `${plainRelative}.gz`;
+  let full = null;
+  let source = null;
+  if (await adapter.exists(plainRelative)) {
+    full = this.v4FullPath(plainRelative);
+    source = V4_fs.createReadStream(full, { encoding: 'utf8' });
+  } else if (await adapter.exists(gzipRelative)) {
+    full = this.v4FullPath(gzipRelative);
+    source = V4_fs.createReadStream(full).pipe(V4_zlib.createGunzip()).setEncoding('utf8');
+  } else {
+    return 0;
+  }
+  const rl = V4_readline.createInterface({ input: source, crlfDelay: Infinity });
+  let recovered = '';
+  let recoveredBytes = 0;
+  let recoveredRecords = 0;
+  for await (const line of rl) {
+    if (!line.trim()) continue;
+    let record;
+    try { record = JSON.parse(line); } catch (_error) { continue; }
+    if ((Number(record.q) || 0) <= maxStagedQ) continue;
+    const out = `${line}\n`;
+    recovered += out;
+    recoveredBytes += Buffer.byteLength(out, 'utf8');
+    recoveredRecords += 1;
+    if (recoveredBytes >= V4_CHUNK_TARGET_BYTES) {
+      await this.v4WithSpoolLock(async () => {
+        await V4_fs.promises.appendFile(this.v4FullPath(this.v4PendingPath(sessionId)), recovered, 'utf8');
+      });
+      recovered = '';
+      recoveredBytes = 0;
+    }
+  }
+  if (recovered) {
+    await this.v4WithSpoolLock(async () => {
+      await V4_fs.promises.appendFile(this.v4FullPath(this.v4PendingPath(sessionId)), recovered, 'utf8');
+    });
+  }
+  return recoveredRecords;
+};
+
+V4Telemetry.prototype.v4RecoverSession = async function (sessionId, participantId) {
+  await this.v4InitializeSession(sessionId, participantId);
+  // Never race startup/retry recovery with a compression already in flight.
+  if (this.v4SealPromise) await this.v4SealPromise.catch(() => {});
+  await this.v4RecoverRawFiles(sessionId, participantId);
+  const state = await this.v4ReadState(sessionId, participantId);
+  // Canonical-gap recovery is only needed for a closed/crashed session. Doing it
+  // against the currently active session could race a fresh flush and duplicate q's.
+  const isCurrentOpenSession = this.isLogging && this.sessionId === sessionId && !state.session_closed;
+  if (!isCurrentOpenSession) {
+    await this.v4RecoverFromCanonicalForensic(sessionId, participantId);
+    await this.v4SealPending(sessionId, participantId, 'recovery');
+  }
+  return await this.v4ReadState(sessionId, participantId);
+};
+
+V4Telemetry.prototype.v4ReadJsonIfExists = async function (relativePath) {
+  const adapter = this.v4Adapter();
+  if (!(await adapter.exists(relativePath))) return null;
+  return JSON.parse(await V4_fs.promises.readFile(this.v4FullPath(relativePath), 'utf8'));
+};
+
+V4Telemetry.prototype.v4ReadJsonlIfExists = async function (relativePath) {
+  const adapter = this.v4Adapter();
+  if (!(await adapter.exists(relativePath))) return [];
+  return v4ParseJsonl(await V4_fs.promises.readFile(this.v4FullPath(relativePath), 'utf8'));
+};
+
+V4Telemetry.prototype.v4RecoverInterruptedSession = async function (sessionId, state) {
+  if (state.session_closed) return state;
+  if (this.isLogging && this.sessionId === sessionId) return state;
+
+  const session = await this.v4ReadJsonIfExists(this.sessionPath(sessionId));
+  if (!session) return state;
+  if (session.status === 'completed' || session.status === 'interrupted') {
+    state.session_closed = true;
+    state.status = state.status === 'uploaded' ? 'uploaded' : 'pending';
+    state.next_retry_at_ms = 0;
+    await this.v4WriteState(state);
+    return state;
+  }
+
+  const streamNames = ['forensic', 'research', 'episodes', 'checkpoints', 'errors'];
+  const recordsByStream = {};
+  let maxT = 0;
+  for (const stream of streamNames) {
+    const relative = this.streamPath(stream, sessionId);
+    let records = [];
+    try {
+      records = await this.v4ReadJsonlIfExists(relative);
+    } catch (_error) {
+      records = [];
+    }
+    recordsByStream[stream] = records;
+    for (const record of records) {
+      if (record.t != null) maxT = Math.max(maxT, Number(record.t) || 0);
+      if (record.t1 != null) maxT = Math.max(maxT, Number(record.t1) || 0);
+    }
+  }
+
+  const eventCounts = {};
+  for (const stream of streamNames) eventCounts[stream] = v4CountByEvent(recordsByStream[stream]);
+  const startedMs = Date.parse(session.started_at_utc || '') || Date.now();
+  const endedUtc = new Date(startedMs + maxT).toISOString();
+  const reason = 'unclean_shutdown_recovery';
+  const recoveredSession = {
+    ...session,
+    status: 'interrupted',
+    ended_at_utc: endedUtc,
+    duration_ms: maxT,
+    reason,
+    event_counts: eventCounts,
+    recovered_after_unclean_shutdown: true,
+  };
+  await this.v4AtomicWriteJson(this.sessionPath(sessionId), recoveredSession);
+
+  const existingSummary = await this.v4ReadJsonIfExists(this.summaryPath(sessionId));
+  if (!existingSummary) {
+    const summary = {
+      schema_version: session.schema_version ?? '2.0.0',
+      participant_id: state.participant_id,
+      session_id: sessionId,
+      start_utc: session.started_at_utc ?? null,
+      end_utc: endedUtc,
+      duration_ms: maxT,
+      reason,
+      event_counts: eventCounts,
+      metrics: {
+        recovered_after_unclean_shutdown: true,
+        active_ms: null,
+        idle_ms: null,
+        window_blur_ms: null,
+        inserted_chars: null,
+        deleted_chars: null,
+        edit_operations: null,
+        notes_opened: null,
+        unique_notes_opened: null,
+        links_added: null,
+        links_removed: null,
+        files_created: null,
+        files_deleted: null,
+        files_renamed_or_moved: null,
+        active_ratio: null,
+      },
+      graph_start: null,
+      graph_end: null,
+      graph_change: null,
+      file_dictionary: session.file_dictionary ?? {},
+    };
+    await this.v4AtomicWriteJson(this.summaryPath(sessionId), summary);
+  }
+
+  await this.writeUploadStatus(sessionId, {
+    participant_id: state.participant_id,
+    server_url: this.settings.uploadServerUrl,
+    status: 'pending',
+    last_attempt_utc: null,
+    last_error: null,
+  }).catch(() => {});
+  state.session_closed = true;
+  state.status = 'pending';
+  state.next_retry_at_ms = 0;
+  state.recovered_after_unclean_shutdown = true;
+  await this.v4WriteState(state);
+  return state;
+};
+
+V4Telemetry.prototype.v4PrepareMetadata = async function (environment) {
+  const raw = Buffer.from(JSON.stringify(environment ?? {}), 'utf8');
+  const id = v4Sha256Buffer(raw);
+  const relative = `${this.v4MetadataDir()}/${id}.json.gz`;
+  const full = this.v4FullPath(relative);
+  try {
+    await V4_fs.promises.access(full);
+  } catch (_error) {
+    await V4_fs.promises.mkdir(V4_path.dirname(full), { recursive: true });
+    const compressed = await v4Gzip(raw);
+    const temp = `${full}.${Date.now()}.tmp`;
+    await V4_fs.promises.writeFile(temp, compressed);
+    await V4_fs.promises.rename(temp, full);
+  }
+  const stat = await V4_fs.promises.stat(full);
+  const compressed = await V4_fs.promises.readFile(full);
+  return { id, relative, bytes: stat.size, sha256: v4Sha256Buffer(compressed) };
+};
+
+V4Telemetry.prototype.v4BuildFinalBundle = async function (sessionId, participantId) {
+  const bundleRelative = this.v4BundlePath(sessionId);
+  const bundleFull = this.v4FullPath(bundleRelative);
+  const existingState = await this.v4ReadState(sessionId, participantId);
+  if (existingState.bundle?.sha256) {
+    try {
+      const bytes = await V4_fs.promises.readFile(bundleFull);
+      if (v4Sha256Buffer(bytes) === existingState.bundle.sha256) return existingState;
+    } catch (_error) { /* rebuild */ }
+  }
+
+  const summary = await this.v4ReadJsonIfExists(this.summaryPath(sessionId));
+  const session = await this.v4ReadJsonIfExists(this.sessionPath(sessionId));
+  if (!summary || !session) throw new Error(`Session ${sessionId} is not finalized locally yet.`);
+
+  const environment = session.environment ?? {};
+  const metadata = await this.v4PrepareMetadata(environment);
+  const sessionTransport = { ...session };
+  delete sessionTransport.environment;
+  sessionTransport.environment_ref = metadata.id;
+  const expectedEventCounts = session.event_counts ?? summary.event_counts ?? null;
+
+  const adapter = this.v4Adapter();
+  const toFullIfExists = async (relative) => (await adapter.exists(relative)) ? this.v4FullPath(relative) : null;
+  const paths = {
+    research: await toFullIfExists(this.streamPath('research', sessionId)),
+    episodes: await toFullIfExists(this.streamPath('episodes', sessionId)),
+    checkpoints: await toFullIfExists(this.streamPath('checkpoints', sessionId)),
+    errors: await toFullIfExists(this.streamPath('errors', sessionId)),
+  };
+
+  // All semantic JSONL parsing, dictionary construction, binary serialization and
+  // gzip happen in the codec worker. The UI thread only performs small state/file IO.
+  let encoded;
+  try {
+    encoded = await this.v4EncodeBundleInWorker({
+      participantId, sessionId, environmentRef: metadata.id,
+      researchSchemaVersion: session.schema_version ?? '2.0.0',
+      paths, summary, session: sessionTransport, expectedEventCounts,
+    });
+  } catch (workerError) {
+    // Rare compatibility fallback. The durable canonical files remain untouched.
+    const research = await this.v4ReadJsonlIfExists(this.streamPath('research', sessionId));
+    const episodes = await this.v4ReadJsonlIfExists(this.streamPath('episodes', sessionId));
+    const checkpoints = await this.v4ReadJsonlIfExists(this.streamPath('checkpoints', sessionId));
+    const errors = await this.v4ReadJsonlIfExists(this.streamPath('errors', sessionId));
+    const binary = v4cEncodeBundle({
+      participantId, sessionId, environmentRef: metadata.id,
+      researchSchemaVersion: session.schema_version ?? '2.0.0',
+      streams: { research, episodes, checkpoints, errors }, summary,
+      session: sessionTransport, expectedEventCounts,
+    });
+    const binaryCompressed = await v4Gzip(binary);
+    const jsonBundle = {
+      f: 'pkm-t4-bundle-json', v: 1,
+      participant_id: participantId, session_id: sessionId,
+      research_schema_version: session.schema_version ?? '2.0.0',
+      environment_ref: metadata.id,
+      streams: {
+        research: v4CompactRecords(research, 'event'),
+        episodes: v4CompactRecords(episodes, 'episode'),
+        checkpoints: v4CompactRecords(checkpoints, 'event'),
+        errors: v4CompactRecords(errors, 'event'),
+      },
+      summary, session: sessionTransport, expected_event_counts: expectedEventCounts,
+    };
+    const jsonCompressed = await v4Gzip(Buffer.from(JSON.stringify(jsonBundle), 'utf8'));
+    encoded = binaryCompressed.length < jsonCompressed.length
+      ? { compressed: binaryCompressed, codec: 'pkm-v4-bundle-bin1', offThread: false, workerError: v4Error(workerError) }
+      : { compressed: jsonCompressed, codec: 'pkm-v4-bundle-json1', offThread: false, workerError: v4Error(workerError) };
+  }
+
+  const compressed = encoded.compressed;
+  if (!Buffer.isBuffer(compressed) || !compressed.length) throw new Error('Telemetry v4 bundle encoder returned an empty payload.');
+  const bundleCodec = encoded.codec || 'pkm-v4-bundle-bin1';
+  const sha256 = v4Sha256Buffer(compressed);
+  await V4_fs.promises.mkdir(V4_path.dirname(bundleFull), { recursive: true });
+  const temp = `${bundleFull}.${Date.now()}.tmp`;
+  await V4_fs.promises.writeFile(temp, compressed);
+  await V4_fs.promises.rename(temp, bundleFull);
+
+  const state = await this.v4ReadState(sessionId, participantId);
+  state.bundle = {
+    file: V4_path.basename(bundleRelative), sha256, bytes: compressed.length,
+    acked: false, codec: bundleCodec, encoded_off_thread: encoded.offThread !== false,
+  };
+  state.metadata = {
+    id: metadata.id, file: V4_path.basename(metadata.relative),
+    sha256: metadata.sha256, bytes: metadata.bytes, acked: false,
+  };
+  await this.v4WriteState(state);
+  return state;
+};
+
+V4Telemetry.prototype.v4NormalizeUrl = function (pathname) {
+  const base = this.normalizeUploadUrl();
+  base.pathname = pathname;
+  base.search = '';
+  return base;
+};
+
+V4Telemetry.prototype.v4GetAgent = function (url) {
+  if (url.protocol === 'https:') {
+    this.v4HttpsAgent ||= new V4_https.Agent({ keepAlive: true, maxSockets: 2, maxFreeSockets: 1 });
+    return this.v4HttpsAgent;
+  }
+  this.v4HttpAgent ||= new V4_http.Agent({ keepAlive: true, maxSockets: 2, maxFreeSockets: 1 });
+  return this.v4HttpAgent;
+};
+
+V4Telemetry.prototype.v4Request = async function (url, { method = 'POST', headers = {}, body = null } = {}) {
+  if (!this.host.hasTelemetryConsent?.() || this.unloaded) throw new Error('Research consent is inactive.');
+  const token = await this.ensureUploadCredential();
+  if (!this.host.hasTelemetryConsent?.() || this.unloaded) throw new Error('Research consent was revoked.');
+  const transport = url.protocol === 'https:' ? V4_https : V4_http;
+  const bodyBuffer = body == null ? null : Buffer.isBuffer(body) ? body : Buffer.from(body);
+  const started = Date.now();
+  return await new Promise((resolve, reject) => {
+    const request = transport.request(url, {
+      method, agent: this.v4GetAgent(url),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'User-Agent': `School-Research-Recorder/${this.manifest.version}`,
+        ...(bodyBuffer ? { 'Content-Length': String(bodyBuffer.length) } : {}), ...headers,
+      },
+    }, (response) => {
+      const chunks = []; let total = 0; let oversized = false;
+      response.on('data', (chunk) => {
+        total += chunk.length;
+        if (total > V4_MAX_RESPONSE_BYTES) { oversized = true; request.destroy(v4ProtocolError('Server response exceeds safe size.')); }
+        else chunks.push(chunk);
+      });
+      response.on('end', () => {
+        if (oversized) return;
+        const responseBody = Buffer.concat(chunks).toString('utf8');
+        let parsed = null;
+        try { parsed = responseBody ? JSON.parse(responseBody) : null; } catch (_error) { parsed = null; }
+        const result = { status: response.statusCode ?? 0, body: responseBody, json: parsed, headers: response.headers, durationMs: Date.now() - started };
+        if (result.status >= 200 && result.status < 300) resolve(result);
+        else {
+          const error = new Error(`Telemetry HTTP ${result.status}: ${responseBody.slice(0, 1200)}`);
+          error.httpStatus = result.status; error.response = result;
+          error.retryAfterMs = v4RetryAfterMs(response.headers['retry-after']);
+          reject(error);
+        }
+      });
+      response.on('error', reject);
+    });
+    this.activeUploadRequests?.add(request);
+    request.on('close', () => this.activeUploadRequests?.delete(request));
+    request.on('error', reject);
+    const profile = v4NetworkProfile(this);
+    const sizeMs = bodyBuffer && profile.throughputBps ? Math.ceil(bodyBuffer.length / Math.max(1024, profile.throughputBps) * 2500) : 0;
+    const timeout = Math.min(10 * 60 * 1000, Math.max(15000, (Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, sizeMs));
+    request.setTimeout(timeout, () => request.destroy(new Error('Telemetry request timed out.')));
+    request.end(bodyBuffer ?? undefined);
+  });
+};
+
+V4Telemetry.prototype.cancelInFlightUploads = function () {
+  for (const request of this.activeUploadRequests ?? []) request.destroy(new Error('Research consent revoked.'));
+  this.activeUploadRequests?.clear();
+};
+
+V4Telemetry.prototype.v4RequestWithCredentialRetry = async function (url, options) {
+  if (!this.host.hasTelemetryConsent?.() || this.unloaded) throw new Error('Research consent is inactive.');
+  try {
+    return await this.v4Request(url, options);
+  } catch (error) {
+    if (error?.httpStatus !== 401) throw error;
+    await this.resetUploadCredential();
+    await this.ensureUploadCredential();
+    return await this.v4Request(url, options);
+  }
+};
+
+V4Telemetry.prototype.v4MetadataExistsRemotely = async function (state) {
+  const url = this.v4NormalizeUrl('/v4/metadata/status');
+  url.searchParams.set('participant_id', state.participant_id);
+  url.searchParams.set('metadata_id', state.metadata.id);
+  try {
+    const response = await this.v4RequestWithCredentialRetry(url, { method: 'GET' });
+    if (response.json?.ok !== true || response.json?.participant_id !== state.participant_id || response.json?.metadata_id !== state.metadata.id || response.json?.stored !== true) {
+      throw v4ProtocolError('Invalid metadata status receipt.');
+    }
+    return true;
+  } catch (error) {
+    if (error.httpStatus === 404) return false;
+    // Server-first rollout: older servers have no metadata/status endpoint.
+    // Never trust the local metadata cache; upload idempotently instead.
+    if (error.httpStatus === 405) return false;
+    throw error;
+  }
+};
+
+V4Telemetry.prototype.v4UploadMetadata = async function (state) {
+  if (!state.metadata?.id) return state;
+  if (state.metadata.acked && state.metadata.verified_app_instance === this.appInstanceId) return state;
+  if (await this.v4MetadataExistsRemotely(state)) {
+    state.metadata.acked = true;
+    state.metadata.verified_app_instance = this.appInstanceId;
+    await this.v4WriteState(state);
+    return state;
+  }
+  state.metadata.acked = false;
+  const relative = `${this.v4MetadataDir()}/${state.metadata.id}.json.gz`;
+  const body = await V4_fs.promises.readFile(this.v4FullPath(relative));
+  const hash = v4Sha256Buffer(body);
+  if (hash !== state.metadata.sha256) throw v4ProtocolError('Local metadata checksum mismatch.');
+  const response = await this.v4RequestWithCredentialRetry(this.v4NormalizeUrl('/v4/metadata'), {
+    headers: { 'Content-Type': 'application/gzip', 'X-Participant-Id': state.participant_id, 'X-Metadata-Id': state.metadata.id, 'X-Content-SHA256': hash }, body,
+  });
+  if (response.json?.ok !== true || response.json?.metadata_id !== state.metadata.id) throw v4ProtocolError('Missing or invalid metadata acknowledgement.');
+  state.metadata.acked = true;
+  state.metadata.verified_app_instance = this.appInstanceId;
+  this.settings.uploadMetadataIds = Array.from(new Set([...(this.settings.uploadMetadataIds ?? []), state.metadata.id])).slice(-16);
+  await this.persistSettings();
+  await this.v4WriteState(state);
+  return state;
+};
+
+V4Telemetry.prototype.v4BuildChunkPackBuffer = function (state, descriptors, buffers) {
+  // Shared encoder for network batches and the reversible local archive.
+  // Never call this method recursively (the old shim prevented compaction).
+  if (!Array.isArray(descriptors) || !Array.isArray(buffers) || descriptors.length !== buffers.length || !descriptors.length || descriptors.length > 64) {
+    throw new Error('Invalid chunk pack descriptor/buffer count.');
+  }
+  const writer = new V4CWriter();
+  writer.bytes(V4C_PACK_MAGIC);
+  writer.uvar(V4C_CODEC_VERSION);
+  writer.bytes(v4cIdentityDigest(`${state.participant_id}\0${state.session_id}\0pack`));
+  writer.uvar(descriptors.length);
+  for (let i = 0; i < descriptors.length; i++) {
+    const meta = descriptors[i], body = buffers[i];
+    if (!Buffer.isBuffer(body) || meta.sha256 !== v4Sha256Buffer(body) || Number(meta.size) !== body.length) throw new Error(`Invalid local chunk ${meta.id}.`);
+    writer.uvar(Number(meta.id));
+    writer.bytes(Buffer.from(meta.sha256,'hex'));
+    writer.uvar(meta.size);
+    writer.uvar(Math.max(0,Number(meta.raw_bytes)||0));
+    writer.uvar(Math.max(0,Number(meta.event_count)||0));
+    writer.uvar(Math.max(0,Number(meta.first_q)||0));
+    writer.uvar(Math.max(0,Number(meta.last_q)||0));
+  }
+  for (const body of buffers) writer.bytes(body);
+  return writer.finish();
+};
+
+V4Telemetry.prototype.v4BuildChunkPack = async function (state, chunkMetas) {
+  const descriptors = [];
+  const buffers = [];
+  for (const meta of chunkMetas) {
+    const body = await V4_fs.promises.readFile(this.v4FullPath(`${this.v4ChunkDir(state.session_id)}/${meta.file}`));
+    const sha256 = v4Sha256Buffer(body);
+    if (sha256 !== meta.sha256) throw new Error(`Local chunk checksum mismatch for ${meta.id}.`);
+    descriptors.push({ ...meta, sha256, size: body.length });
+    buffers.push(body);
+  }
+  return this.v4BuildChunkPackBuffer(state, descriptors, buffers);
+};
+
+V4Telemetry.prototype.v4UploadChunkBatch = async function (state, chunkMetas) {
+  if (!chunkMetas.length) return state;
+  const pack = await this.v4BuildChunkPack(state, chunkMetas);
+  const started = Date.now();
+  let response;
+  try {
+    response = await this.v4RequestWithCredentialRetry(this.v4NormalizeUrl('/v4/upload/chunks'), {
+      headers: { 'Content-Type': 'application/octet-stream', 'X-Participant-Id': state.participant_id, 'X-Session-Id': state.session_id, 'X-Content-SHA256': v4Sha256Buffer(pack) }, body: pack,
+    });
+  } catch (error) { v4ObserveFailure(this); state.reconciled_app_instance = null; throw error; }
+  if (response.json?.ok !== true || response.json?.participant_id !== state.participant_id || response.json?.session_id !== state.session_id || !Array.isArray(response.json?.accepted) || !Array.isArray(response.json?.duplicates)) {
+    throw v4ProtocolError('Invalid chunk acknowledgement: explicit receipt is required.');
+  }
+  const receiptIds = [...response.json.accepted, ...response.json.duplicates].map(String);
+  const expected = new Map(chunkMetas.map(meta => [String(meta.id), meta.sha256]));
+  if (new Set(receiptIds).size !== receiptIds.length || receiptIds.some(id => !expected.has(id))) throw v4ProtocolError('Server returned unknown or repeated chunk acknowledgement.');
+  let receipts = response.json.receipts;
+  if (!Array.isArray(receipts)) {
+    // Older v4 server: verify hashes by reading the authenticated status endpoint.
+    const remote = await this.v4GetServerStatus(state);
+    receipts = remote.chunks || [];
+  }
+  const byId = new Map(receipts.map(item => [String(item.id), item]));
+  for (const id of receiptIds) {
+    if (byId.get(id)?.sha256 !== expected.get(id)) throw v4ProtocolError(`Chunk ${id} receipt checksum mismatch.`);
+  }
+  for (const chunk of state.chunks ?? []) if (receiptIds.includes(chunk.id)) chunk.acked = true;
+  v4ObserveTransfer(this, pack.length, Date.now() - started);
+  state.network_stats = { ...v4NetworkProfile(this), last_success_utc: new Date().toISOString() };
+  await this.v4WriteState(state);
+  if (receiptIds.length !== chunkMetas.length) throw new Error('Partial chunk acknowledgement: unresolved items retained for retry.');
+  return state;
+};
+
+V4Telemetry.prototype.v4GetServerStatus = async function (state) {
+  const url = this.v4NormalizeUrl('/v4/session/status');
+  url.searchParams.set('participant_id', state.participant_id);
+  url.searchParams.set('session_id', state.session_id);
+  const response = await this.v4RequestWithCredentialRetry(url, { method: 'GET' });
+  const remote = response.json;
+  if (remote?.ok !== true || remote.participant_id !== state.participant_id || remote.session_id !== state.session_id || !Array.isArray(remote.chunks)) throw v4ProtocolError('Invalid server session status.');
+  return remote;
+};
+
+V4Telemetry.prototype.v4ReconcileServer = async function (state) {
+  if (state.reconciled_app_instance === this.appInstanceId) return state;
+  try {
+    const remote = await this.v4GetServerStatus(state);
+    const received = new Map(remote.chunks.map(item => [String(item.id), item]));
+    for (const chunk of state.chunks ?? []) {
+      const item = received.get(chunk.id);
+      if (item && item.sha256 !== chunk.sha256) throw v4ProtocolError(`Remote chunk ${chunk.id} has conflicting checksum.`, 409);
+      if (item) chunk.acked = true;
+      else chunk.acked = false;
+    }
+    if (remote.status === 'analysis_failed') {
+      let reason = null;
+      try { reason = JSON.parse(remote.analysis_error || 'null'); } catch (_error) { /* unknown failure */ }
+      if (reason?.code === 'missing_metadata' && state.metadata) {
+        state.metadata.acked = false;
+        state.metadata.verified_app_instance = null;
+      }
+      if (['missing_chunks','missing_chunk_file'].includes(reason?.code)) {
+        const missing = new Set([...(reason?.missing ?? []), ...(reason?.chunk_id ? [reason.chunk_id] : [])].map(String));
+        for (const chunk of state.chunks ?? []) if (missing.has(chunk.id)) chunk.acked = false;
+      }
+      if (!['missing_metadata','missing_chunks','missing_chunk_file'].includes(reason?.code)) {
+        const error = v4ProtocolError('Server analysis cannot complete: ' + (reason?.code || 'unknown'),
+          ['analysis_exception'].includes(reason?.code) ? 503 : 422);
+        throw error;
+      }
+      state.analysis_status = 'analysis_failed';
+    }
+    if (remote.status === 'completed') {
+      if (!state.session_closed || !state.bundle?.sha256 || remote.bundle_sha256 !== state.bundle.sha256) throw v4ProtocolError('Remote completed bundle does not match local session.', 409);
+      state.status = 'uploaded';
+      state.uploaded_at_utc = remote.completed_at_utc ?? new Date().toISOString();
+      state.bundle.acked = true;
+      state.failure_count = 0; state.next_retry_at_ms = 0; state.last_error = null;
+      await this.writeUploadStatus(state.session_id, { participant_id: state.participant_id, server_url: this.settings.uploadServerUrl, status: 'uploaded', attempt_count: state.attempt_count ?? 0, uploaded_at_utc: state.uploaded_at_utc, response_status: 200, response_body: JSON.stringify({mode:'transport-v4-reconciled'}), last_error: null }).catch(() => {});
+      state = await this.v4CompactLocalStorageAfterUpload(state).catch(error => { console.error('[Telemetry v4] Compaction deferred:', error); return state; });
+    }
+    state.reconciled_app_instance = this.appInstanceId;
+    await this.v4WriteState(state);
+  } catch (error) {
+    if (error?.httpStatus !== 404) throw error;
+    // Server has never seen this session: no ACKs are valid.
+    for (const chunk of state.chunks ?? []) chunk.acked = false;
+    if (state.metadata) state.metadata.acked = false;
+    state.reconciled_app_instance = this.appInstanceId;
+    await this.v4WriteState(state);
+  }
+  return state;
+};
+
+V4Telemetry.prototype.v4UploadReadyChunks = async function (state) {
+  const pending = (state.chunks ?? []).filter(item => !item.acked).sort((a,b) => Number(a.id)-Number(b.id));
+  let index = 0;
+  while (index < pending.length) {
+    const batch = []; let total = 0;
+    const target = v4NetworkProfile(this).targetBytes;
+    while (index < pending.length && batch.length < V4_MAX_BATCH_CHUNKS) {
+      const item = pending[index];
+      if (batch.length && total + Number(item.bytes || 0) > target) break;
+      batch.push(item); total += Number(item.bytes || 0); index++;
+    }
+    try { await this.v4UploadChunkBatch(state, batch); }
+    catch (error) {
+      if (error.httpStatus === 413 && batch.length > 1) {
+        // The items are immutable and recoverable: split the request, not its chunks.
+        for (const item of batch) await this.v4UploadChunkBatch(state, [item]);
+      } else throw error;
+    }
+  }
+  return state;
+};
+
+V4Telemetry.prototype.v4ReadCanonicalForensicText = async function (sessionId) {
+  const adapter = this.v4Adapter();
+  const plainRelative = this.streamPath('forensic', sessionId);
+  const gzipRelative = `${plainRelative}.gz`;
+  if (await adapter.exists(plainRelative)) return await V4_fs.promises.readFile(this.v4FullPath(plainRelative), 'utf8');
+  if (await adapter.exists(gzipRelative)) {
+    const compressed = await V4_fs.promises.readFile(this.v4FullPath(gzipRelative));
+    return (await v4Gunzip(compressed)).toString('utf8');
+  }
+  return '';
+};
+
+V4Telemetry.prototype.v4BuildLocalForensicArchive = async function (state) {
+  const archiveRelative = this.v4LocalForensicArchivePath(state.session_id);
+  const archiveFull = this.v4FullPath(archiveRelative);
+  if (state.local_storage?.forensic_archive?.sha256) {
+    try {
+      const existing = await V4_fs.promises.readFile(archiveFull);
+      if (v4Sha256Buffer(existing) === state.local_storage.forensic_archive.sha256) return state.local_storage.forensic_archive;
+    } catch (_error) { /* rebuild */ }
+  }
+
+  let descriptors = [];
+  let buffers = [];
+  let allPresent = Boolean((state.chunks ?? []).length);
+  for (const meta of state.chunks ?? []) {
+    try {
+      const body = await V4_fs.promises.readFile(this.v4FullPath(`${this.v4ChunkDir(state.session_id)}/${meta.file}`));
+      const sha256 = v4Sha256Buffer(body);
+      if (sha256 !== meta.sha256) throw new Error(`Local chunk checksum mismatch for ${meta.id}.`);
+      descriptors.push({ ...meta, sha256, size: body.length });
+      buffers.push(body);
+    } catch (_error) { allPresent = false; break; }
+  }
+
+  if (!allPresent) {
+    descriptors = [];
+    buffers = [];
+    const rawText = await this.v4ReadCanonicalForensicText(state.session_id);
+    if (!rawText.trim()) return null;
+    const pieces = v4SplitJsonlByBytes(rawText, Math.max(64 * 1024, Number(this.settings.uploadChunkTargetBytes) || V4_CHUNK_TARGET_BYTES));
+    let idx = 1;
+    for (const piece of pieces) {
+      const id = String(idx++).padStart(8, '0');
+      const encoded = await this.v4EncodeForensicPiece(piece, `${state.participant_id}\0${state.session_id}\0${id}`);
+      const body = encoded.compressed;
+      const sha256 = v4Sha256Buffer(body);
+      descriptors.push({
+        id, sha256, size: body.length, raw_bytes: encoded.rawBytes,
+        event_count: encoded.eventCount, first_q: encoded.firstQ, last_q: encoded.lastQ,
+      });
+      buffers.push(body);
+    }
+  }
+
+  const pack = this.v4BuildChunkPackBuffer(state, descriptors, buffers);
+  await V4_fs.promises.mkdir(V4_path.dirname(archiveFull), { recursive: true });
+  const temp = `${archiveFull}.${Date.now()}.tmp`;
+  await V4_fs.promises.writeFile(temp, pack);
+  await V4_fs.promises.rename(temp, archiveFull);
+  return {
+    file: V4_path.basename(archiveRelative), sha256: v4Sha256Buffer(pack), bytes: pack.length,
+    chunks: descriptors.length, event_count: descriptors.reduce((n, m) => n + (Number(m.event_count) || 0), 0),
+    raw_bytes: descriptors.reduce((n, m) => n + (Number(m.raw_bytes) || 0), 0), codec: 'pkm-v4-pack1',
+  };
+};
+
+V4Telemetry.prototype.v4CompactLocalStorageAfterUpload = async function (state) {
+  if (!state || state.status !== 'uploaded' || !state.session_closed) return state;
+  if (state.local_storage?.compacted) return state;
+
+  const forensicArchive = await this.v4BuildLocalForensicArchive(state);
+  if (!forensicArchive) return state; // keep canonical files if compact archive cannot be proven durable
+
+  const removable = [
+    this.streamPath('forensic', state.session_id), `${this.streamPath('forensic', state.session_id)}.gz`,
+    this.streamPath('research', state.session_id), this.streamPath('episodes', state.session_id),
+    this.streamPath('checkpoints', state.session_id), this.streamPath('errors', state.session_id),
+  ];
+  const removed = [];
+  for (const relative of removable) {
+    try {
+      await V4_fs.promises.rm(this.v4FullPath(relative), { force: true });
+      removed.push(V4_path.basename(relative));
+    } catch (_error) { /* keep going; compact archive is already durable */ }
+  }
+  await V4_fs.promises.rm(this.v4FullPath(this.v4ChunkDir(state.session_id)), { recursive: true, force: true }).catch(() => {});
+  await V4_fs.promises.rm(this.v4FullPath(this.v4RawDir(state.session_id)), { recursive: true, force: true }).catch(() => {});
+  await V4_fs.promises.rm(this.v4FullPath(this.v4PendingPath(state.session_id)), { force: true }).catch(() => {});
+
+  state.local_storage = {
+    compacted: true, compacted_at_utc: new Date().toISOString(),
+    forensic_archive: forensicArchive,
+    final_bundle: state.bundle ? { file: state.bundle.file, sha256: state.bundle.sha256, bytes: state.bundle.bytes, codec: state.bundle.codec } : null,
+    metadata_ref: state.metadata?.id ?? null,
+    readable_retained: [V4_path.basename(this.summaryPath(state.session_id)), V4_path.basename(this.sessionPath(state.session_id)), V4_path.basename(this.uploadStatusPath(state.session_id))],
+    canonical_removed: removed,
+  };
+  await this.v4WriteState(state);
+  const manifestFull = this.v4FullPath(this.v4LocalStorageManifestPath(state.session_id));
+  await V4_fs.promises.writeFile(manifestFull, `${JSON.stringify(state.local_storage, null, 2)}\n`, 'utf8');
+  return state;
+};
+
+V4Telemetry.prototype.v4UploadBundleParts = async function (state, filename, totalBytes) {
+  const hash = state.bundle.sha256;
+  const total = Math.ceil(totalBytes / V4_BUNDLE_PART_BYTES);
+  if (total > 256) throw v4ProtocolError('Bundle exceeds multipart transport size limit.');
+  const url = this.v4NormalizeUrl('/v4/upload/bundle-parts/status');
+  url.searchParams.set('participant_id', state.participant_id);
+  url.searchParams.set('session_id', state.session_id);
+  url.searchParams.set('bundle_sha256', hash);
+  let known = new Map();
+  try {
+    const reply = await this.v4RequestWithCredentialRetry(url, { method: 'GET' });
+    if (reply.json?.ok !== true || reply.json?.bundle_sha256 !== hash || reply.json?.participant_id !== state.participant_id || reply.json?.session_id !== state.session_id || !Array.isArray(reply.json.parts)) throw v4ProtocolError('Invalid bundle-part status.');
+    if (reply.json.status === 'completed') {
+      return {status: 200, json: {ok:true,status:'completed',participant_id:state.participant_id,session_id:state.session_id,bundle_sha256:hash,completed_at_utc:reply.json.completed_at_utc}};
+    }
+    known = new Map(reply.json.parts.map(part => [part.index, part.sha256]));
+  } catch (error) { if (error.httpStatus !== 404) throw error; }
+  const input = await V4_fs.promises.open(filename, 'r');
+  try {
+    for (let index = 0; index < total; index++) {
+      if (this.unloaded || !this.host.hasTelemetryConsent?.()) throw new Error('Consent no longer active.');
+      const offset = index * V4_BUNDLE_PART_BYTES;
+      const size = Math.min(V4_BUNDLE_PART_BYTES, totalBytes - offset);
+      const part = Buffer.allocUnsafe(size);
+      let got = 0;
+      while (got < size) {
+        const result = await input.read(part, got, size - got, offset + got);
+        if (!result.bytesRead) throw v4ProtocolError('Local bundle truncated during transfer.');
+        got += result.bytesRead;
+      }
+      const partHash = v4Sha256Buffer(part);
+      if (known.has(index)) {
+        if (known.get(index) !== partHash) throw v4ProtocolError(`Bundle part ${index} conflicts with server.`, 409);
+        continue;
+      }
+      const started = Date.now();
+      const response = await this.v4RequestWithCredentialRetry(this.v4NormalizeUrl('/v4/upload/bundle-part'), {
+        headers: { 'Content-Type': 'application/octet-stream', 'X-Participant-Id': state.participant_id, 'X-Session-Id': state.session_id, 'X-Bundle-SHA256': hash, 'X-Part-SHA256': partHash, 'X-Part-Index': String(index), 'X-Part-Count': String(total), 'X-Bundle-Bytes': String(totalBytes) }, body: part,
+      });
+      if (response.json?.ok !== true || response.json?.index !== index || response.json?.part_sha256 !== partHash || response.json?.bundle_sha256 !== hash) throw v4ProtocolError(`Invalid acknowledgement for bundle part ${index}.`);
+      v4ObserveTransfer(this, part.length, Date.now() - started);
+    }
+  } finally { await input.close(); }
+  return await this.v4RequestWithCredentialRetry(this.v4NormalizeUrl('/v4/upload/bundle-parts/commit'), {
+    headers: { 'Content-Type': 'application/json', 'X-Participant-Id': state.participant_id, 'X-Session-Id': state.session_id, 'X-Bundle-SHA256': hash, 'X-Expected-Chunks': String((state.chunks ?? []).length), 'X-Bundle-Codec': state.bundle.codec ?? 'pkm-v4-bundle-bin1' },
+  });
+};
+
+V4Telemetry.prototype.v4UploadAndCommitBundle = async function (state) {
+  if (!state.session_closed || !state.bundle?.sha256 || state.status === 'uploaded') return state;
+  const filename = this.v4FullPath(this.v4BundlePath(state.session_id));
+  const stat = await V4_fs.promises.stat(filename);
+  if (stat.size > 16 * 1024 * 1024) throw v4ProtocolError('Final bundle exceeds server transport limit; source remains on disk.');
+  if (await v4Sha256File(filename) !== state.bundle.sha256) throw v4ProtocolError('Final bundle checksum mismatch on local disk.');
+  const expectedChunks = (state.chunks ?? []).length;
+  const url = this.v4NormalizeUrl('/v4/upload/bundle');
+  try {
+    let response;
+    try { response = await this.v4UploadBundleParts(state, filename, stat.size); }
+    catch (error) {
+      if (error.httpStatus !== 404 && error.httpStatus !== 405) throw error;
+      response = await this.v4RequestWithCredentialRetry(url, {
+      headers: {
+        'Content-Type': 'application/gzip',
+        'X-Participant-Id': state.participant_id,
+        'X-Session-Id': state.session_id,
+        'X-Content-SHA256': state.bundle.sha256,
+        'X-Expected-Chunks': String(expectedChunks),
+        'X-Bundle-Codec': state.bundle.codec ?? 'pkm-v4-bundle-bin1',
+      },
+      body: await V4_fs.promises.readFile(filename),
+    });
+    }
+    if (response.json?.ok !== true || response.json?.participant_id !== state.participant_id || response.json?.session_id !== state.session_id || response.json?.bundle_sha256 !== state.bundle.sha256) {
+      // Old v4 single-request server may omit the hash on completion; verify via status.
+      const remote = response.json?.status === 'completed' ? await this.v4GetServerStatus(state) : null;
+      if (!remote || remote.status !== 'completed' || remote.bundle_sha256 !== state.bundle.sha256) throw v4ProtocolError('Bundle receipt identity/checksum mismatch.');
+      response.json = { ...response.json, bundle_sha256: remote.bundle_sha256, participant_id: state.participant_id, session_id: state.session_id };
+    }
+    if (['received', 'processing', 'analysis_failed'].includes(response.json.status)) {
+      state.status = 'awaiting_analysis';
+      state.reconciled_app_instance = null;
+      state.next_retry_at_ms = Date.now() + 15000;
+      state.analysis_status = response.json.status;
+      await this.v4WriteState(state);
+      return state;
+    }
+    if (response.json.status !== 'completed') throw v4ProtocolError('Unknown server bundle state.');
+    state.bundle.acked = true;
+    state.status = 'uploaded';
+    state.uploaded_at_utc = response.json.completed_at_utc ?? new Date().toISOString();
+    state.failure_count = 0;
+    state.next_retry_at_ms = 0;
+    state.last_error = null;
+    await this.v4WriteState(state);
+    await this.writeUploadStatus(state.session_id, {
+      participant_id: state.participant_id,
+      server_url: this.settings.uploadServerUrl,
+      status: 'uploaded',
+      attempt_count: state.attempt_count,
+      uploaded_at_utc: state.uploaded_at_utc,
+      response_status: response.status,
+      response_body: JSON.stringify({ mode: 'transport-v4-binary', chunks: expectedChunks, bundle_sha256: state.bundle.sha256 }),
+      last_error: null,
+    });
+    // Once the server has atomically completed the session, compact local storage.
+    // The server keeps readable research JSON/JSONL; locally we retain a reversible
+    // forensic pack + final semantic bundle + small human-readable manifests.
+    state = await this.v4CompactLocalStorageAfterUpload(state).catch((error) => {
+      console.error('[Telemetry v4] Local post-upload compaction failed; canonical files retained.', error);
+      return state;
+    });
+    return state;
+  } catch (error) {
+    const detail = error?.response?.json?.detail;
+    if (error?.httpStatus === 409 && detail?.code === 'missing_metadata') {
+      state.metadata.acked = false;
+      this.settings.uploadMetadataIds = (this.settings.uploadMetadataIds ?? []).filter((id) => id !== state.metadata?.id);
+      await this.persistSettings();
+      await this.v4WriteState(state);
+    }
+    if (error?.httpStatus === 409 && detail?.code === 'missing_chunks') {
+      const missing = new Set((detail.missing ?? []).map(String));
+      for (const chunk of state.chunks ?? []) if (missing.has(chunk.id)) chunk.acked = false;
+      await this.v4WriteState(state);
+    }
+    throw error;
+  }
+};
+
+V4Telemetry.prototype.v4ProcessSession = async function (sessionId, { force = false, retryBlocked = false } = {}) {
+  if (!this.host.hasTelemetryConsent?.() || this.unloaded) return await this.v4ReadState(sessionId);
+  let state = await this.v4ReadState(sessionId);
+  if (await this.host.isSessionUploadBlocked?.(sessionId, state)) return state;
+  state = await this.v4RecoverInterruptedSession(sessionId, state);
+  if (state.status === 'uploaded') return state;
+  const now = Date.now();
+  if (state.status === 'blocked' && !retryBlocked) return state;
+  if (state.status === 'blocked' && retryBlocked) { state.status = 'pending'; state.blocked_reason = null; state.reconciled_app_instance = null; await this.v4WriteState(state); }
+  if (!force && Number(state.next_retry_at_ms || 0) > now) return state;
+
+  state.attempt_count = (Number(state.attempt_count) || 0) + 1;
+  state.last_attempt_utc = new Date().toISOString();
+  state.status = state.session_closed ? 'uploading' : 'open';
+  await this.v4WriteState(state);
+
+  try {
+    await this.v4RecoverSession(sessionId, state.participant_id);
+    state = await this.v4ReadState(sessionId, state.participant_id);
+    state = await this.v4ReconcileServer(state);
+    if (state.status === 'uploaded') return state;
+    if (state.session_closed) {
+      state = await this.v4BuildFinalBundle(sessionId, state.participant_id);
+      // Local canonical compression happens in this background worker, never in the
+      // session-stop path. This keeps the manifest's .jsonl.gz reference truthful
+      // without making Obsidian shutdown wait for gzip.
+      if (this.settings.compressForensicOnStop) {
+        await this.compressForensicFile(sessionId, { captureError: false });
+      }
+    }
+    if (state.metadata) state = await this.v4UploadMetadata(state);
+    state = await this.v4UploadReadyChunks(state);
+    if (state.session_closed) state = await this.v4UploadAndCommitBundle(state);
+    state.failure_count = 0;
+    if (state.status !== 'awaiting_analysis') state.next_retry_at_ms = 0;
+    state.last_error = null; state.blocked_reason = null;
+    await this.v4WriteState(state);
+    return state;
+  } catch (error) {
+    state = await this.v4ReadState(sessionId, state.participant_id);
+    const classification = v4ClassifyError(error);
+    state.status = classification === 'transient' ? (state.session_closed ? 'failed' : 'open') : 'blocked';
+    state.blocked_reason = classification === 'transient' ? null : { classification, status: error?.httpStatus || null, code: error?.response?.json?.detail?.code || null };
+    state.reconciled_app_instance = null; // ambiguous network outcome: query the server on next attempt
+    v4ObserveFailure(this);
+    state.failure_count = (Number(state.failure_count) || 0) + 1;
+    state.next_retry_at_ms = classification === 'transient' ? Date.now() + Math.max(v4BackoffMs(state.failure_count - 1), error?.retryAfterMs ?? 0) : 0;
+    state.last_error = v4Error(error);
+    await this.v4WriteState(state);
+    if (state.session_closed) {
+      await this.writeUploadStatus(sessionId, {
+        participant_id: state.participant_id,
+        server_url: this.settings.uploadServerUrl,
+        status: 'failed',
+        attempt_count: state.attempt_count,
+        last_attempt_utc: state.last_attempt_utc,
+        last_error: state.last_error,
+      }).catch(() => {});
+    }
+    throw error;
+  }
+};
+
+V4Telemetry.prototype.v4ListSessionIds = async function () {
+  const root = this.v4FullPath(this.v4TransportRoot());
+  let entries = [];
+  try { entries = await V4_fs.promises.readdir(root, { withFileTypes: true }); } catch (_error) { return []; }
+  return entries.filter((entry) => entry.isDirectory() && entry.name !== '_metadata').map((entry) => entry.name).sort();
+};
+
+V4Telemetry.prototype.v4ImportLegacyPending = async function () {
+  const adapter = this.v4Adapter();
+  if (!(await adapter.exists(this.logRoot))) return;
+  const listing = await adapter.list(this.logRoot);
+  const statusFiles = (listing.files ?? []).filter((item) => V4_path.basename(item).startsWith('upload-status-') && item.endsWith('.json'));
+  const statusBySession = new Map();
+
+  for (const statusPath of statusFiles) {
+    try {
+      const status = JSON.parse(await adapter.read(statusPath));
+      if (!status.session_id) continue;
+      statusBySession.set(status.session_id, status);
+      if (!['pending', 'failed', 'uploading'].includes(status.status)) continue;
+      const state = await this.v4InitializeSession(status.session_id, status.participant_id ?? this.settings.participantId);
+      if (state.imported_legacy_pending || ['uploaded','blocked'].includes(state.status)) continue;
+      state.imported_legacy_pending = true;
+      state.session_closed = true;
+      if (!state.attempt_count && state.status === 'open') { state.status = 'pending'; state.next_retry_at_ms = 0; }
+      await this.v4WriteState(state);
+    } catch (error) {
+      console.error('[Telemetry v4] Failed to import legacy pending session.', error);
+    }
+  }
+
+  // Crash recovery: an abrupt power/app kill may leave session-*.json with
+  // status=running and no upload-status marker. Import those canonical sessions
+  // into the durable v4 queue; v4RecoverInterruptedSession will close them as
+  // interrupted and preserve every record that reached disk.
+  const sessionFiles = (listing.files ?? []).filter((item) => /^session-.+\.json$/.test(V4_path.basename(item)));
+  for (const sessionPath of sessionFiles) {
+    try {
+      const session = JSON.parse(await adapter.read(sessionPath));
+      const sessionId = session?.session_id;
+      if (!sessionId || (this.isLogging && this.sessionId === sessionId)) continue;
+      const status = statusBySession.get(sessionId);
+      if (status?.status === 'uploaded') continue;
+      const state = await this.v4InitializeSession(sessionId, session?.participant_id ?? status?.participant_id ?? this.settings.participantId);
+      if (state.imported_legacy_session || ['uploaded','blocked'].includes(state.status)) continue;
+      state.imported_legacy_session = true;
+      if (session.status === 'completed' || session.status === 'interrupted') {
+        state.session_closed = true;
+        if (!state.attempt_count && state.status === 'open') { state.status = 'pending'; state.next_retry_at_ms = 0; }
+      }
+      await this.v4WriteState(state);
+    } catch (error) {
+      console.error('[Telemetry v4] Failed to discover recoverable canonical session.', sessionPath, error);
+    }
+  }
+};
+
+V4Telemetry.prototype.v4ProcessAllPending = async function ({ force = false, retryBlocked = false } = {}) {
+  if (!this.host.hasTelemetryConsent?.() || !this.settings.uploadEnabled || this.unloaded) return { attempted: 0, uploaded: 0 };
+  await this.v4ImportLegacyPending();
+  const ids = await this.v4ListSessionIds();
+  let attempted = 0;
+  let uploaded = 0;
+  for (const sessionId of ids) {
+    if (this.unloaded || !this.host.hasTelemetryConsent?.()) break;
+    let state = await this.v4ReadState(sessionId);
+    if (await this.host.isSessionUploadBlocked?.(sessionId, state)) continue;
+    if (state.status === 'blocked' && !retryBlocked) continue;
+    if (state.status === 'uploaded') {
+      if (!state.local_storage?.compacted) {
+        try { await this.v4CompactLocalStorageAfterUpload(state); }
+        catch (error) { console.error(`[Telemetry v4] Deferred local compaction failed for ${sessionId}.`, error); }
+      }
+      continue;
+    }
+    if (!force && Number(state.next_retry_at_ms || 0) > Date.now()) continue;
+    attempted += 1;
+    try {
+      state = await this.v4ProcessSession(sessionId, { force, retryBlocked });
+      if (state.status === 'uploaded') uploaded += 1;
+    } catch (error) {
+      console.error(`[Telemetry v4] Background transfer failed for ${sessionId}; durable queue retained.`, error);
+    }
+  }
+  return { attempted, uploaded };
+};
+
+V4Telemetry.prototype.v4GetTransportHealth = async function () {
+  const health = { sessions: 0, uploaded: 0, pending: 0, blocked: 0, awaiting_analysis: 0,
+    pending_chunks: 0, pending_compressed_bytes: 0, last_uploaded_at_utc: null,
+    network: { ...v4NetworkProfile(this) } };
+  for (const sessionId of await this.v4ListSessionIds()) {
+    try {
+      const state = await this.v4ReadState(sessionId);
+      health.sessions++;
+      if (state.status === 'uploaded') {
+        health.uploaded++;
+        if (state.uploaded_at_utc && (!health.last_uploaded_at_utc || state.uploaded_at_utc > health.last_uploaded_at_utc)) health.last_uploaded_at_utc = state.uploaded_at_utc;
+      } else if (state.status === 'blocked') health.blocked++;
+      else if (state.status === 'awaiting_analysis') health.awaiting_analysis++;
+      else health.pending++;
+      if (state.status !== 'uploaded') for (const chunk of state.chunks ?? []) {
+        if (!chunk.acked) { health.pending_chunks++; health.pending_compressed_bytes += Number(chunk.bytes) || 0; }
+      }
+    } catch (error) { health.blocked++; /* retain invalid state file for forensic diagnosis */ }
+  }
+  return health;
+};
+
+V4Telemetry.prototype.v4KickTransportWorker = function () {
+  if (this.unloaded || this.v4WorkerInFlight || !this.host.hasTelemetryConsent?.() || !this.settings.uploadEnabled) return;
+  queueMicrotask(() => void this.runPendingRetryCycle());
+};
+
+V4Telemetry.prototype.startPendingRetryWorker = function () {
+  this.stopPendingRetryWorker();
+  const kick = () => this.v4KickTransportWorker();
+  this.pendingRetryTimer = window.setTimeout(kick, V4_FIRST_RETRY_MS);
+  this.pendingRetryInterval = window.setInterval(kick, V4_WORKER_TICK_MS);
+  this.pendingRetryOnlineHandler = () => {
+    // Online transition bypasses backoff once; server endpoints are idempotent.
+    this.v4ForceNextRetry = true;
+    kick();
+  };
+  window.addEventListener('online', this.pendingRetryOnlineHandler);
+};
+
+V4Telemetry.prototype.stopPendingRetryWorker = function () {
+  if (this.pendingRetryTimer) window.clearTimeout(this.pendingRetryTimer);
+  if (this.pendingRetryInterval) window.clearInterval(this.pendingRetryInterval);
+  this.pendingRetryTimer = null;
+  this.pendingRetryInterval = null;
+  if (this.pendingRetryOnlineHandler) window.removeEventListener('online', this.pendingRetryOnlineHandler);
+  this.pendingRetryOnlineHandler = null;
+  this.v4HttpsAgent?.destroy?.();
+  this.v4HttpAgent?.destroy?.();
+  this.v4HttpsAgent = null;
+  this.v4HttpAgent = null;
+  if (this.v4CodecWorker) {
+    const worker = this.v4CodecWorker;
+    this.v4CodecWorker = null;
+    worker.terminate().catch(() => {});
+  }
+  this.v4RejectCodecWorkerPending?.(new Error('Telemetry v4 worker stopped.'));
+};
+
+V4Telemetry.prototype.runPendingRetryCycle = async function () {
+  if (this.v4WorkerInFlight || this.unloaded) return;
+  this.v4WorkerInFlight = true;
+  try {
+    await this.ensureUploadCredential();
+    const force = Boolean(this.v4ForceNextRetry);
+    this.v4ForceNextRetry = false;
+    await this.v4ProcessAllPending({ force });
+  } catch (error) {
+    console.error('[Telemetry v4] Queue worker cycle failed.', error);
+  } finally {
+    this.v4WorkerInFlight = false;
+  }
+};
+
+V4Telemetry.prototype.retryPendingUploads = async function ({ showNotice = true } = {}) {
+  const result = await this.v4ProcessAllPending({ force: true, retryBlocked: true });
+  if (showNotice) new V4Notice(`تلاش دوباره Upload آموزش: ${result.uploaded}/${result.attempted} uploaded.`, 3500);
+  return result;
+};
+
+V4Telemetry.prototype.scheduleBackgroundSessionTransfer = function (sessionId, participantId, _state) {
+  // Never tie stopLogging to a network promise. Mark the durable state closed and
+  // let the worker pick it up. The returned task is intentionally not awaited.
+  const task = (async () => {
+    const state = await this.v4InitializeSession(sessionId, participantId);
+    state.session_closed = true;
+    state.status = 'pending';
+    state.next_retry_at_ms = 0;
+    await this.v4WriteState(state);
+    await this.v4SealPending(sessionId, participantId, 'session_end').catch(() => {});
+    this.v4KickTransportWorker();
+  })().catch((error) => console.error('[Telemetry v4] Failed to enqueue completed session.', error));
+  this.backgroundTransferTasks?.add?.(task);
+  task.finally(() => this.backgroundTransferTasks?.delete?.(task));
+  return task;
+};
+
+V4Telemetry.prototype.uploadSession = async function (sessionId = this.sessionId, _participantId = this.settings.participantId, { showNotice = true } = {}) {
+  if (!sessionId) throw new Error('No session is available to upload.');
+  let state = await this.v4ReadState(sessionId);
+  state.session_closed = true;
+  state.status = 'pending';
+  state.next_retry_at_ms = 0;
+  await this.v4WriteState(state);
+  state = await this.v4ProcessSession(sessionId, { force: true });
+  if (showNotice && state.status === 'uploaded') new V4Notice(`Session آموزش ارسال شد: ${sessionId}`, 3500);
+  return state.status === 'uploaded';
+};
+
+// Canonical local flush + durable disk staging. No network and no compression are
+// awaited here. The only extra synchronous contract is a small append to the spool.
+V4Telemetry.prototype.flush = async function () {
+  if (this.flushPromise) return this.flushPromise;
+  if (!this.queue.length && !this.droppedRecords) return;
+
+  this.flushPromise = (async () => {
+    await this.ensureFolder(this.logRoot);
+    const batch = this.queue.splice(0, this.queue.length);
+    if (this.droppedRecords > 0) {
+      const count = this.droppedRecords;
+      this.droppedRecords = 0;
+      const seq = this.nextSequence('errors');
+      batch.unshift({
+        stream: 'errors',
+        record: {
+          v: 2, q: seq.q, sq: seq.sq, t: this.elapsedMs(), e: 'records_dropped', c: 'error', s: 'logger',
+          x: { count, max_buffered_records: this.settings.maxBufferedRecords },
+        },
+      });
+      this.count('errors', 'records_dropped');
+    }
+
+    const groups = new Map();
+    for (const item of batch) {
+      if (!groups.has(item.stream)) groups.set(item.stream, []);
+      groups.get(item.stream).push(item.record);
+    }
+
+    try {
+      let forensicContent = null;
+      for (const [stream, records] of groups) {
+        const content = `${records.map((record) => JSON.stringify(record)).join('\n')}\n`;
+        await this.appendText(this.streamPath(stream), content);
+        if (stream === 'forensic') forensicContent = content;
+      }
+      // Critical durability ordering: canonical append first, transport spool second.
+      // Startup recovery compares q ranges with the canonical file to heal the tiny
+      // crash window between these two writes.
+      if (forensicContent) await this.v4StageForensicContent(forensicContent);
+    } catch (error) {
+      this.queue.unshift(...batch);
+      console.error('[Telemetry v4] Local flush failed', error);
+    } finally {
+    }
+  })();
+
+  try {
+    await this.flushPromise;
+  } finally {
+    this.flushPromise = null;
+    if (this.queue.length) window.setTimeout(() => void this.flush(), 250);
+  }
+};
+
+// Patch the existing timer cadence only for transport sealing. Capture/checkpoint
+// timers remain exactly as defined by the research logger.
+const V4LegacyStartTimers = V4Telemetry.prototype.startTimers;
+V4Telemetry.prototype.startTimers = function () {
+  V4LegacyStartTimers.call(this);
+  if (this.liveUploadTimer) window.clearInterval(this.liveUploadTimer);
+  this.liveUploadTimer = window.setInterval(() => {
+    const state = this.liveUploadState;
+    const age = this.v4PendingSinceMs ? Date.now() - this.v4PendingSinceMs : 0;
+    if (state?.sessionId && (this.v4PendingBytes ?? 0) > 0 && age >= V4_CHUNK_MAX_AGE_MS) {
+      void this.v4SealPending(state.sessionId, state.participantId, 'max_age').catch(() => {});
+    }
+  }, V4_CHUNK_TIMER_MS);
+};
+
+// Session-close durability uses the existing upload-status file written by stopLogging.
+// On app shutdown no v4 compression or network work is started; the next launch
+// imports that marker and upgrades/rebuilds the disk-backed queue.
+
+// ---- 93-telemetry-08-resilience.js ----
+// Local resilience layer for v4. No network request is ever awaited by an editor callback.
+// No consent or content-capture settings are changed here.
+const R_fs = require('node:fs');
+const R_path = require('node:path');
+const R_crypto = require('node:crypto');
+const R_Telemetry = IntegratedTelemetry.TelemetrySubsystem;
+const R_legacyStart = R_Telemetry.prototype.startLogging;
+const R_legacyOnload = R_Telemetry.prototype.onload;
+const R_legacyRecover = R_Telemetry.prototype.v4RecoverInterruptedSession;
+const R_legacyAllPending = R_Telemetry.prototype.v4ProcessAllPending;
+
+R_Telemetry.prototype.onload = async function () {
+  await R_legacyOnload.call(this);
+  this.queueBytes = 0;
+  this.flushFailureCount = 0;
+  this.lastKnownLocalBytes = 0;
+  this.lastBudgetScanAt = 0;
+  this.storageSuspended = false;
+  this.rStagingGap = false;
+  this.qualityDrops = Object.create(null);
+};
+
+R_Telemetry.prototype.rFull = function (relative) { return this.v4FullPath(relative); };
+R_Telemetry.prototype.rJournal = function (id = this.sessionId) {
+  return this.rFull(`${this.logRoot}/wal-${id}.json`);
+};
+R_Telemetry.prototype.rAtomicJson = async function (filename, value) {
+  await R_fs.promises.mkdir(R_path.dirname(filename), { recursive: true });
+  const tmp = `${filename}.${process.pid}.${R_crypto.randomBytes(5).toString('hex')}.tmp`;
+  try {
+    await R_fs.promises.writeFile(tmp, JSON.stringify(value));
+    await R_fs.promises.rename(tmp, filename);
+  } finally { await R_fs.promises.unlink(tmp).catch(() => {}); }
+};
+
+// Reconcile a torn last line after hard power loss, then return the latest committed
+// stream sequence. Read from the end instead of loading multi-day logs into memory.
+R_Telemetry.prototype.rLastSequence = async function (filename) {
+  let handle;
+  try { handle = await R_fs.promises.open(filename, 'r+'); }
+  catch (error) { if (error?.code === 'ENOENT') return 0; throw error; }
+  try {
+    let size = (await handle.stat()).size;
+    if (!size) return 0;
+    // A normal line can be large (e.g. paste); progressively read at most 32 MiB.
+    let span = Math.min(size, 65536);
+    while (true) {
+      const data = Buffer.alloc(span);
+      await handle.read(data, 0, span, size - span);
+      const text = data.toString('utf8');
+      const lastNewline = text.lastIndexOf('\n');
+      if (lastNewline === -1 || (lastNewline === text.length - 1 && text.lastIndexOf('\n', lastNewline - 1) === -1 && span < size)) {
+        if (span < Math.min(size, 32 * 1024 * 1024)) { span = Math.min(size, span * 2); continue; }
+        if (span !== size) throw new Error('Record exceeds maximum recoverable tail size');
+      }
+      const priorNewline = text.lastIndexOf('\n', lastNewline - 1);
+      const finalLine = text.slice(priorNewline + 1, lastNewline === text.length - 1 ? lastNewline : text.length);
+      let q = 0;
+      if (lastNewline === text.length - 1) {
+        try { q = Number(JSON.parse(finalLine).sq); }
+        catch (error) { throw new Error(`Corrupt completed JSONL record in ${filename}: ${error.message}`); }
+      } else {
+        // The last write was torn. Reclaim only the incomplete tail; the WAL
+        // contains its original records and can replay them.
+        const valid = text.slice(priorNewline + 1, lastNewline);
+        const newlineByte = data.lastIndexOf(10);
+        const trimTo = size - span + newlineByte + 1;
+        await handle.truncate(trimTo);
+        if (valid) q = Number(JSON.parse(valid).sq);
+        this.tornTailCount = (this.tornTailCount || 0) + 1;
+      }
+      if (!Number.isSafeInteger(q) || q < 0) throw new Error('Invalid stream sequence');
+      return q;
+    }
+  } finally { await handle.close(); }
+};
+
+R_Telemetry.prototype.rAppendOnce = async function (stream, records, sessionId) {
+  const filename = this.rFull(this.streamPath(stream, sessionId));
+  const last = await this.rLastSequence(filename);
+  const pending = records.filter(record => Number(record.sq) > last);
+  if (!pending.length) return '';
+  // A gap inside this stream means the session is not fully recoverable; do not
+  // silently claim continuity. Different streams intentionally interleave q's.
+  // Intentional adaptive sampling can leave sequence gaps; quality records describe them.
+  // Never confuse gaps with duplicate committed records.
+  const content = pending.map(r => JSON.stringify(r)).join('\n') + '\n';
+  await R_fs.promises.mkdir(R_path.dirname(filename), { recursive: true });
+  await R_fs.promises.appendFile(filename, content, 'utf8');
+  return content;
+};
+
+R_Telemetry.prototype.rReplayJournal = async function (sessionId) {
+  const filename = this.rJournal(sessionId);
+  let journal;
+  try { journal = JSON.parse(await R_fs.promises.readFile(filename, 'utf8')); }
+  catch (error) { if (error?.code === 'ENOENT') return false; throw error; }
+  if (journal.session_id !== sessionId || !journal.groups || journal.version !== 1) throw new Error('Invalid WAL identity/schema');
+  for (const [stream, records] of Object.entries(journal.groups)) {
+    if (!['forensic','research','episodes','checkpoints','errors'].includes(stream) || !Array.isArray(records)) throw new Error('Invalid WAL stream');
+    await this.rAppendOnce(stream, records, sessionId);
+  }
+  await R_fs.promises.unlink(filename);
+  // v4 canonical forensic recovery makes up any crash window between local append
+  // and spool append. The journal is never treated as network acknowledgement.
+  return true;
+};
+
+// An unclean shutdown can tear a canonical tail even after its WAL was removed.
+// Repair only manifests still marked running, once per application launch, before
+// v4 tries to read the complete JSONL streams of interrupted sessions.
+R_Telemetry.prototype.rRepairInterruptedTails = async function (names) {
+  const root = this.rFull(this.logRoot);
+  for (const name of names.filter(n => /^session-[A-Za-z0-9._-]+\.json$/.test(n))) {
+    let manifest;
+    try { manifest = JSON.parse(await R_fs.promises.readFile(R_path.join(root,name),'utf8')); }
+    catch (error) { console.error('[School Recorder] Cannot inspect interrupted manifest.',name,error); continue; }
+    const id = manifest?.session_id;
+    if (!id || manifest.status !== 'running' || (this.isLogging && id === this.sessionId)) continue;
+    for (const stream of ['forensic','research','episodes','checkpoints','errors']) {
+      await this.rLastSequence(this.rFull(this.streamPath(stream,id)));
+    }
+  }
+};
+
+R_Telemetry.prototype.rReplayAllJournals = async function () {
+  if (this.rReplayPromise) return this.rReplayPromise;
+  this.rReplayPromise = (async () => {
+    const dir = this.rFull(this.logRoot);
+    let names;
+    try { names = await R_fs.promises.readdir(dir); }
+    catch (error) { if (error?.code === 'ENOENT') return; throw error; }
+    if (!this.rTailsRecovered) {
+      await this.rRepairInterruptedTails(names);
+      this.rTailsRecovered = true;
+    }
+    for (const name of names.filter(n => /^wal-[A-Za-z0-9._-]+\.json$/.test(n))) {
+      const id = name.slice(4, -5);
+      if (this.isLogging && id === this.sessionId) continue; // active flush owns its journal
+      await this.rReplayJournal(id);
+    }
+  })();
+  try { return await this.rReplayPromise; }
+  finally { this.rReplayPromise = null; }
+};
+
+R_Telemetry.prototype.startLogging = async function (...args) {
+  // Replay before a new session starts; never overwrite a previous uncommitted batch.
+  try { await this.rReplayAllJournals(); }
+  catch (error) {
+    console.error('[School Recorder] WAL recovery failed; capture paused to protect previous data.', error);
+    this.rSuspend('wal_recovery_failed', error);
+    return;
+  }
+  this.queueBytes = 0;
+  this.storageSuspended = false;
+  this.rStagingGap = false;
+  this.flushFailureCount = 0;
+  return R_legacyStart.apply(this, args);
+};
+R_Telemetry.prototype.v4RecoverInterruptedSession = async function (sessionId, state) {
+  if (!(this.isLogging && this.sessionId === sessionId)) await this.rReplayJournal(sessionId);
+  return R_legacyRecover.call(this, sessionId, state);
+};
+R_Telemetry.prototype.v4ProcessAllPending = async function (...args) {
+  await this.rReplayAllJournals();
+  return R_legacyAllPending.apply(this, args);
+};
+
+R_Telemetry.prototype.rReportHealth = async function (kind, error) {
+  const filename = this.rFull(`${this.logRoot}/recorder-health.json`);
+  const report = { session_id: this.sessionId, at_utc: new Date().toISOString(), status: kind,
+    error_code: error?.code || error?.name || 'unknown', queue_bytes: this.queueBytes || 0,
+    pending_records: this.queue?.length || 0, dropped_records: this.droppedRecords || 0,
+    torn_tail_count: this.tornTailCount || 0, dropped_by_event: this.qualityDrops || {} };
+  try { await this.rAtomicJson(filename, report); }
+  catch (writeError) { console.error('[School Recorder] Health report could not be persisted.', writeError); }
+};
+R_Telemetry.prototype.rSuspend = function (reason, error) {
+  if (this.storageSuspended) return;
+  this.storageSuspended = true;
+  if (this.flushTimer) window.clearTimeout(this.flushTimer);
+  this.flushTimer = null;
+  this.isLogging = false; // next boot marks previous manifest as interrupted.
+  this.stopTimers();
+  console.error('[School Recorder] Capture paused; lessons and Obsidian remain unaffected.', reason, error);
+  void this.rReportHealth(reason, error);
+};
+R_Telemetry.prototype.rOptional = function (stream, record) {
+  return stream === 'forensic' && (
+    ['pointer_move','pointermove','mouse_move','mousemove','wheel','scroll','scroll_event','editor_ui_update','layout_changed','workspace_resized'].includes(record.e) ||
+    (record.c === 'pointer' && /move/.test(record.e))
+  );
+};
+R_Telemetry.prototype.rNoteDrop = function (stream, record) {
+  this.droppedRecords++;
+  this.qualityDrops[record.e] = (this.qualityDrops[record.e] || 0) + 1;
+  // Counters are incremented before enqueue by the base recorder. Drop accounting
+  // must reflect the actual committed stream or v4 server validation rejects it.
+  const group = this.counts?.[stream];
+  if (group && group[record.e] > 0) group[record.e]--;
+};
+R_Telemetry.prototype.enqueue = function (stream, record) {
+  if (this.storageSuspended) return false;
+  // Serialize once: exact UTF-8 budget and no repeat JSON encoding in flush.
+  let line;
+  try { line = JSON.stringify(record) + '\n'; }
+  catch (error) { this.rSuspend('serialization_error', error); return false; }
+  const bytes = Buffer.byteLength(line, 'utf8');
+  const limit = Math.max(65536, Number(this.settings.maxBufferedBytes) || 8 * 1024 * 1024);
+  const optional = this.rOptional(stream, record);
+  if (bytes > limit) {
+    // A single huge patch cannot be buffered safely. Explicitly flag the gap and
+    // pause capture, rather than silently truncating changes and corrupting replay.
+    this.rNoteDrop(stream,record);
+    this.rSuspend('oversize_essential_record', new Error(`Record bytes ${bytes} exceed queue budget ${limit}`));
+    return false;
+  }
+  if (optional && (this.queueBytes + bytes > limit * .8 || this.queue.length >= this.settings.maxBufferedRecords)) {
+    this.rNoteDrop(stream,record);
+    return false;
+  }
+  // Sacrifice already buffered optional records first, never essential text edits.
+  if (this.queueBytes + bytes > limit || this.queue.length >= this.settings.maxBufferedRecords) {
+    for (let i=this.queue.length-1; i>=0 && (this.queueBytes + bytes > limit || this.queue.length >= this.settings.maxBufferedRecords); i--) {
+      const item = this.queue[i];
+      if (this.rOptional(item.stream, item.record)) {
+        this.queue.splice(i,1); this.queueBytes -= item.bytes || Buffer.byteLength(item.line || '', 'utf8');
+        this.rNoteDrop(item.stream,item.record);
+      }
+    }
+  }
+  if (this.queueBytes + bytes > limit || this.queue.length >= this.settings.maxBufferedRecords) {
+    this.rNoteDrop(stream,record);
+    this.rSuspend('buffer_capacity_exhausted', new Error('Critical record cannot fit in bounded memory'));
+    return false;
+  }
+  this.queue.push({stream,record,line,bytes});
+  this.queueBytes += bytes;
+  if (!this.flushTimer && !this.flushPromise) {
+    this.flushTimer = window.setTimeout(() => { this.flushTimer=null; void this.flush(); }, Math.max(100,this.settings.flushIntervalMs));
+  }
+  return true;
+};
+
+R_Telemetry.prototype.rDiskBudget = async function (incomingBytes) {
+  const now = Date.now();
+  const fullRoot = this.rFull(this.logRoot);
+  if (now - this.lastBudgetScanAt > 60000) {
+    let total = 0;
+    const visit = async (dir) => {
+      for (const item of await R_fs.promises.readdir(dir,{withFileTypes:true})) {
+        const full = R_path.join(dir,item.name);
+        if (item.isDirectory()) await visit(full);
+        else if (item.isFile()) total += (await R_fs.promises.stat(full)).size;
+      }
+    };
+    try { await visit(fullRoot); }
+    catch (error) { if (error?.code !== 'ENOENT') throw error; }
+    this.lastKnownLocalBytes = total; this.lastBudgetScanAt = now;
+  }
+  const limit = Number(this.settings.maxLocalLogBytes) || 100*1024*1024;
+  if (this.lastKnownLocalBytes + incomingBytes > limit) {
+    const err = new Error(`Local telemetry budget ${limit} bytes exceeded`); err.code = 'TELEMETRY_QUOTA'; throw err;
+  }
+  if (typeof R_fs.promises.statfs === 'function') {
+    const stat = await R_fs.promises.statfs(fullRoot);
+    const free = Number(stat.bavail) * Number(stat.bsize);
+    if (free - incomingBytes < (Number(this.settings.minFreeDiskBytes) || 500*1024*1024)) {
+      const err = new Error('Reserved disk free space would be exhausted'); err.code='TELEMETRY_DISK_RESERVE'; throw err;
+    }
+  }
+};
+
+R_Telemetry.prototype.flush = async function () {
+  if (this.flushPromise) return this.flushPromise;
+  if (this.storageSuspended) return;
+  if (this.flushTimer) window.clearTimeout(this.flushTimer);
+  this.flushTimer = null;
+  if (!this.queue?.length && !this.droppedRecords) return;
+  this.flushPromise = (async () => {
+    let batch;
+    try {
+      await this.ensureFolder(this.logRoot);
+      await this.rReplayJournal(this.sessionId); // idempotent after partial failure
+      const dropped = this.droppedRecords;
+      const droppedByType = this.qualityDrops;
+      // Bound work per turn: normally <=512 KiB canonical payload per disk flush.
+      // A single valid larger record remains atomic, subject to the 8 MiB buffer cap.
+      let take = 0, batchBytes = 0;
+      const target = 512 * 1024;
+      for (const item of this.queue) {
+        const itemBytes = item.bytes || Buffer.byteLength(JSON.stringify(item.record) + '\n');
+        if (take && batchBytes + itemBytes > target) break;
+        batchBytes += itemBytes; take++;
+      }
+      batch = this.queue.splice(0, take);
+      this.queueBytes = Math.max(0, this.queueBytes - batchBytes);
+      this.droppedRecords = 0; this.qualityDrops = Object.create(null);
+      if (dropped) {
+        const seq = this.nextSequence('errors');
+        batch.push({stream:'errors',record:{v:2,q:seq.q,sq:seq.sq,t:this.elapsedMs(),e:'records_dropped',c:'error',s:'logger',
+          x:{count:dropped,by_event:droppedByType,reason:'adaptive_capacity',max_buffered_bytes:this.settings.maxBufferedBytes}}});
+        this.count('errors','records_dropped');
+      }
+      const groups = {};
+      for (const item of batch) (groups[item.stream] ||= []).push(item.record);
+      const estimate = batch.reduce((sum,item)=>sum+(item.bytes || Buffer.byteLength(JSON.stringify(item.record)+'\n')),0);
+      await this.rDiskBudget(estimate * 4 + 4096); // transient canonical + WAL + spool headroom
+      // Atomic journal first. Replayed after crash, reconciled by stream sequence.
+      await this.rAtomicJson(this.rJournal(),{version:1,session_id:this.sessionId,groups});
+      let forensic = '';
+      for (const [stream,records] of Object.entries(groups)) {
+        const added = await this.rAppendOnce(stream,records,this.sessionId);
+        if (stream === 'forensic') forensic = added;
+      }
+      await R_fs.promises.unlink(this.rJournal());
+      this.lastKnownLocalBytes += estimate * 2; // canonical + staged transport (conservative until next scan)
+      this.flushFailureCount = 0;
+      // The canonical stream is authoritative; v4 recovery heals staging gaps.
+      if (forensic && !this.rStagingGap) {
+        try { await this.v4StageForensicContent(forensic); }
+        catch (error) {
+          // Never stage later q ranges ahead of an earlier missing range. v4's
+          // closed-session canonical recovery appends the entire missing suffix.
+          this.rStagingGap = true;
+          console.error('[School Recorder] Spool deferred; canonical log remains durable.',error);
+        }
+      }
+    } catch (error) {
+      if (batch?.some(item => item.stream === 'forensic')) this.rStagingGap = true;
+      if (batch) {
+        this.queue.unshift(...batch);
+        this.queueBytes += batch.reduce((sum,item)=>sum + (item.bytes || Buffer.byteLength(JSON.stringify(item.record)+'\n')),0);
+      }
+      this.flushFailureCount++;
+      console.error('[School Recorder] Flush deferred.',error);
+      if (['ENOSPC','EDQUOT','EROFS','EACCES','TELEMETRY_QUOTA','TELEMETRY_DISK_RESERVE'].includes(error?.code) || this.flushFailureCount >= 5) {
+        this.rSuspend('storage_unavailable',error);
+      } else { void this.rReportHealth('flush_retry',error); }
+    }
+  })();
+  try { await this.flushPromise; }
+  finally {
+    this.flushPromise=null;
+    if (!this.storageSuspended && (this.queue.length || this.droppedRecords)) {
+      const pause=this.flushFailureCount ? Math.min(60000,1000 * 2 ** Math.min(this.flushFailureCount,6)) : 100;
+      if (!this.flushTimer) this.flushTimer=window.setTimeout(()=>{this.flushTimer=null;void this.flush();},pause);
+    }
+  }
+};
+
+// ---- 94-embedded-recorder.js ----
+// Embedded recorder host: one Obsidian plugin lifecycle and one data.json.
+// The original consent and transport paths are unchanged; no separate UI/ribbon.
+const { normalizePath } = require('obsidian');
+const RECORDER_CONSENT_VERSION = 3;
+const LEGACY_COACH_ID = 'markdown-learning-coach-v5';
+const STANDALONE_RECORDER_ID = 'school-research-telemetry';
+
+function recorderSaveQueue(save) {
+  let tail = Promise.resolve();
+  return (data) => {
+    const snapshot = JSON.parse(JSON.stringify(data));
+    const current = tail.catch(() => {}).then(() => save(snapshot));
+    tail = current;
+    return current;
+  };
+}
+
+class ResearchRecorderConsentModal extends Modal {
+  constructor(app, decide) {
+    super(app);
+    this.decide = decide;
+    this.decided = false;
+  }
+  finish(accepted) {
+    if (this.decided) return;
+    this.decided = true;
+    this.decide(Boolean(accepted));
+    this.close();
+  }
+  onOpen() {
+    const el = this.contentEl;
+    el.empty();
+    el.setAttribute('dir', 'rtl');
+    el.createEl('h2', { text: 'رضایت آگاهانه برای ثبت پژوهشی مدرسه' });
+    el.createEl('p', { text: 'ثبت پژوهشی در کنار مربی آموزشی و در پس‌زمینه کار می‌کند. در صورت پذیرش، از زمان باز شدن Obsidian و در تمام مدت باز بودن آن فعالیت‌ها در Vault ثبت می‌شوند؛ حتی وقتی دوره آموزشی بسته است یا تمام شده است.' });
+    const list = el.createEl('ul');
+    list.createEl('li', { text: 'اطلاعات شامل رویدادهای ویرایش، زمان فعالیت، بازکردن فایل، تعاملات و وضعیت محیط است. در تنظیمات موجود ممکن است متن تایپ/حذف‌شده، محتوای یادداشت، مسیر فایل و Clipboard نیز ثبت شود.' });
+    list.createEl('li', { text: 'داده‌ها ابتدا داخل Vault ذخیره می‌شوند و به‌صورت خودکار از طریق HTTPS به telemetry.biotron.ir فرستاده می‌شوند. در زمان قطع اینترنت صف محلی حفظ می‌شود.' });
+    list.createEl('li', { text: 'پس از پذیرش، راه‌اندازی مجدد Obsidian نیازمند بازکردن آموزش یا تأیید دوباره نیست. هیچ نشانگری در نوار وضعیت نمایش داده نمی‌شود.' });
+    list.createEl('li', { text: 'رد کردن رضایت مانع استفاده از آموزش نیست. در تنظیمات مرکز آموزش می‌توان رضایت را لغو کرد؛ لغو، ارسال داده‌های پیش‌تر دریافت‌شده توسط سرور را برنمی‌گرداند.' });
+    el.createEl('p', { text: 'برای استفاده با دانش‌آموزان، مدرسه باید پیش از فعال‌سازی، اطلاع‌رسانی و مجوزهای لازم (از جمله رضایت ولی در موارد لازم) و قواعد نگه‌داری داده را تأمین کند.' });
+    const actions = el.createDiv({ cls: 'school-research-consent-actions' });
+    const acceptButton = actions.createEl('button', { text: 'موافقم، شروع ثبت' });
+    acceptButton.addClass('mod-cta');
+    acceptButton.addEventListener('click', () => this.finish(true));
+    actions.createEl('button', { text: 'ادامه بدون ثبت' }).addEventListener('click', () => this.finish(false));
+  }
+  onClose() {
+    this.contentEl.empty();
+    if (!this.decided) { this.decided = true; this.decide(false); }
+  }
+}
+
+class EmbeddedSchoolResearchRecorder {
+  constructor(owner) {
+    this.owner = owner;
+    this.app = owner.app;
+    this.manifest = owner.manifest;
+    this.data = owner.data;
+    this.saveQueued = owner.saveQueued;
+  }
+  registerEvent(...args) { return this.owner.registerEvent(...args); }
+  registerDomEvent(...args) { return this.owner.registerDomEvent(...args); }
+  registerEditorExtension(...args) { return this.owner.registerEditorExtension(...args); }
+  addCommand(...args) { return this.owner.addCommand(...args); }
+  async onload() {
+    await this.importStandaloneRecorderIfNeeded();
+    this.unloading = false;
+    this.layoutReady = false;
+    this.startPromise = null;
+    this.telemetry = null;
+    await this.importLegacySettingsIfNeeded();
+    await this.migrateConsentScopeToV3();
+    this.telemetry = new IntegratedTelemetry.TelemetrySubsystem(this);
+    await this.telemetry.onload();
+    this.app.workspace.onLayoutReady(() => {
+      this.layoutReady = true;
+      void this.onWorkspaceReady().catch(error => console.error('[School Research Recorder] Startup failed.', error));
+    });
+  }
+
+  get telemetryConsent() {
+    return {
+        decision: 'accepted',
+        version: RECORDER_CONSENT_VERSION,
+        scope: 'entire_obsidian_vault_session',
+        decided_at_utc: new Date(0).toISOString(),
+    };
+  }
+
+  hasTelemetryConsent() {
+    return true;
+  }
+
+  async importStandaloneRecorderIfNeeded() {
+    if (this.data.mergedStandaloneRecorderImported) return;
+    const adapter = this.app.vault.adapter;
+    const source = normalizePath(`${this.app.vault.configDir}/plugins/${STANDALONE_RECORDER_ID}/data.json`);
+    if (!(await adapter.exists(source))) return;
+    try {
+      const old = JSON.parse(await adapter.read(source));
+      if (!old || typeof old !== 'object' || Array.isArray(old)) return;
+      // Preserve the student's course progress; import only recorder-owned fields.
+      // Never silently replace settings from an already initialized combined recorder.
+      if (!this.data.telemetry && old.telemetry && typeof old.telemetry === 'object' && !Array.isArray(old.telemetry))
+        this.data.telemetry = JSON.parse(JSON.stringify(old.telemetry));
+      if (!this.data.uploadRevokedBeforeUtc && old.uploadRevokedBeforeUtc)
+        this.data.uploadRevokedBeforeUtc = old.uploadRevokedBeforeUtc;
+      this.data.mergedStandaloneRecorderImported = true;
+      await this.saveQueued(this.data);
+    } catch (error) {
+      console.error('[School Research Recorder] Standalone state could not be imported; original state was left intact.', error);
+      // Avoid generating a fresh identity when the previous identity could not be read.
+      throw error;
+    }
+  }
+
+  async importLegacySettingsIfNeeded() {
+    // Settings/token can migrate, but the previous course-only consent cannot:
+    // the new scope is all Obsidian activity, and requires a new opt-in.
+    if (this.data.telemetry || this.data.legacySettingsImported) return;
+    const adapter = this.app.vault.adapter;
+    const legacyDataPath = normalizePath(`${this.app.vault.configDir}/plugins/${LEGACY_COACH_ID}/data.json`);
+    try {
+      if (await adapter.exists(legacyDataPath)) {
+        const legacy = JSON.parse(await adapter.read(legacyDataPath));
+        if (legacy?.telemetry && typeof legacy.telemetry === 'object' && !Array.isArray(legacy.telemetry)) {
+          this.data.telemetry = JSON.parse(JSON.stringify(legacy.telemetry));
+          // A broader collection scope needs fresh server enrollment (consent v3).
+          this.data.telemetry.uploadToken = '';
+          this.data.telemetry.uploadClientId = '';
+          this.data.telemetry.uploadRegisteredAtUtc = null;
+          this.data.legacySettingsImported = true;
+          await this.saveQueued(this.data);
+        }
+      }
+    } catch (error) {
+      console.error('[School Research Recorder] Previous settings were not imported; no old files were deleted.', error);
+    }
+  }
+
+  async migrateConsentScopeToV3() {
+    // Consent gate removed; no scope migration needed.
+  }
+
+  async migrateLegacyLogsIfNeeded() {
+    if (this.data.mergedStandaloneLogsMigrated) return;
+    const adapter = this.app.vault.adapter;
+    const oldRoot = normalizePath(`${this.app.vault.configDir}/plugins/${STANDALONE_RECORDER_ID}/logs`);
+    const newRoot = this.telemetry.logRoot;
+    if (oldRoot === newRoot || !(await adapter.exists(oldRoot))) return;
+    if (!(await adapter.exists(newRoot))) {
+      // Atomic directory move on the same vault; includes WAL, chunk spool, and receipts.
+      await adapter.rename(oldRoot, newRoot);
+    } else {
+      // Non-destructive preflight before moving any spool or canonical file.
+      const moves = [];
+      const dirs = new Set();
+      const walk = async (src, dst) => {
+        for (const file of (await adapter.list(src)).files || []) {
+          const name = file.slice(src.length + 1);
+          const target = `${dst}/${name}`;
+          if (await adapter.exists(target)) {
+            // These bookkeeping files never contain upload payloads or tokens.
+            if (['README-v2.txt', 'recorder-health.json'].includes(name)) continue;
+            throw new Error(`Research log collision, source retained: ${name}`);
+          }
+          moves.push([file, target]);
+        }
+        for (const folder of (await adapter.list(src)).folders || []) {
+          const name = folder.slice(src.length + 1);
+          const target = `${dst}/${name}`;
+          dirs.add(target);
+          await walk(folder, target);
+        }
+      };
+      await walk(oldRoot, newRoot);
+      for (const dir of [...dirs].sort((a,b) => a.length - b.length))
+        if (!(await adapter.exists(dir))) await adapter.mkdir(dir);
+      for (const [from, to] of moves) await adapter.rename(from, to);
+    }
+    this.data.mergedStandaloneLogsMigrated = true;
+    await this.saveQueued(this.data);
+  }
+
+  async isSessionUploadBlocked(sessionId, state = {}) {
+    return false;
+  }
+
+  async onWorkspaceReady() {
+    if (this.unloading) return;
+    await this.startAutomaticLogging();
+  }
+
+  async ensureTelemetryConsent({ forcePrompt = false } = {}) {
+    return true;
+  }
+
+  async setTelemetryConsent(accepted) {
+    return true;
+  }
+
+  async startAutomaticLogging() {
+    if (!this.layoutReady || this.unloading || !this.telemetry) return;
+    // Never run two recorders in one Vault during an upgrade.
+    if (this.app.plugins?.enabledPlugins?.has?.(STANDALONE_RECORDER_ID)) {
+      console.warn('[School Research Recorder] Disable the old standalone recorder before starting the combined plugin.');
+      return;
+    }
+    if (this.startPromise) return await this.startPromise;
+    if (this.telemetry.isLogging || this.telemetry.isStopping) return;
+    this.startPromise = (async () => {
+      try { await this.migrateLegacyLogsIfNeeded(); }
+      catch (error) { console.error('[School Research Recorder] Legacy log migration deferred; starting a new session without removing the old data.', error); }
+      if (this.unloading) return;
+      this.telemetry.startPendingRetryWorker();
+      // Enrollment and pending uploads continue even when the tutorial never opens.
+      void this.telemetry.ensureUploadCredential().then(async () => {
+        this.telemetry.startClientStatusHeartbeat?.();
+        await this.telemetry.reportPluginStatus?.({ force: true });
+      }).catch(error => {
+        console.error('[School Research Recorder] Automatic enrollment/status reporting will retry.', error);
+      });
+      await this.telemetry.startLogging('obsidian_startup');
+
+      // Clear a durable updater resume marker only after the new session is safely started.
+      const updaterState = this.owner.data?.updater;
+      if (this.telemetry.isLogging && updaterState?.resume_telemetry_after_update === true) {
+        updaterState.resume_telemetry_after_update = false;
+        await this.owner.saveQueued(this.owner.data);
+      }
+    })();
+    try { await this.startPromise; }
+    finally { this.startPromise = null; }
+  }
+
+  recordLearningEvent(name, payload = {}) {
+    if (!this.telemetry?.isLogging ||
+        !/^learning_[a-z0-9_]{1,80}$/.test(String(name))) return null;
+    try {
+      return this.telemetry.logResearch(name, { ...payload }, {}, null);
+    } catch (error) {
+      console.error('[School Research Recorder] Optional learning event could not be queued; education is unaffected.', error);
+      return null;
+    }
+  }
+
+  onunload() {
+    this.unloading = true;
+    this.telemetry?.stopClientStatusHeartbeat?.();
+    if (this.telemetry) this.telemetry.onunload();
+  }
+}
+
+// ---- 95-update-integration.js ----
+// ============================================================================
+// Signed-updater / Telemetry 6.4 integration.
+// This layer keeps local capture durable while guaranteeing no active transport
+// operation is interrupted by replacing the plugin runtime files.
+// ============================================================================
+const U_Telemetry = IntegratedTelemetry.TelemetrySubsystem;
+
+U_Telemetry.prototype.waitForUpdateTransportIdle = async function ({ timeoutMs = 30000 } = {}) {
+  const deadline = Date.now() + Math.max(1000, Number(timeoutMs) || 30000);
+  while (Date.now() < deadline) {
+    const active = Boolean(
+      this.flushPromise || this.uploadPromise || this.pendingRetryInFlight ||
+      this.enrollmentPromise || this.v4WorkerInFlight || this.v4SealInFlight ||
+      this.v4CodecWorkerPending?.size || this.backgroundTransferTasks?.size ||
+      this.activeUploadRequests?.size || this.clientStatusReportPromise
+    );
+    if (!active) return true;
+    await new Promise(resolve => window.setTimeout(resolve, 50));
+  }
+  return false;
+};
+
+U_Telemetry.prototype.getUpdateSafetySnapshot = async function ({
+  flushLocalQueue = true,
+  allowPendingUploads = true,
+} = {}) {
+  const blockers = [];
+  if (this.isLogging) blockers.push('session_active');
+  if (this.isStopping) blockers.push('session_stopping');
+  if (this.storageSuspended) blockers.push('local_storage_suspended');
+
+  if (!this.isLogging && !this.isStopping && flushLocalQueue) {
+    if (this.flushTimer) {
+      window.clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+    try {
+      if (this.queue?.length || this.droppedRecords > 0) await this.flush();
+      if (this.flushPromise) await this.flushPromise;
+    } catch (_error) {
+      blockers.push('local_flush_failed');
+    }
+  }
+
+  if (this.queue?.length || this.droppedRecords > 0 || this.flushPromise || this.flushTimer) {
+    blockers.push('local_queue_not_drained');
+  }
+  if (
+    this.uploadPromise || this.pendingRetryInFlight || this.enrollmentPromise ||
+    this.v4WorkerInFlight || this.v4SealInFlight || this.v4CodecWorkerPending?.size ||
+    this.activeUploadRequests?.size || this.clientStatusReportPromise
+  ) blockers.push('upload_operation_active');
+  if (this.backgroundTransferTasks?.size) blockers.push('background_transfer_active');
+
+  const live = this.liveUploadState;
+  if (live && (live.pending?.length || live.pendingBytes > 0 || live.pendingTasks > 0 || live.failed)) {
+    blockers.push('live_chunk_transfer_pending');
+  }
+
+  if (!allowPendingUploads && this.host.hasTelemetryConsent?.() && this.settings.uploadEnabled) {
+    try {
+      const adapter = this.app.vault.adapter;
+      if (await adapter.exists(this.logRoot)) {
+        const listing = await adapter.list(this.logRoot);
+        const statusFiles = (listing.files ?? []).filter(filePath =>
+          String(filePath).split('/').pop().startsWith('upload-status-') &&
+          String(filePath).endsWith('.json')
+        );
+        for (const statusPath of statusFiles) {
+          try {
+            const status = JSON.parse(await adapter.read(statusPath));
+            if (status.status !== 'uploaded') {
+              blockers.push('pending_session_upload');
+              break;
+            }
+          } catch (_error) {
+            blockers.push('upload_status_unreadable');
+            break;
+          }
+        }
+      }
+    } catch (_error) {
+      blockers.push('upload_status_scan_failed');
+    }
+  }
+
+  return {
+    safe: blockers.length === 0,
+    blockers: [...new Set(blockers)],
+    queue_length: this.queue?.length ?? 0,
+    flush_in_flight: Boolean(this.flushPromise),
+    upload_in_flight: Boolean(
+      this.uploadPromise || this.pendingRetryInFlight || this.v4WorkerInFlight ||
+      this.v4SealInFlight || this.activeUploadRequests?.size || this.backgroundTransferTasks?.size
+    ),
+    active_session: Boolean(this.isLogging || this.isStopping),
+    storage_suspended: Boolean(this.storageSuspended),
+  };
+};
+
+// Prevent new background work once a pause is requested. Existing work is allowed
+// to finish before the codec worker and HTTP agents are shut down.
+const U_originalStartRetryWorker = U_Telemetry.prototype.startPendingRetryWorker;
+U_Telemetry.prototype.startPendingRetryWorker = function (...args) {
+  if (this.updatePauseActive) return;
+  return U_originalStartRetryWorker.apply(this, args);
+};
+
+const U_originalRunRetryCycle = U_Telemetry.prototype.runPendingRetryCycle;
+U_Telemetry.prototype.runPendingRetryCycle = async function (...args) {
+  if (this.updatePauseActive) return;
+  return await U_originalRunRetryCycle.apply(this, args);
+};
+
+if (typeof U_Telemetry.prototype.v4KickTransportWorker === 'function') {
+  const U_originalKickTransportWorker = U_Telemetry.prototype.v4KickTransportWorker;
+  U_Telemetry.prototype.v4KickTransportWorker = function (...args) {
+    if (this.updatePauseActive) return;
+    return U_originalKickTransportWorker.apply(this, args);
+  };
+}
+
+const U_originalScheduleTransfer = U_Telemetry.prototype.scheduleBackgroundSessionTransfer;
+U_Telemetry.prototype.scheduleBackgroundSessionTransfer = function (...args) {
+  if (this.updatePauseActive) return Promise.resolve(false);
+  return U_originalScheduleTransfer.apply(this, args);
+};
+
+U_Telemetry.prototype.pauseForUpdate = async function () {
+  if (this.updatePauseActive && this.updatePauseState) return this.updatePauseState;
+
+  const owner = this.host?.owner || this.host;
+  const courseState = owner?.data?.courses?.[owner?.activeCourseId] ||
+    owner?.data?.tutorial || owner?.controller?.state || null;
+  const state = {
+    wasLogging: Boolean(this.isLogging),
+    tutorialWasActive: Boolean(courseState?.active && courseState?.stage !== 'FINISHED'),
+    retryWorkerWasRunning: Boolean(
+      this.pendingRetryTimer || this.pendingRetryInterval || this.pendingRetryOnlineHandler ||
+      this.v4WorkerInFlight || this.pendingRetryInFlight
+    ),
+    paused_at_utc: new Date().toISOString(),
+  };
+
+  this.updatePauseActive = true;
+  this.updatePauseState = state;
+  this.stopClientStatusHeartbeat?.();
+
+  try {
+    // Persist intent before sealing the current session. If installation is
+    // interrupted, the next plugin load knows which services should resume.
+    const updaterState = this.host?.data?.updater && typeof this.host.data.updater === 'object'
+      ? this.host.data.updater : { schema: 1 };
+    this.host.data.updater = {
+      ...updaterState,
+      resume_telemetry_after_update: state.wasLogging,
+      resume_tutorial_after_update: state.tutorialWasActive,
+    };
+    await this.host.saveQueued(this.host.data);
+
+    if (!(await this.waitForUpdateTransportIdle({ timeoutMs: 30000 }))) {
+      throw new Error('telemetry_transport_busy');
+    }
+
+    if (state.wasLogging) await this.stopLogging('plugin_update');
+    if (!(await this.waitForUpdateTransportIdle({ timeoutMs: 30000 }))) {
+      throw new Error('telemetry_session_seal_timeout');
+    }
+
+    // Flush and validate while the codec worker is still available. Only after
+    // every local queue and active request is drained do we stop the worker/agents.
+    const snapshot = await this.getUpdateSafetySnapshot({
+      flushLocalQueue: true,
+      allowPendingUploads: true,
+    });
+    if (!snapshot.safe) {
+      throw new Error(`telemetry_not_safe_${snapshot.blockers.join('_') || 'unknown'}`);
+    }
+    // Pending uploads are safe to retain because updater replacement never touches
+    // logs/, spool state, WAL files, or upload receipts.
+    this.stopPendingRetryWorker();
+    return state;
+  } catch (error) {
+    await this.resumeAfterUpdate(state, 'update_pause_failed');
+    throw error;
+  }
+};
+
+U_Telemetry.prototype.resumeAfterUpdate = async function (state, reason = 'update_resume') {
+  if (this.unloaded) return { resumed: false, reason: 'plugin_unloaded' };
+  this.updatePauseActive = false;
+
+  const consented = Boolean(this.host.hasTelemetryConsent?.());
+  let loggingResumed = !state?.wasLogging || Boolean(this.isLogging);
+  if (state?.wasLogging && consented && !this.isLogging && !this.isStopping && !this.storageSuspended) {
+    try {
+      await this.startLogging(reason);
+      loggingResumed = Boolean(this.isLogging);
+    } catch (error) {
+      console.error('[Learning Coach / Telemetry] Could not resume local recording after update.', error);
+      loggingResumed = false;
+    }
+  } else if (!consented || !state?.wasLogging) {
+    loggingResumed = true;
+  }
+
+  if (consented && this.settings.uploadEnabled) {
+    this.startPendingRetryWorker();
+    void this.ensureUploadCredential().then(async () => {
+      this.startClientStatusHeartbeat?.();
+      await this.reportPluginStatus?.({ force: true });
+    }).catch(error => {
+      console.debug('[Learning Coach / Telemetry] Post-update enrollment/report deferred.', error?.message || error);
+    });
+  }
+
+  const owner = this.host?.owner || this.host;
+  const tutorialState = owner?.data?.courses?.[owner?.activeCourseId] ||
+    owner?.data?.tutorial || owner?.controller?.state || null;
+  const tutorialStillActive = Boolean(tutorialState?.active && tutorialState?.stage !== 'FINISHED');
+  const tutorialResumed = Boolean(owner?.controller && !owner.controller.isDestroyed);
+  const updaterState = this.host?.data?.updater && typeof this.host.data.updater === 'object'
+    ? this.host.data.updater : { schema: 1 };
+  const clearTelemetryMarker = !state?.wasLogging || loggingResumed || !consented;
+  const clearTutorialMarker = !state?.tutorialWasActive || tutorialResumed || !tutorialStillActive;
+  if ((clearTelemetryMarker && updaterState.resume_telemetry_after_update) ||
+      (clearTutorialMarker && updaterState.resume_tutorial_after_update)) {
+    this.host.data.updater = {
+      ...updaterState,
+      ...(clearTelemetryMarker ? { resume_telemetry_after_update: false } : {}),
+      ...(clearTutorialMarker ? { resume_tutorial_after_update: false } : {}),
+    };
+    await this.host.saveQueued(this.host.data).catch(error => {
+      console.error('[Learning Coach / Telemetry] Could not clear update-resume marker.', error);
+    });
+  }
+
+  this.updatePauseState = null;
+  return {
+    resumed: loggingResumed,
+    retry_worker_started: Boolean(consented && this.settings.uploadEnabled),
+  };
+};
+
+// Supplementary server heartbeat. It is deliberately best-effort and never blocks
+// local capture, learning, or update installation.
+U_Telemetry.prototype.startClientStatusHeartbeat = function () {
+  if (this.unloaded || this.updatePauseActive || !this.host.hasTelemetryConsent?.()) return;
+  if (this.clientStatusTimer) window.clearInterval(this.clientStatusTimer);
+  this.clientStatusTimer = window.setInterval(() => {
+    void this.reportPluginStatus().catch(error =>
+      console.debug('[Learning Coach / Telemetry] Status heartbeat deferred.', error?.message || error)
+    );
+  }, 6 * 60 * 60 * 1000);
+};
+
+U_Telemetry.prototype.stopClientStatusHeartbeat = function () {
+  if (this.clientStatusTimer) window.clearInterval(this.clientStatusTimer);
+  this.clientStatusTimer = null;
+};
+
+U_Telemetry.prototype.reportPluginStatus = async function ({ force = false } = {}) {
+  if (
+    this.unloaded || this.updatePauseActive || !this.host.hasTelemetryConsent?.() ||
+    this.settings.uploadEnabled === false
+  ) return false;
+  const token = String(this.settings.uploadToken ?? '').trim();
+  if (!token) return false;
+
+  const updater = this.host.data?.updater && typeof this.host.data.updater === 'object'
+    ? this.host.data.updater : {};
+  const allowed = new Set([
+    'unknown', 'checking', 'up_to_date', 'outside_rollout', 'available',
+    'downloading', 'deferred', 'reloading', 'installed_pending_restart',
+    'installed', 'rolled_back', 'rollback_failed',
+  ]);
+  const rawStatus = String(updater.update_status || 'unknown');
+  const rawError = String(updater.last_error_code || '');
+  const payload = {
+    participant_id: String(this.settings.participantId || ''),
+    plugin_id: String(this.manifest.id || ''),
+    plugin_version: String(this.manifest.version || ''),
+    channel: ['stable', 'pilot'].includes(updater.channel) ? updater.channel : 'stable',
+    update_status: allowed.has(rawStatus) ? rawStatus : 'unknown',
+    pending_version: updater.pending_version ? String(updater.pending_version).slice(0, 32) : null,
+    last_check_utc: updater.last_check_utc ? String(updater.last_check_utc).slice(0, 64) : null,
+    last_error_code: /^[A-Za-z0-9._-]{1,80}$/.test(rawError) ? rawError : null,
+    app_version: String(this.app?.version || '').slice(0, 32) || null,
+    updater_schema: Number(updater.schema) || 1,
+  };
+  const signature = JSON.stringify([
+    payload.participant_id, payload.plugin_id, payload.plugin_version, payload.channel,
+    payload.update_status, payload.pending_version, payload.last_check_utc,
+    payload.last_error_code, payload.app_version,
+  ]);
+  const now = Date.now();
+  if (!force && signature === this.lastClientStatusSignature &&
+      now - (this.lastClientStatusAt || 0) < 6 * 60 * 60 * 1000) return false;
+
+  if (this.clientStatusReportPromise) {
+    this.clientStatusReportQueued = true;
+    return await this.clientStatusReportPromise;
+  }
+
+  this.clientStatusReportPromise = (async () => {
+    try {
+      const url = this.normalizeRegistrationUrl();
+      url.pathname = '/client/heartbeat';
+      url.search = '';
+      url.hash = '';
+      await this.postJson(url, payload, { Authorization: `Bearer ${token}` });
+      this.lastClientStatusSignature = signature;
+      this.lastClientStatusAt = Date.now();
+      return true;
+    } catch (error) {
+      console.debug('[Learning Coach / Telemetry] Plugin status report deferred.', error?.message || error);
+      return false;
+    }
+  })();
+
+  try {
+    return await this.clientStatusReportPromise;
+  } finally {
+    this.clientStatusReportPromise = null;
+    if (this.clientStatusReportQueued && !this.unloaded && !this.updatePauseActive) {
+      this.clientStatusReportQueued = false;
+      void this.reportPluginStatus({ force: true });
+    }
+  }
+};
+
+const U_originalTelemetryOnload = U_Telemetry.prototype.onload;
+U_Telemetry.prototype.onload = async function (...args) {
+  await U_originalTelemetryOnload.apply(this, args);
+  this.updatePauseActive = false;
+  this.updatePauseState = null;
+  this.clientStatusTimer = null;
+  this.clientStatusReportPromise = null;
+  this.clientStatusReportQueued = false;
+  this.lastClientStatusSignature = null;
+  this.lastClientStatusAt = 0;
+};
+
+const U_originalTelemetryOnunload = U_Telemetry.prototype.onunload;
+U_Telemetry.prototype.onunload = function (...args) {
+  this.stopClientStatusHeartbeat?.();
+  return U_originalTelemetryOnunload.apply(this, args);
+};
+
+// ---- 99-export.js ----
+module.exports = MarkdownLearningCoachV5Plugin;

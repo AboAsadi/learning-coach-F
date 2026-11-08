@@ -1,0 +1,9 @@
+{
+  "id": "markdown-learning-coach-v5",
+  "name": "مرکز آموزش · مربی تعاملی + ثبت پژوهشی",
+  "version": "6.4.1",
+  "minAppVersion": "1.7.2",
+  "description": "مرکز دوره‌های Obsidian با مربی تعاملی Markdown، ثبت پژوهشی رضایت‌محور Telemetry 6.4، به‌روزرسان امن امضاشده و مدیریت افزونه‌های تخصیص‌یافته.",
+  "author": "Learning Tools",
+  "isDesktopOnly": true
+}

@@ -1,0 +1,12 @@
+{
+  "name": "markdown-learning-coach-exact-source",
+  "version": "6.4.1",
+  "private": true,
+  "description": "Lossless, source-split snapshot of the provided Markdown Learning Coach 6.4.1 installer; no runtime changes",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "verify:baseline": "node verify-baseline.mjs",
+    "check": "node --check main.js && node verify-baseline.mjs"
+  }
+}

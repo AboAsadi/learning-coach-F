@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+*.log
+*.tmp
+.env
+.env.*
+**/.transport-v4/
+**/logs/
+**/participant-*-archive.zip
+**/file-recovery-export*
