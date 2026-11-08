@@ -1,0 +1,26 @@
+name: Learning Coach Snapshot Pilot Tests
+on:
+  push:
+    branches:
+      - feature/vault-snapshots-and-file-recovery
+  pull_request:
+    paths:
+      - 'plugin/markdown-learning-coach-6.4.1/**'
+      - '.github/workflows/snapshot-test.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugin/markdown-learning-coach-6.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build, syntax-check, verify baseline and run snapshot tests
+        run: npm run check
+      - name: Ensure committed installer bundle matches the source build
+        run: git diff --exit-code -- main.js
