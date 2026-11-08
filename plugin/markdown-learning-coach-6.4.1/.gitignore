@@ -1,0 +1,5 @@
+node_modules/
+*.jsonl.gz
+*.partial
+snapshot-exports/
+*.log
