@@ -201,3 +201,45 @@ test('offline archive verifier accepts a valid capture and detects tampering', a
     await assert.rejects(()=>verifySnapshotArchive(result.file));
   } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
+
+
+test('seven absolute historical records remain excluded by default and visible in local diagnostics', async () => {
+  const rows=Array.from({length:7},(_,i)=>({path:'/old/location/My Knowledge/Note'+i+'.md',ts:1790000000000+i,data:'private-'+i}));
+  const app=appWith(rows);
+  const result=await S.inspectRecovery(app);
+  assert.equal(result.included,0);
+  assert.equal(result.excluded_outside_vault_or_hidden,7);
+  const diag=await S.diagnoseRecoveryPaths(app);
+  assert.equal(diag.entries.length,7);
+  assert.ok(diag.entries.every(x=>x.classification==='different_or_historical_vault_path'));
+  assert.equal(JSON.stringify(diag).includes('private-'),false);
+});
+
+test('historical paths are never silently remapped; separate local-only export can preserve all seven', async () => {
+  const rows=Array.from({length:7},(_,i)=>({path:'/old/location/My Knowledge/Note'+i+'.md',ts:1790000000000+i,data:'old text-'+i}));
+  const dir=await tempDir();
+  try {
+    const app=appWith(rows);
+    const scoped=await S.captureLocal(app,'recovery',{directory:dir});
+    assert.equal(scoped.counts.recovery_snapshots,0);
+    const entire=await S.captureLocal(app,'recovery-all',{directory:dir});
+    assert.equal(entire.counts.recovery_snapshots,7);
+    const records=await unpack(entire.file);
+    assert.equal(records[0].mode,'recovery-all');
+    assert.ok(records[0].scope.includes('ALL locally accessible'));
+    const copies=records.filter(r=>r.type==='file_recovery_snapshot');
+    assert.ok(copies.every(r=>r.relative_path===null && r.source_scope==='unscoped_device_history'));
+    assert.equal(copies[0].original.path,rows[0].path);
+    assert.equal(copies[0].original.data,'old text-0');
+    const {verifySnapshotArchive}=await import('../tools/verify-snapshot.mjs');
+    assert.equal((await verifySnapshotArchive(entire.file)).valid,true);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('unscoped full-device mode fails closed on malformed records', async () => {
+  const dir=await tempDir();
+  try {
+    await assert.rejects(()=>S.captureLocal(appWith([{path:'/old/a.md',ts:1,data:'x'}, {path:'/old/b.md',ts:1,data:null}]),'recovery-all',{directory:dir}),/unsupported_recovery_records/);
+    assert.deepEqual(await fs.readdir(dir),[]);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
