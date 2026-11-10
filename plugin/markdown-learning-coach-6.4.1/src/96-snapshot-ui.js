@@ -13,10 +13,12 @@ class VaultSnapshotConsentModal extends Modal {
       vault: 'همه فایل‌های قابل مشاهده در Vault، شامل متن، PDF و تصویر با بایت اصلی و تاریخ‌های فایل در خروجی محلی قرار می‌گیرند.',
       recovery: 'تمام نسخه‌های قابل دسترس File Recovery برای مسیر همین Vault، حتی متن‌های حذف‌شده و نسخه‌های مربوط به فایل‌های حذف‌شده، استخراج می‌شوند.',
       both: 'هر دو مجموعه، یعنی فایل‌های کنونی Vault و تاریخچه File Recovery، در یک آرشیو محلی ذخیره می‌شوند.',
+      'recovery-all': 'هشدار: این خروجی شامل تمام Snapshotهای موجود در پایگاه داده File Recovery قابل دسترس، حتی نسخه‌های متعلق به Vaultهای دیگر یا مسیر قدیمی، خواهد بود. تنها برای بررسی روی دستگاه خودتان؛ هیچ داده‌ای ارسال نمی‌شود.',
     };
     root.createEl('p', { text: descriptions[this.mode] });
     root.createEl('p', { text: 'این خروجی می‌تواند داده‌های محرمانه، متن‌های حذف‌شده و مسیر کامل فایل‌ها را دربر داشته باشد. ذخیره فقط در Downloads، خارج از Vault، انجام می‌شود. هیچ ارسالی به سرور، GitHub یا Telemetry وجود ندارد.' });
     root.createEl('p', { text: 'این عملیات روی دیتابیس File Recovery و هیچ‌یک از فایل‌های Vault تغییر ایجاد نمی‌کند. خروجی یک فایل فشرده JSONL است؛ اگر فایل‌ها حین خواندن تغییر کنند یا داده‌ای ناسازگار باشد، خروجی ناقص منتشر نمی‌شود.' });
+    if (this.mode === 'recovery-all') root.createEl('p', { text: 'این گزینه عمداً محدودسازی مسیر Vault را کنار می‌گذارد؛ مسیر اصلی هر رکورد حفظ می‌شود. خروجی ممکن است حاوی متن حذف‌شده و اطلاعات بسیار خصوصی باشد. تنها پس از تأیید شما روی همین دستگاه ذخیره می‌شود.' });
     new Setting(root)
       .addButton(button => button.setButtonText('لغو').onClick(() => this.close()))
       .addButton(button => button.setButtonText('تأیید و ذخیره محلی').setCta().onClick(() => {
@@ -40,6 +42,8 @@ class VaultSnapshotManager {
     ];
     this.plugin.addCommand({ id: 'inspect-vault-snapshot', name: 'مشاهده آمار Vault بدون خواندن محتوا', callback: () => void this.inspect('vault') });
     this.plugin.addCommand({ id: 'inspect-core-file-recovery', name: 'مشاهده آمار File Recovery بدون خروجی', callback: () => void this.inspect('recovery') });
+    this.plugin.addCommand({ id: 'diagnose-core-file-recovery-paths', name: 'تشخیص مسیر Snapshotهای File Recovery روی دستگاه', callback: () => void this.diagnoseRecovery() });
+    this.plugin.addCommand({ id: 'capture-local-recovery-all', name: 'خروجی کامل محلی File Recovery دستگاه (نیازمند تأیید)', callback: () => this.confirm('recovery-all') });
     for (const [mode, name] of modes) {
       this.plugin.addCommand({ id: 'capture-local-' + mode, name,
         callback: () => this.confirm(mode) });
@@ -64,6 +68,33 @@ class VaultSnapshotManager {
     } catch (error) {
       console.error('[Vault Snapshot] Inspection failed:', error);
       new Notice('بررسی ناموفق بود: ' + String(error?.message || error), 18000);
+    }
+  }
+  async diagnoseRecovery() {
+    if (this.busy) { new Notice('یک عملیات دیگر در حال اجراست.'); return; }
+    try {
+      const result = await VaultSnapshotCore.diagnoseRecoveryPaths(this.plugin.app);
+      const modal = new Modal(this.plugin.app);
+      modal.titleEl.setText('تشخیص محلی مسیرهای File Recovery');
+      modal.contentEl.createEl('p', { text: 'فقط مسیرها و دلیل طبقه‌بندی نمایش داده می‌شوند؛ متن Snapshotها خوانده شده ولی نمایش، ذخیره یا ارسال نمی‌شود. مسیرهای این پنجره ممکن است خصوصی باشند.' });
+      modal.contentEl.createEl('p', { text: 'مسیر Vault فعلی: ' + result.base_path });
+      modal.contentEl.createEl('p', { text: 'پایگاه داده: ' + result.database_name + ' | اختصاصی بودن به Vault تأیید شده: ' + (result.per_vault_database_confirmed ? 'بله' : 'خیر / نامشخص') });
+      const summary = result.stats;
+      modal.contentEl.createEl('p', { text: `کل: ${summary.total_records}، در Vault فعلی: ${summary.included}، خارج/مخفی: ${summary.excluded_outside_vault_or_hidden}، مسیر نامطمئن: ${summary.ambiguous_unscoped_relative_paths}` });
+      const list = modal.contentEl.createEl('div');
+      list.style.maxHeight = '40vh';
+      list.style.overflow = 'auto';
+      for (const entry of result.entries.slice(0, 100)) {
+        const item = list.createEl('p');
+        item.createEl('strong', { text: entry.classification + ': ' });
+        item.createEl('code', { text: entry.path || '<unsupported>' });
+      }
+      if (result.entries.length > 100) list.createEl('p', { text: 'فقط ۱۰۰ مسیر اول نمایش داده شده‌اند.' });
+      new Setting(modal.contentEl).addButton(b => b.setButtonText('بستن').onClick(() => modal.close()));
+      modal.open();
+    } catch (error) {
+      console.error('[Vault Snapshot] Recovery path diagnosis failed:', String(error?.message || error));
+      new Notice('تشخیص مسیر ناموفق بود: ' + String(error?.message || error), 14000);
     }
   }
   async exportLocal(mode) {
@@ -96,9 +127,15 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('گرفتن Snapshot کامل فایل‌های Vault')
       .setDesc('فایل‌های Markdown، Canvas و پیوست‌ها به صورت بایت‌به‌بایت؛ پیکربندی مخفی .obsidian مستثناست.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('vault')));
+    new Setting(containerEl).setName('تشخیص مسیر هفتۀ File Recovery')
+      .setDesc('نمایش مسیر اصلی و دلیل قرارنگرفتن رکوردها در Vault فعلی، فقط روی همین دستگاه. هیچ فایل خروجی ساخته نمی‌شود.')
+      .addButton(button => button.setButtonText('نمایش مسیرها').onClick(() => this.diagnoseRecovery()));
     new Setting(containerEl).setName('استخراج کامل File Recovery موجود')
       .setDesc('تمام رکوردهای قابل انتساب به مسیر فعلی Vault، حتی مربوط به یادداشت‌های حذف‌شده، با زمان و متن اصلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('recovery')));
+    new Setting(containerEl).setName('خروجی کامل File Recovery دستگاه (حتی مسیرهای خارج از Vault)')
+      .setDesc('فقط با تأیید مستقل و برای آزمایش شخصی. ممکن است نسخه‌های دیگر Vaultها و متن‌های حذف‌شده را شامل شود؛ هیچ ارسالی انجام نمی‌شود.')
+      .addButton(button => button.setButtonText('بازبینی و خروجی کل دستگاه').onClick(() => this.confirm('recovery-all')));
     new Setting(containerEl).setName('آرشیو ترکیبی Vault + File Recovery')
       .setDesc('یک فایل فشرده شامل هر دو منبع، با هش‌گذاری و وضعیت قابل‌بررسی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('both')));
