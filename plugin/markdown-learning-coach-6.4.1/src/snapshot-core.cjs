@@ -9,8 +9,9 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
+const RecoveryForensics = require('./recovery-forensics.cjs');
 
-const SCHEMA = 'learning-coach-local-snapshot-v1';
+const SCHEMA = 'learning-coach-local-snapshot-v2';
 const LIMITS = Object.freeze({ maxFiles: 25000, maxFileBytes: 512 * 1024 ** 2,
   maxVaultBytes: 2 * 1024 ** 3, maxRecoveryRows: 100000,
   maxRecoveryTextBytes: 512 * 1024 ** 2 });
@@ -284,7 +285,7 @@ function graphSnapshotRecords(app) {
 function makeExportLines(app, mode, config, summary) {
   const started = new Date().toISOString();
   const runningHash = crypto.createHash('sha256');
-  const count = { files: 0, folders: 0, recovery_snapshots: 0, graph_edges: 0, vault_bytes: 0, recovery_bytes: 0 };
+  const count = { files: 0, folders: 0, recovery_snapshots: 0, recovery_database_records: 0, graph_edges: 0, vault_bytes: 0, recovery_bytes: 0 };
   async function* lines() {
     function serialize(row) {
       const line = JSON.stringify(row) + '\n';
@@ -298,7 +299,10 @@ function makeExportLines(app, mode, config, summary) {
         : 'Vault API visible files (not hidden/.obsidian); File Recovery scoped by absolute path',
       format: 'gzip_compressed_jsonl',
       restrictions: LIMITS,
-      recovery_stats: config.recovery?.stats || null });
+      obsidian_version: typeof app.getVersion === 'function' ? app.getVersion() : (app.version || null),
+      recovery_stats: config.recovery?.stats || null,
+      recovery_database: config.recovery?.database?.metadata || null,
+      recovery_settings: config.recovery?.settings || null });
     if (config.vault) {
       for (const folder of config.vault.folders) {
         count.folders++;
@@ -320,15 +324,47 @@ function makeExportLines(app, mode, config, summary) {
       }
     }
     if (config.recovery) {
-      if (config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
-      for (const { row, relativePath } of config.recovery.selected) {
-        const copy = exactSerializableMetadata(row);
-        const encoded = Buffer.from(row.data, 'utf8');
+      if (mode !== 'recovery-all' && config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
+      for (const { row, relativePath, rawOnly } of config.recovery.selected) {
+        const entry = config.recovery.entryByValue.get(row);
+        if (!entry) throw new Error('file_recovery_cursor_entry_missing');
+        const structured = await RecoveryForensics.encodeStructured(row);
+        const structuredHash = hash(Buffer.from(JSON.stringify(structured), 'utf8'));
+        const key = await RecoveryForensics.encodeStructured(entry.key);
+        const primaryKey = await RecoveryForensics.encodeStructured(entry.primaryKey);
+        count.recovery_bytes += Buffer.byteLength(JSON.stringify(structured), 'utf8');
+        if (count.recovery_bytes > RecoveryForensics.MAX_ENCODED_BYTES)
+          throw new Error('file_recovery_export_exceeds_encoded_byte_limit');
+        if (rawOnly) {
+          count.recovery_database_records++;
+          yield serialize({ type: 'file_recovery_database_record', store: 'backups',
+            idb_key: key, idb_primary_key: primaryKey,
+            idb_value: structured, idb_value_sha256: structuredHash });
+          continue;
+        }
+        let copy, originalFormat = 'json_projection';
+        try { copy = exactSerializableMetadata(row); }
+        catch { copy = { path: row.path, ts: row.ts, data: row.data }; originalFormat = 'display_fields_only'; }
         count.recovery_snapshots++;
-        count.recovery_bytes += encoded.byteLength;
         yield serialize({ type: 'file_recovery_snapshot', relative_path: relativePath,
           source_scope: relativePath ? 'current_vault' : 'unscoped_device_history',
-          original: copy, text_sha256: hash(encoded) });
+          idb_store: 'backups', idb_key: key, idb_primary_key: primaryKey,
+          idb_value: structured, idb_value_sha256: structuredHash,
+          original_format: originalFormat, original: copy,
+          text_sha256: hash(Buffer.from(row.data, 'utf8')) });
+      }
+      for (const entry of config.recovery.database.otherRows) {
+        const value = await RecoveryForensics.encodeStructured(entry.value);
+        const valueHash = hash(Buffer.from(JSON.stringify(value), 'utf8'));
+        const key = await RecoveryForensics.encodeStructured(entry.key);
+        const primaryKey = await RecoveryForensics.encodeStructured(entry.primaryKey);
+        count.recovery_bytes += Buffer.byteLength(JSON.stringify(value), 'utf8');
+        if (count.recovery_bytes > RecoveryForensics.MAX_ENCODED_BYTES)
+          throw new Error('file_recovery_export_exceeds_encoded_byte_limit');
+        count.recovery_database_records++;
+        yield serialize({ type: 'file_recovery_database_record', store: entry.store,
+          idb_key: key, idb_primary_key: primaryKey,
+          idb_value: value, idb_value_sha256: valueHash });
       }
     }
     summary.counts = { ...count };
@@ -341,23 +377,45 @@ function makeExportLines(app, mode, config, summary) {
 async function captureLocal(app, mode, options = {}) {
   if (!CONTENT_TYPES.has(mode)) throw new Error('invalid_snapshot_mode');
   const vault = app?.vault;
-  if (!vault || typeof vault.readBinary !== 'function' || !vault.adapter?.stat)
+  if (!vault || (mode === 'vault' || mode === 'both') &&
+      (typeof vault.readBinary !== 'function' || !vault.adapter?.stat))
     throw new Error('vault_binary_read_unavailable');
   const config = {};
-  if (mode !== 'recovery') {
+  if (mode === 'vault' || mode === 'both') {
     const { files, plannedBytes } = stableFileList(vault);
     config.vault = { files, folders: stableFolders(vault), plannedBytes };
   }
   if (mode !== 'vault') {
-    const rows = await readCoreRecovery(app);
+    const includeOtherStores = mode === 'recovery-all';
+    const database = await RecoveryForensics.scanDatabase(app, { includeOtherStores });
     const base = basePathForVault(app);
     const recoveryOptions = { allowRelative: await perVaultRecoveryDatabaseConfirmed(app) };
-    config.recovery = mode === 'recovery-all'
-      ? selectAllRecoveryRows(rows, base, recoveryOptions)
-      : inspectRecoveryRows(rows, base, recoveryOptions);
-    if (config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
-    if (mode !== 'recovery-all' && config.recovery.stats.ambiguous_unscoped_relative_paths)
-      throw new Error('relative_recovery_paths_cannot_be_attributed_to_current_vault');
+    const rows = database.backupRows.map(entry => entry.value);
+    const entryByValue = new Map(database.backupRows.map(entry => [entry.value, entry]));
+    let selected;
+    let stats;
+    if (includeOtherStores) {
+      // Full-database mode never drops unclassified backup values or other stores.
+      const compatible = rows.filter(row => row && typeof row === 'object' && !Array.isArray(row) &&
+        typeof row.path === 'string' && Number.isFinite(row.ts) && typeof row.data === 'string');
+      const classified = selectAllRecoveryRows(compatible, base, recoveryOptions);
+      const compatibleSet = new Set(compatible);
+      selected = rows.map(row => compatibleSet.has(row)
+        ? classified.selected.find(x => x.row === row)
+        : { row, relativePath: null, rawOnly: true });
+      stats = { ...classified.stats, total_records: rows.length,
+        included: rows.length, unsupported: rows.length - compatible.length,
+        database_other_store_records: database.otherRows.length };
+    } else {
+      const selection = inspectRecoveryRows(rows, base, recoveryOptions);
+      selected = selection.selected;
+      stats = selection.stats;
+      if (stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
+      if (stats.ambiguous_unscoped_relative_paths)
+        throw new Error('relative_recovery_paths_cannot_be_attributed_to_current_vault');
+    }
+    config.recovery = { selected, stats, entryByValue, database,
+      settings: RecoveryForensics.inspectRecoverySettings(app) };
   }
   const directory = options.directory || path.join(os.homedir(), 'Downloads');
   const stat = await fsPromises.stat(directory).catch(() => null);
@@ -387,5 +445,5 @@ async function captureLocal(app, mode, options = {}) {
 module.exports = {
   SCHEMA, LIMITS, safePath, recoveryRelativePath, stableFileList, stableFolders,
   inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, diagnoseRecoveryPaths, selectAllRecoveryRows, perVaultRecoveryDatabaseConfirmed,
-  readStableVaultFile, graphSnapshotRecords, captureLocal,
+  readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics,
 };
