@@ -1,7 +1,7 @@
 {
   "id": "markdown-learning-coach-v5",
   "name": "مرکز آموزش · مربی تعاملی + ثبت پژوهشی",
-  "version": "6.4.2-beta.1",
+  "version": "6.4.2-beta.2",
   "minAppVersion": "1.7.2",
   "description": "Learning Coach 6.4.1 + opt-in local Vault and File Recovery snapshot export (pilot test, no snapshot upload)",
   "author": "Learning Tools",
