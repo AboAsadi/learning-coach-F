@@ -10321,7 +10321,7 @@ function inspectRecoverySettings(app) {
     ['core_plugin_settings', core?.settings],
     ['core_instance_data', core?.instance?.data],
   ];
-  const keys = /(?:snapshot.*interval|interval.*snapshot|retention|keep.*days|days.*keep|history.*days|days.*history|snapshot.*frequency|save.*interval|snapshot.*period)/i;
+  const keys = /(?:snapshot.*interval|interval.*snapshot|retention|keep.*days|days.*keep|history.*days|days.*history|history.*length|snapshot.*frequency|save.*interval|snapshot.*period)/i;
   const values = [];
   for (const [source, object] of sources) {
     if (!object || typeof object !== 'object' || Array.isArray(object)) continue;
