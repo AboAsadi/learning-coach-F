@@ -14,7 +14,7 @@ const SCHEMA = 'learning-coach-local-snapshot-v1';
 const LIMITS = Object.freeze({ maxFiles: 25000, maxFileBytes: 512 * 1024 ** 2,
   maxVaultBytes: 2 * 1024 ** 3, maxRecoveryRows: 100000,
   maxRecoveryTextBytes: 512 * 1024 ** 2 });
-const CONTENT_TYPES = new Set(['vault', 'recovery', 'both']);
+const CONTENT_TYPES = new Set(['vault', 'recovery', 'both', 'recovery-all']);
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const safePath = value => typeof value === 'string' && value !== '' &&
   !value.startsWith('/') && !value.includes('\\') &&
@@ -165,6 +165,59 @@ function inspectRecoveryRows(rows, vaultBasePath, options = {}) {
   }};
 }
 
+
+// Local-only diagnostics: expose paths only inside the user's Obsidian UI, never
+// in telemetry, GitHub, the server, or an automatic console log.
+async function diagnoseRecoveryPaths(app) {
+  const rows = await readCoreRecovery(app);
+  const base = basePathForVault(app);
+  const db = await app?.internalPlugins?.plugins?.['file-recovery']?.instance?.db;
+  const allowRelative = await perVaultRecoveryDatabaseConfirmed(app);
+  const stats = inspectRecoveryRows(rows, base, { allowRelative }).stats;
+  const entries = rows.map(row => {
+    if (!row || typeof row !== 'object' || Array.isArray(row) ||
+        typeof row.path !== 'string' || !Number.isFinite(row.ts) ||
+        typeof row.data !== 'string') {
+      return { path: null, classification: 'unsupported_record' };
+    }
+    const rel = recoveryRelativePath(row.path, base, { allowRelative });
+    if (rel) return { path: row.path, classification: 'current_vault' };
+    const p = choosePathOps(base);
+    if (!p.isAbsolute(row.path))
+      return { path: row.path, classification: 'relative_path_not_verified' };
+    const rawRelative = p.relative(p.resolve(base), p.resolve(row.path));
+    if (rawRelative && !p.isAbsolute(rawRelative) && rawRelative !== '..' &&
+        !rawRelative.startsWith('..' + p.sep) && !safePath(rawRelative.split(p.sep).join('/')))
+      return { path: row.path, classification: 'hidden_or_unsafe_path' };
+    return { path: row.path, classification: 'different_or_historical_vault_path' };
+  });
+  return { base_path: base, database_name: typeof db?.name === 'string' ? db.name : '<unavailable>',
+    per_vault_database_confirmed: allowRelative, stats, entries };
+}
+
+// A separately and explicitly confirmed LOCAL ONLY rescue export. Unlike the
+// normal 'recovery' mode, it includes records outside the current Vault path.
+// Each record retains its original absolute path and a classification; no path
+// is silently remapped to the open Vault.
+function selectAllRecoveryRows(rows, base, options = {}) {
+  const filtered = inspectRecoveryRows(rows, base, options);
+  if (filtered.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
+  let totalBytes = 0;
+  const selected = rows.map(row => {
+    totalBytes += Buffer.byteLength(row.data, 'utf8');
+    if (totalBytes > LIMITS.maxRecoveryTextBytes) throw new Error('recovery_exceeds_text_size_limit');
+    const relativePath = recoveryRelativePath(row.path, base, options);
+    return { row, relativePath, sourceScope: relativePath ? 'current_vault' : 'unscoped_device_history' };
+  });
+  return { selected, stats: {
+    ...filtered.stats, included: rows.length, excluded_outside_vault_or_hidden: 0,
+    ambiguous_unscoped_relative_paths: 0, text_bytes: totalBytes,
+    path_scope: 'entire_accessible_file_recovery_database_local_only',
+    source_current_vault: filtered.stats.included,
+    source_unscoped: rows.length - filtered.stats.included,
+  } };
+}
+
 async function perVaultRecoveryDatabaseConfirmed(app) {
   const db = await app?.internalPlugins?.plugins?.['file-recovery']?.instance?.db;
   return typeof db?.name === 'string' && typeof app?.appId === 'string' &&
@@ -240,7 +293,9 @@ function makeExportLines(app, mode, config, summary) {
     }
     yield serialize({ type: 'header', schema: SCHEMA, mode, started_at_utc: started,
       vault_app_id: String(app.appId || ''),
-      scope: 'Vault API visible files (not hidden/.obsidian); File Recovery scoped by absolute path',
+      scope: mode === 'recovery-all'
+        ? 'ALL locally accessible File Recovery records, including records outside current Vault (explicit opt-in)'
+        : 'Vault API visible files (not hidden/.obsidian); File Recovery scoped by absolute path',
       format: 'gzip_compressed_jsonl',
       restrictions: LIMITS,
       recovery_stats: config.recovery?.stats || null });
@@ -272,6 +327,7 @@ function makeExportLines(app, mode, config, summary) {
         count.recovery_snapshots++;
         count.recovery_bytes += encoded.byteLength;
         yield serialize({ type: 'file_recovery_snapshot', relative_path: relativePath,
+          source_scope: relativePath ? 'current_vault' : 'unscoped_device_history',
           original: copy, text_sha256: hash(encoded) });
       }
     }
@@ -294,10 +350,13 @@ async function captureLocal(app, mode, options = {}) {
   }
   if (mode !== 'vault') {
     const rows = await readCoreRecovery(app);
-    config.recovery = inspectRecoveryRows(rows, basePathForVault(app),
-      { allowRelative: await perVaultRecoveryDatabaseConfirmed(app) });
+    const base = basePathForVault(app);
+    const recoveryOptions = { allowRelative: await perVaultRecoveryDatabaseConfirmed(app) };
+    config.recovery = mode === 'recovery-all'
+      ? selectAllRecoveryRows(rows, base, recoveryOptions)
+      : inspectRecoveryRows(rows, base, recoveryOptions);
     if (config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
-    if (config.recovery.stats.ambiguous_unscoped_relative_paths)
+    if (mode !== 'recovery-all' && config.recovery.stats.ambiguous_unscoped_relative_paths)
       throw new Error('relative_recovery_paths_cannot_be_attributed_to_current_vault');
   }
   const directory = options.directory || path.join(os.homedir(), 'Downloads');
@@ -327,6 +386,6 @@ async function captureLocal(app, mode, options = {}) {
 
 module.exports = {
   SCHEMA, LIMITS, safePath, recoveryRelativePath, stableFileList, stableFolders,
-  inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, perVaultRecoveryDatabaseConfirmed,
+  inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, diagnoseRecoveryPaths, selectAllRecoveryRows, perVaultRecoveryDatabaseConfirmed,
   readStableVaultFile, graphSnapshotRecords, captureLocal,
 };
