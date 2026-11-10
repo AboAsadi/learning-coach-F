@@ -288,3 +288,11 @@ test('settings unsupported units/keys fail closed and persistence errors restore
   assert.equal((await Settings.tryApply(withoutSave)).status,'unsupported');
   assert.equal(withoutSave.internalPlugins.plugins['file-recovery'].instance.settings.historyLength,7);
 });
+
+
+test('forensic settings metadata includes historyLength when exposed at runtime', () => {
+  const app={internalPlugins:{plugins:{'file-recovery':{instance:{settings:{snapshotInterval:1,historyLength:30}}}}}};
+  const fields=F.inspectRecoverySettings(app).values;
+  assert.equal(fields.length,2);
+  assert.equal(fields.find(x=>x.key==='historyLength').value,30);
+});
