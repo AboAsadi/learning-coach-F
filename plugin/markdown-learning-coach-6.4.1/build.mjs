@@ -34,13 +34,22 @@ const bytes = Buffer.concat(parts.map(name => {
   if (name === '96-snapshot-ui.js') {
     // Keep the tested Node core available to the Obsidian renderer without runtime file reads.
     const core = fs.readFileSync(path.join(dir, 'src', 'snapshot-core.cjs')).toString('utf8')
+      .replace("const RecoveryForensics = require('./recovery-forensics.cjs');", '')
+      .replace("const RecoveryIncremental = require('./recovery-incremental.cjs');", '');
+    const incremental = fs.readFileSync(path.join(dir, 'src', 'recovery-incremental.cjs')).toString('utf8')
       .replace("require('./recovery-forensics.cjs')", 'RecoveryForensics');
+    const settings = fs.readFileSync(path.join(dir, 'src', 'recovery-settings.cjs'));
     const forensic = fs.readFileSync(path.join(dir, 'src', 'recovery-forensics.cjs'));
     const forensicStart = Buffer.from('const RecoveryForensics = (() => { const module = { exports: {} };\n');
     const forensicEnd = Buffer.from('\nreturn module.exports; })();\n');
     const wrapperStart = Buffer.from('const VaultSnapshotCore = (() => { const module = { exports: {} };\n');
     const wrapperEnd = Buffer.from('\nreturn module.exports; })();\n');
-    return Buffer.concat([forensicStart, forensic, forensicEnd, wrapperStart, Buffer.from(core), wrapperEnd, fs.readFileSync(path.join(dir, 'src', name))]);
+    const incrementalStart = Buffer.from('const RecoveryIncremental = (() => { const module = { exports: {} };\n');
+    const settingsStart = Buffer.from('const RecoverySettings = (() => { const module = { exports: {} };\n');
+    return Buffer.concat([forensicStart, forensic, forensicEnd,
+      incrementalStart, Buffer.from(incremental), forensicEnd,
+      settingsStart, settings, forensicEnd,
+      wrapperStart, Buffer.from(core), wrapperEnd, fs.readFileSync(path.join(dir, 'src', name))]);
   }
   return fs.readFileSync(path.join(dir, 'src', name));
 }));

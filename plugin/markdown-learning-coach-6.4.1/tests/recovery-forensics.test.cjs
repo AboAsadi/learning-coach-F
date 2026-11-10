@@ -7,6 +7,8 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const F = require('../src/recovery-forensics.cjs');
 const S = require('../src/snapshot-core.cjs');
+const I = require('../src/recovery-incremental.cjs');
+const Settings = require('../src/recovery-settings.cjs');
 
 function makeApp({ native = false, withoutCounts = false, withoutCursor = false, invalid = false }={}) {
   const calls = [];
@@ -43,7 +45,7 @@ function makeApp({ native = false, withoutCounts = false, withoutCursor = false,
     calls.push([names,mode]); assert.equal(mode,'readonly');
     return {objectStore(name){ assert.ok(names.includes(name)); return store(name); }};
   }};
-  return { calls, app: {appId:'research-vault',vault:{adapter:{basePath:'/home/research/Vault'}},
+  return { calls, records, app: {appId:'research-vault',vault:{adapter:{basePath:'/home/research/Vault'}},
     getVersion(){return '1.13.0';},internalPlugins:{plugins:{'file-recovery':{instance:{db, settings:{snapshotInterval:5, keepDays:30}}}}}} };
 }
 async function tempDir(){return fs.mkdtemp(path.join(os.tmpdir(),'lc-forensic-test-'));}
@@ -171,4 +173,118 @@ test('v2 verifier detects tampering with IDB key/value hash and full-store count
     await assert.rejects(()=>tamper(rows=>{rows[1].idb_value_sha256='0'.repeat(64);}).then(verifySnapshotArchive),/IDB value SHA-256 mismatch/);
     await assert.rejects(()=>tamper(rows=>{rows.splice(1,1);}).then(verifySnapshotArchive),/Count mismatch|IDB store count mismatch/);
   }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('incremental initial scan captures all stores; next run has zero output and no duplicate', async()=>{
+  const dir=await tempDir();
+  try {
+    const {app}=makeApp();
+    const first=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(first.scanned_records,3);
+    assert.equal(first.new_records,3);
+    assert.equal(first.counts.recovery_snapshots,2);
+    assert.equal(first.counts.recovery_database_records,1);
+    const {verifySnapshotArchive}=await import('../tools/verify-snapshot.mjs');
+    const checked=await verifySnapshotArchive(first.file);
+    assert.equal(checked.valid,true);
+    const next=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(next.already_captured,true);
+    assert.equal(next.file,null);
+    assert.equal(next.new_records,0);
+    assert.equal((await fs.readdir(dir)).filter(x=>x.endsWith('.jsonl.gz')).length,1);
+    const indexPath=I.indexLocation(dir,app.appId);
+    const index=await I.readIndex(indexPath,app.appId);
+    assert.equal(index.ids.length,3);
+    assert.ok(!JSON.stringify(index).includes('نسخه قدیمی'));
+    assert.ok(!JSON.stringify(index).includes('/home/research/Vault'));
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('incremental export keeps new primary keys with identical note text and changed values at old key', async()=>{
+  const dir=await tempDir();
+  try {
+    const {app,records}=makeApp();
+    await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    records.backups.push({key:'b3',value:{path:'/home/research/Vault/School/b.md',ts:110,data:'نسخه قدیمی'}});
+    let second=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(second.new_records,1);
+    assert.equal(second.skipped_records,3);
+    assert.equal(second.counts.recovery_snapshots,1);
+    records.backups[0].value.data='متن تغییر کرد';
+    const third=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(third.new_records,1);
+    assert.equal(third.skipped_records,3); // second record plus third, old version of first no longer present
+    assert.equal(third.counts.recovery_snapshots,1);
+    const checked=await (await import('../tools/verify-snapshot.mjs')).verifySnapshotArchive(third.file);
+    assert.equal(checked.valid,true);
+    const ledger=await I.readIndex(I.indexLocation(dir,app.appId),app.appId);
+    assert.equal(ledger.ids.length,5);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('index corruption and missing or tampered archives fail closed, without resetting seen records', async()=>{
+  const dir=await tempDir();
+  try {
+    const {app}=makeApp();
+    const saved=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    const indexName=I.indexLocation(dir,app.appId);
+    const valid=await fs.readFile(indexName);
+    await fs.writeFile(indexName,'{corrupted');
+    await assert.rejects(()=>S.captureLocal(app,'recovery-incremental',{directory:dir}),/index_corrupt/);
+    await fs.writeFile(indexName,valid);
+    const bytes=await fs.readFile(saved.file);
+    bytes[0]^=1;
+    await fs.writeFile(saved.file,bytes);
+    await assert.rejects(()=>S.captureLocal(app,'recovery-incremental',{directory:dir}),/archive_hash_mismatch/);
+    await fs.writeFile(saved.file,Buffer.alloc(0));
+    await assert.rejects(()=>S.captureLocal(app,'recovery-incremental',{directory:dir}),/missing_or_modified/);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('an existing incremental archive with a lost index cannot silently reset deduplication', async()=>{
+  const dir=await tempDir();
+  try {
+    const {app}=makeApp();
+    await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    await fs.unlink(I.indexLocation(dir,app.appId));
+    await assert.rejects(()=>S.captureLocal(app,'recovery-incremental',{directory:dir}),/index_missing_but_archives_exist/);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('failed scan never advances incremental ledger or creates completed archive', async()=>{
+  const dir=await tempDir();
+  try {
+    const app=makeApp({withoutCursor:true}).app;
+    await assert.rejects(()=>S.captureLocal(app,'recovery-incremental',{directory:dir}),/cursor_not_supported/);
+    assert.deepEqual(await fs.readdir(dir),[]);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('auto settings only applies recognized minute/day fields with a persistence method', async()=>{
+  const settings={ snapshotInterval:5, historyLength:7 };
+  let calls=0;
+  const app={ internalPlugins:{ plugins:{'file-recovery':{instance:{settings,
+    async saveSettings(){calls++;}}}}}};
+  assert.equal(Settings.discover(app).supported,true);
+  const first=await Settings.tryApply(app);
+  assert.equal(first.status,'applied_runtime_unverified_restart');
+  assert.deepEqual(settings,{snapshotInterval:1,historyLength:30});
+  assert.equal(calls,1);
+  assert.equal((await Settings.tryApply(app)).status,'already_configured');
+  assert.equal(calls,1);
+});
+
+test('settings unsupported units/keys fail closed and persistence errors restore runtime values', async()=>{
+  const ambiguous={snapshotInterval:300000,historyLength:7};
+  const app={internalPlugins:{plugins:{'file-recovery':{instance:{settings:ambiguous,
+    async saveSettings(){throw new Error('unexpected');}}}}}};
+  assert.equal((await Settings.tryApply(app)).status,'unsupported');
+  assert.equal(ambiguous.snapshotInterval,300000);
+  const val={snapshotInterval:5,historyLength:7};
+  app.internalPlugins.plugins['file-recovery'].instance.settings=val;
+  await assert.rejects(()=>Settings.tryApply(app),/recovery_settings_apply_failed/);
+  assert.deepEqual(val,{snapshotInterval:5,historyLength:7});
+  const withoutSave={internalPlugins:{plugins:{'file-recovery':{instance:{settings:{snapshotInterval:5,historyLength:7}}}}}};
+  assert.equal((await Settings.tryApply(withoutSave)).status,'unsupported');
+  assert.equal(withoutSave.internalPlugins.plugins['file-recovery'].instance.settings.historyLength,7);
 });

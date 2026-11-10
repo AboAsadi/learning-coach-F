@@ -10,12 +10,13 @@ const zlib = require('node:zlib');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const RecoveryForensics = require('./recovery-forensics.cjs');
+const RecoveryIncremental = require('./recovery-incremental.cjs');
 
 const SCHEMA = 'learning-coach-local-snapshot-v2';
 const LIMITS = Object.freeze({ maxFiles: 25000, maxFileBytes: 512 * 1024 ** 2,
   maxVaultBytes: 2 * 1024 ** 3, maxRecoveryRows: 100000,
   maxRecoveryTextBytes: 512 * 1024 ** 2 });
-const CONTENT_TYPES = new Set(['vault', 'recovery', 'both', 'recovery-all']);
+const CONTENT_TYPES = new Set(['vault', 'recovery', 'both', 'recovery-all', 'recovery-incremental']);
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const safePath = value => typeof value === 'string' && value !== '' &&
   !value.startsWith('/') && !value.includes('\\') &&
@@ -294,15 +295,16 @@ function makeExportLines(app, mode, config, summary) {
     }
     yield serialize({ type: 'header', schema: SCHEMA, mode, started_at_utc: started,
       vault_app_id: String(app.appId || ''),
-      scope: mode === 'recovery-all'
-        ? 'ALL locally accessible File Recovery records, including records outside current Vault (explicit opt-in)'
+      scope: mode === 'recovery-all' || mode === 'recovery-incremental'
+        ? 'ALL locally accessible File Recovery stores including outside current Vault (explicit opt-in)'
         : 'Vault API visible files (not hidden/.obsidian); File Recovery scoped by absolute path',
       format: 'gzip_compressed_jsonl',
       restrictions: LIMITS,
       obsidian_version: typeof app.getVersion === 'function' ? app.getVersion() : (app.version || null),
       recovery_stats: config.recovery?.stats || null,
       recovery_database: config.recovery?.database?.metadata || null,
-      recovery_settings: config.recovery?.settings || null });
+      recovery_settings: config.recovery?.settings || null,
+      recovery_incremental: config.recovery?.incremental || null });
     if (config.vault) {
       for (const folder of config.vault.folders) {
         count.folders++;
@@ -324,7 +326,7 @@ function makeExportLines(app, mode, config, summary) {
       }
     }
     if (config.recovery) {
-      if (mode !== 'recovery-all' && config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
+      if (mode !== 'recovery-all' && mode !== 'recovery-incremental' && config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
       for (const { row, relativePath, rawOnly } of config.recovery.selected) {
         const entry = config.recovery.entryByValue.get(row);
         if (!entry) throw new Error('file_recovery_cursor_entry_missing');
@@ -376,6 +378,15 @@ function makeExportLines(app, mode, config, summary) {
 
 async function captureLocal(app, mode, options = {}) {
   if (!CONTENT_TYPES.has(mode)) throw new Error('invalid_snapshot_mode');
+  // Lock a complete incremental run from scan until durable index commit.
+  if (mode === 'recovery-incremental' && !options.__lockOwned) {
+    const directory = options.directory || path.join(os.homedir(), 'Downloads');
+    const existing = await fsPromises.stat(directory).catch(() => null);
+    if (!existing?.isDirectory()) throw new Error('export_directory_missing');
+    const filename = RecoveryIncremental.indexLocation(directory, app?.appId);
+    return RecoveryIncremental.withLock(filename, () => captureLocal(app, mode,
+      { ...options, __lockOwned: true, __ledgerFile: filename }));
+  }
   const vault = app?.vault;
   if (!vault || (mode === 'vault' || mode === 'both') &&
       (typeof vault.readBinary !== 'function' || !vault.adapter?.stat))
@@ -386,10 +397,26 @@ async function captureLocal(app, mode, options = {}) {
     config.vault = { files, folders: stableFolders(vault), plannedBytes };
   }
   if (mode !== 'vault') {
-    const includeOtherStores = mode === 'recovery-all';
+    const includeOtherStores = mode === 'recovery-all' || mode === 'recovery-incremental';
     const database = await RecoveryForensics.scanDatabase(app, { includeOtherStores });
+    let incremental = null;
+    if (mode === 'recovery-incremental') {
+      const ledger = await RecoveryIncremental.readIndex(options.__ledgerFile, app.appId);
+      const plan = await RecoveryIncremental.plan(database, ledger);
+      incremental = { ledger, pending: plan.pending, scanned: plan.inspected,
+        skipped: plan.alreadyArchived, added: plan.pending.length };
+      if (!plan.pending.length) return { mode, file: null, already_captured: true,
+        scanned_records: plan.inspected, skipped_records: plan.alreadyArchived, new_records: 0,
+        counts: {files:0, folders:0, recovery_snapshots:0, recovery_database_records:0,
+          graph_edges:0, vault_bytes:0, recovery_bytes:0} };
+    }
     const base = basePathForVault(app);
     const recoveryOptions = { allowRelative: await perVaultRecoveryDatabaseConfirmed(app) };
+    if (incremental) {
+      const additions = new Set(incremental.pending.map(x => x.row));
+      database.backupRows = database.backupRows.filter(row => additions.has(row));
+      database.otherRows = database.otherRows.filter(row => additions.has(row));
+    }
     const rows = database.backupRows.map(entry => entry.value);
     const entryByValue = new Map(database.backupRows.map(entry => [entry.value, entry]));
     let selected;
@@ -415,7 +442,13 @@ async function captureLocal(app, mode, options = {}) {
         throw new Error('relative_recovery_paths_cannot_be_attributed_to_current_vault');
     }
     config.recovery = { selected, stats, entryByValue, database,
+      incremental: incremental ? { scanned_records: incremental.scanned,
+        skipped_archived_records: incremental.skipped,
+        new_records: incremental.added,
+        identity: 'sha256(database_name,store,structured_primary_key,sha256(structured_value))',
+        index_schema: RecoveryIncremental.SCHEMA, full_database_scanned: true } : null,
       settings: RecoveryForensics.inspectRecoverySettings(app) };
+    if (incremental) config.incrementalPlan = incremental;
   }
   const directory = options.directory || path.join(os.homedir(), 'Downloads');
   const stat = await fsPromises.stat(directory).catch(() => null);
@@ -433,9 +466,20 @@ async function captureLocal(app, mode, options = {}) {
     const compressedInfo = await fsPromises.stat(output);
     const archiveHash = crypto.createHash('sha256');
     for await (const chunk of fs.createReadStream(output)) archiveHash.update(chunk);
-    return { ...summary, compressed_bytes: compressedInfo.size,
+    const archive = { ...summary, compressed_bytes: compressedInfo.size,
       compressed_sha256: archiveHash.digest('hex'),
       excluded_recovery_records: config.recovery?.stats.excluded_outside_vault_or_hidden || 0 };
+    if (config.incrementalPlan) {
+      // This update is performed ONLY after the finalized archive has been written.
+      // If it fails, the archive remains available and the next run may repeat those
+      // records rather than silently considering uncommitted data preserved.
+      await RecoveryIncremental.commit(options.__ledgerFile, config.incrementalPlan.ledger,
+        config.incrementalPlan.pending, archive);
+      archive.new_records = config.incrementalPlan.added;
+      archive.skipped_records = config.incrementalPlan.skipped;
+      archive.scanned_records = config.incrementalPlan.scanned;
+    }
+    return archive;
   } catch (error) {
     await fsPromises.unlink(temp).catch(() => {});
     throw error;
@@ -445,5 +489,5 @@ async function captureLocal(app, mode, options = {}) {
 module.exports = {
   SCHEMA, LIMITS, safePath, recoveryRelativePath, stableFileList, stableFolders,
   inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, diagnoseRecoveryPaths, selectAllRecoveryRows, perVaultRecoveryDatabaseConfirmed,
-  readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics,
+  readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics, RecoveryIncremental,
 };

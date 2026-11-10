@@ -28,6 +28,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     // Snapshot and historical recovery exports are strictly local and opt-in.
     this.snapshotManager = new VaultSnapshotManager(this);
     this.snapshotManager.register();
+    this.app.workspace.onLayoutReady(() => void this.snapshotManager.applyAutoRecoverySettings());
     this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
     this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
     // Keep existing commands for upgrades, shortcuts and user muscle memory.
