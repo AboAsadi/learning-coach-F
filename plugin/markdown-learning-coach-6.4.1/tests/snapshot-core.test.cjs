@@ -35,14 +35,17 @@ function makeVault({ mutate = false, files = null } = {}) {
 }
 function fakeRecovery(rows, native = false) {
   const calls=[];
-  const store={ getAll() {
+  const store={ name:'backups', keyPath:'id', autoIncrement:false, indexNames:[], index(){ throw new Error('no such index'); },
+    count() { return Promise.resolve(rows.length); },
+    openCursor() { let i=0; const next=() => i < rows.length ? { key:i+1, primaryKey:i+1, value:rows[i++], continue:async()=>next() } : null; return Promise.resolve(next()); },
+    getAll() {
     calls.push('getAll');
     if (!native) return Promise.resolve(rows);
     const request={onsuccess:null,onerror:null,result:null};
     process.nextTick(() => { request.result=rows; request.onsuccess?.(); });
     return request;
   }};
-  const db={name: 'fake-test-vault-backup', transaction(name,mode) {calls.push([name,mode]);return native?{objectStore(){return store}}:{store};}};
+  const db={name:'fake-test-vault-backup',version:7,objectStoreNames:['backups'],transaction(name,mode) {calls.push([name,mode]);return native?{objectStore(){return store}}:{store,objectStore(){return store}};}};
   return {calls, internalPlugins:{plugins:{'file-recovery':{instance:{db}}}}};
 }
 const originalRecoveryRows=[
@@ -236,10 +239,15 @@ test('historical paths are never silently remapped; separate local-only export c
   } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
 
-test('unscoped full-device mode fails closed on malformed records', async () => {
+test('full-device mode retains unclassified backup records instead of silently dropping them', async () => {
+  const rows=[{path:'/old/path/n.md',ts:1,data:'one'},{path:'/old/path/b.md',ts:2,data:null,extra:{x:1}}];
   const dir=await tempDir();
   try {
-    await assert.rejects(()=>S.captureLocal(appWith([{path:'/old/a.md',ts:1,data:'x'}, {path:'/old/b.md',ts:1,data:null}]),'recovery-all',{directory:dir}),/unsupported_recovery_records/);
-    assert.deepEqual(await fs.readdir(dir),[]);
+    const result=await S.captureLocal(appWith(rows),'recovery-all',{directory:dir});
+    const entries=await unpack(result.file);
+    assert.equal(entries.filter(x=>x.type==='file_recovery_snapshot').length,1);
+    assert.equal(entries.filter(x=>x.type==='file_recovery_database_record').length,1);
+    assert.equal((await import('../tools/verify-snapshot.mjs')).verifySnapshotArchive instanceof Function,true);
+    assert.equal((await (await import('../tools/verify-snapshot.mjs')).verifySnapshotArchive(result.file)).valid,true);
   } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
