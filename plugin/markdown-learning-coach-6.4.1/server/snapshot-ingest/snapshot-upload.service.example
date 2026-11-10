@@ -1,0 +1,23 @@
+# EXAMPLE ONLY: review paths/user and validate before enabling on the research VPS.
+[Unit]
+Description=Learning Coach Snapshot Receiver (isolated)
+After=network.target
+
+[Service]
+Type=simple
+User=learning-snapshot
+Group=learning-snapshot
+WorkingDirectory=/opt/learning-coach
+EnvironmentFile=/etc/learning-coach/snapshot-receiver.env
+ExecStart=/usr/bin/node /opt/learning-coach/server/snapshot-ingest/server.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/learning-coach-snapshots
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
