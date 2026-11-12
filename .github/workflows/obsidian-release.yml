@@ -1,4 +1,4 @@
-name: Build and publish Obsidian installer
+name: Build preview installer and handle manually pushed tags
 
 on:
   push:
@@ -6,8 +6,7 @@ on:
       - main
     tags:
       - 'v*'
-  workflow_dispatch:
-
+ 
 concurrency:
   group: obsidian-release-${{ github.ref }}
   cancel-in-progress: false
