@@ -31,4 +31,4 @@ https://github.com/helliprojects/learning-coach/releases
 
 GitHub Release بسته ZIP قابل نصب دستی را منتشر می‌کند. این کار به‌تنهایی نسخه امضاشده موردنیاز Auto Updater را روی VPS منتشر نمی‌کند. آپدیتر فقط وقتی نسخه جدیدی پیدا می‌کند که سرور به‌روزرسان، Manifest معتبر و امضاشده با کلید عمومی جاسازی‌شده را منتشر کرده باشد.
 
-راهنمای ساخت و انتشار نسخه: [`RELEASES-FA.md`](../../../../RELEASES-FA.md).
+راهنمای ساخت و انتشار نسخه: [`RELEASES-FA.md`](../../RELEASES-FA.md).
