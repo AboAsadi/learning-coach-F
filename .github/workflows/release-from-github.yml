@@ -1,0 +1,208 @@
+name: Release Obsidian plugin from GitHub
+run-name: Release ${{ inputs.release_kind }} from main
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_kind:
+        description: 'نوع انتشار و افزایش خودکار نسخه'
+        required: true
+        type: choice
+        options:
+          - beta
+          - stable
+          - patch
+          - minor
+          - major
+      dry_run:
+        description: 'فقط تست و ساخت ZIP؛ بدون Commit، Tag یا Release (برای انتشار واقعی خاموش کن)'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: obsidian-manual-release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Test, version, tag and publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: plugin/markdown-learning-coach-6.4.1
+    steps:
+      - name: Check out main with full history and tags
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify dispatch is from main
+        run: |
+          test "$GITHUB_REF" = 'refs/heads/main' || { echo 'Run this workflow from the main branch only.'; exit 1; }
+
+      - name: Calculate the next version
+        id: version
+        env:
+          RELEASE_KIND: ${{ inputs.release_kind }}
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cp = require('node:child_process');
+          const manifestPath = 'manifest.json';
+          const packagePath = 'package.json';
+          const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+          const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+          if (manifest.id !== 'markdown-learning-coach-v5') throw new Error(`Unexpected plugin id: ${manifest.id}`);
+          if (manifest.version !== pkg.version) throw new Error(`Version mismatch: manifest=${manifest.version}, package=${pkg.version}`);
+          const parse = (value) => {
+            const m = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/.exec(value || '');
+            if (!m) throw new Error(`Invalid SemVer version: ${value}`);
+            return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), pre: m[4] || '' };
+          };
+          const current = parse(manifest.version);
+          const kind = process.env.RELEASE_KIND;
+          let next;
+          if (kind === 'beta') {
+            if (current.pre) {
+              const b = /^beta\.(\d+)$/.exec(current.pre);
+              if (!b) throw new Error(`Cannot auto-increment unsupported prerelease: ${current.pre}`);
+              next = `${current.major}.${current.minor}.${current.patch}-beta.${Number(b[1]) + 1}`;
+            } else {
+              next = `${current.major}.${current.minor}.${current.patch + 1}-beta.1`;
+            }
+          } else if (kind === 'stable') {
+            if (!current.pre) throw new Error('Current version is already stable; choose patch, minor or major.');
+            if (!/^beta\.\d+$/.test(current.pre)) throw new Error(`Stable promotion is only supported from beta; found ${current.pre}`);
+            next = `${current.major}.${current.minor}.${current.patch}`;
+          } else if (kind === 'patch') {
+            next = `${current.major}.${current.minor}.${current.patch + 1}`;
+          } else if (kind === 'minor') {
+            next = `${current.major}.${current.minor + 1}.0`;
+          } else if (kind === 'major') {
+            next = `${current.major + 1}.0.0`;
+          } else {
+            throw new Error(`Unknown release kind: ${kind}`);
+          }
+          const tag = `v${next}`;
+          if (cp.execFileSync('git', ['tag', '--list', tag], { encoding: 'utf8' }).trim()) {
+            throw new Error(`Tag ${tag} already exists. Tags are immutable; choose a new version.`);
+          }
+          manifest.version = next;
+          pkg.version = next;
+          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+          fs.writeFileSync(packagePath, JSON.stringify(pkg, null, 2) + '\n');
+          const out = process.env.GITHUB_OUTPUT;
+          fs.appendFileSync(out, `version=${next}\n`);
+          fs.appendFileSync(out, `tag=${tag}\n`);
+          fs.appendFileSync(out, `prerelease=${next.includes('-')}\n`);
+          console.log(`Current version: ${manifest.version === next ? pkg.version : 'unknown'}`);
+          console.log(`Next version: ${next}`);
+          console.log(`Tag: ${tag}`);
+          console.log(`Release kind: ${kind}`);
+          NODE
+
+      - name: Run build, syntax, tests and baseline verification
+        run: npm run check
+
+      - name: Ensure the committed installer bundle is reproducible
+        run: git diff --exit-code -- main.js
+
+      - name: Validate installer files and version
+        env:
+          EXPECTED_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          if (manifest.version !== process.env.EXPECTED_VERSION || pkg.version !== process.env.EXPECTED_VERSION) {
+            throw new Error('The manifest/package version does not match the calculated release version.');
+          }
+          if (!manifest.minAppVersion || manifest.isDesktopOnly !== true) throw new Error('Invalid Obsidian manifest metadata.');
+          for (const file of ['main.js', 'manifest.json', 'styles.css', 'telemetry-v4-worker.js']) {
+            if (!fs.existsSync(file) || !fs.statSync(file).isFile() || fs.statSync(file).size === 0) throw new Error(`Missing or empty installer file: ${file}`);
+          }
+          console.log(`Installer validated for ${manifest.id} ${manifest.version}`);
+          NODE
+
+      - name: Build the four-file Obsidian ZIP and SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          ZIP="$GITHUB_WORKSPACE/dist/markdown-learning-coach-v5.zip"
+          rm -f "$ZIP"
+          zip -j "$ZIP" main.js manifest.json styles.css telemetry-v4-worker.js
+          unzip -tq "$ZIP"
+          unzip -Z1 "$ZIP" | LC_ALL=C sort > "$RUNNER_TEMP/zip-files.txt"
+          printf '%s\n' main.js manifest.json styles.css telemetry-v4-worker.js | LC_ALL=C sort > "$RUNNER_TEMP/expected-files.txt"
+          diff -u "$RUNNER_TEMP/expected-files.txt" "$RUNNER_TEMP/zip-files.txt"
+          (cd "$GITHUB_WORKSPACE/dist" && sha256sum markdown-learning-coach-v5.zip > markdown-learning-coach-v5.zip.sha256)
+          echo 'Installer archive contents:'
+          cat "$RUNNER_TEMP/zip-files.txt"
+          echo 'SHA-256:'
+          cat "$GITHUB_WORKSPACE/dist/markdown-learning-coach-v5.zip.sha256"
+
+      - name: Upload preview installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: obsidian-installer-${{ steps.version.outputs.version }}
+          path: |
+            dist/markdown-learning-coach-v5.zip
+            dist/markdown-learning-coach-v5.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Explain dry-run result
+        if: ${{ inputs.dry_run }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          echo 'DRY RUN ONLY — no commit, tag or GitHub Release was created.'
+          echo "Preview version: $VERSION"
+          echo 'Review the workflow and artifact, then run again with dry_run unchecked to publish.'
+
+      - name: Commit version files and create immutable tag
+        if: ${{ !inputs.dry_run }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add plugin/markdown-learning-coach-6.4.1/manifest.json plugin/markdown-learning-coach-6.4.1/package.json
+          git commit -m "chore(release): $TAG"
+          git tag -a "$TAG" -m "Markdown Learning Coach $VERSION"
+          git push origin HEAD:main
+          git push origin "$TAG"
+          echo "Created commit and tag $TAG"
+
+      - name: Publish private GitHub Release
+        if: ${{ !inputs.dry_run }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Markdown Learning Coach ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/markdown-learning-coach-v5.zip
+            dist/markdown-learning-coach-v5.zip.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
