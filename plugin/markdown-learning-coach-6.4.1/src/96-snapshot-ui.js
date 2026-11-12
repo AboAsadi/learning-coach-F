@@ -1,0 +1,107 @@
+// ---- 96-snapshot-ui.js ----
+// Manual-only local snapshots. Uses the separately tested VaultSnapshotCore module.
+class VaultSnapshotConsentModal extends Modal {
+  constructor(app, mode, execute) {
+    super(app);
+    this.mode = mode;
+    this.execute = execute;
+  }
+  onOpen() {
+    const root = this.contentEl;
+    this.titleEl.setText('خروجی محلی نسخه‌های Vault و File Recovery');
+    const descriptions = {
+      vault: 'همه فایل‌های قابل مشاهده در Vault، شامل متن، PDF و تصویر با بایت اصلی و تاریخ‌های فایل در خروجی محلی قرار می‌گیرند.',
+      recovery: 'تمام نسخه‌های قابل دسترس File Recovery برای مسیر همین Vault، حتی متن‌های حذف‌شده و نسخه‌های مربوط به فایل‌های حذف‌شده، استخراج می‌شوند.',
+      both: 'هر دو مجموعه، یعنی فایل‌های کنونی Vault و تاریخچه File Recovery، در یک آرشیو محلی ذخیره می‌شوند.',
+    };
+    root.createEl('p', { text: descriptions[this.mode] });
+    root.createEl('p', { text: 'این خروجی می‌تواند داده‌های محرمانه، متن‌های حذف‌شده و مسیر کامل فایل‌ها را دربر داشته باشد. ذخیره فقط در Downloads، خارج از Vault، انجام می‌شود. هیچ ارسالی به سرور، GitHub یا Telemetry وجود ندارد.' });
+    root.createEl('p', { text: 'این عملیات روی دیتابیس File Recovery و هیچ‌یک از فایل‌های Vault تغییر ایجاد نمی‌کند. خروجی یک فایل فشرده JSONL است؛ اگر فایل‌ها حین خواندن تغییر کنند یا داده‌ای ناسازگار باشد، خروجی ناقص منتشر نمی‌شود.' });
+    new Setting(root)
+      .addButton(button => button.setButtonText('لغو').onClick(() => this.close()))
+      .addButton(button => button.setButtonText('تأیید و ذخیره محلی').setCta().onClick(() => {
+        this.close();
+        void this.execute(this.mode);
+      }));
+  }
+  onClose() { this.contentEl.empty(); }
+}
+
+class VaultSnapshotManager {
+  constructor(plugin) {
+    this.plugin = plugin;
+    this.busy = false;
+  }
+  register() {
+    const modes = [
+      ['vault', 'گرفتن Snapshot کامل Vault (فقط روی دستگاه)'],
+      ['recovery', 'استخراج نسخه‌های واقعی File Recovery (فقط روی دستگاه)'],
+      ['both', 'خروجی مشترک Vault و File Recovery (فقط روی دستگاه)'],
+    ];
+    this.plugin.addCommand({ id: 'inspect-vault-snapshot', name: 'مشاهده آمار Vault بدون خواندن محتوا', callback: () => void this.inspect('vault') });
+    this.plugin.addCommand({ id: 'inspect-core-file-recovery', name: 'مشاهده آمار File Recovery بدون خروجی', callback: () => void this.inspect('recovery') });
+    for (const [mode, name] of modes) {
+      this.plugin.addCommand({ id: 'capture-local-' + mode, name,
+        callback: () => this.confirm(mode) });
+    }
+  }
+  confirm(mode) {
+    if (this.busy || this.plugin.unloading) {
+      new Notice('یک عملیات خروجی در حال انجام است.'); return;
+    }
+    new VaultSnapshotConsentModal(this.plugin.app, mode, selected => this.exportLocal(selected)).open();
+  }
+  async inspect(mode) {
+    if (this.busy) { new Notice('صبر کن تا عملیات فعلی پایان یابد.'); return; }
+    try {
+      if (mode === 'vault') {
+        const result = VaultSnapshotCore.inspectVault(this.plugin.app);
+        new Notice(`Vault: ${result.files} فایل، ${result.folders} پوشه، ${result.planned_bytes} بایت. هیچ محتوایی صادر نشد.`, 14000);
+      } else {
+        const result = await VaultSnapshotCore.inspectRecovery(this.plugin.app);
+        new Notice(`File Recovery: ${result.included} نسخه در این Vault، ${result.excluded_outside_vault_or_hidden} خارج از محدوده، ${result.unsupported} ناسازگار، ${result.ambiguous_unscoped_relative_paths} با مسیر نامطمئن. هیچ خروجی صادر نشد.`, 16000);
+      }
+    } catch (error) {
+      console.error('[Vault Snapshot] Inspection failed:', error);
+      new Notice('بررسی ناموفق بود: ' + String(error?.message || error), 18000);
+    }
+  }
+  async exportLocal(mode) {
+    if (this.busy || this.plugin.unloading) return;
+    this.busy = true;
+    new Notice('در حال خواندن فقط‌خواندنی و ایجاد آرشیو محلی؛ فایل‌های Vault تغییر نخواهند کرد.', 7000);
+    try {
+      const result = await VaultSnapshotCore.captureLocal(this.plugin.app, mode);
+      const detail = `Snapshot ذخیره شد: ${result.counts.files} فایل، ${result.counts.recovery_snapshots} نسخه بازیابی، ${result.compressed_bytes} بایت فشرده. پوشه Downloads.`;
+      console.info('[Vault Snapshot] Local export completed. File:', result.file,
+        'SHA-256:', result.compressed_sha256, 'Counts:', result.counts,
+        'Excluded other-vault/hidden File Recovery records:', result.excluded_recovery_records);
+      new Notice(detail, 18000);
+    } catch (error) {
+      console.error('[Vault Snapshot] Local export failed; no partial output retained:', error);
+      new Notice('خروجی ناموفق بود، داده‌ها تغییر نکردند: ' + String(error?.message || error), 18000);
+    } finally {
+      this.busy = false;
+    }
+  }
+  renderSettings(containerEl) {
+    containerEl.createEl('h3', { text: 'Snapshot محلی Vault و File Recovery (آزمایشی)' });
+    containerEl.createEl('p', { text: 'تمام عملیات این بخش دستی و فقط‌خواندنی هستند. خروجی پس از تأیید جداگانه، فقط در Downloads ذخیره می‌شود و به سامانه پژوهشی ارسال نمی‌شود.' });
+    new Setting(containerEl).setName('فهرست فایل‌های Vault')
+      .setDesc('فقط شمارش فایل‌ها، پوشه‌ها و اندازه؛ بدون خواندن محتوا.')
+      .addButton(button => button.setButtonText('بررسی').onClick(() => this.inspect('vault')));
+    new Setting(containerEl).setName('فهرست نسخه‌های File Recovery')
+      .setDesc('بررسی تعداد نسخه‌های قابل انتساب به مسیر فعلی Vault؛ ممکن است API خصوصی Obsidian در نسخه‌های جدید تغییر کند.')
+      .addButton(button => button.setButtonText('بررسی').onClick(() => this.inspect('recovery')));
+    new Setting(containerEl).setName('گرفتن Snapshot کامل فایل‌های Vault')
+      .setDesc('فایل‌های Markdown، Canvas و پیوست‌ها به صورت بایت‌به‌بایت؛ پیکربندی مخفی .obsidian مستثناست.')
+      .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('vault')));
+    new Setting(containerEl).setName('استخراج کامل File Recovery موجود')
+      .setDesc('تمام رکوردهای قابل انتساب به مسیر فعلی Vault، حتی مربوط به یادداشت‌های حذف‌شده، با زمان و متن اصلی.')
+      .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('recovery')));
+    new Setting(containerEl).setName('آرشیو ترکیبی Vault + File Recovery')
+      .setDesc('یک فایل فشرده شامل هر دو منبع، با هش‌گذاری و وضعیت قابل‌بررسی.')
+      .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('both')));
+    containerEl.createEl('p', { text: 'محدودیت: فقط فایل‌های قابل رؤیت در Vault API و نسخه‌هایی که File Recovery هنوز در این دستگاه نگه داشته است. این خروجی، بکاپ همه تنظیمات مخفی یا تاریخچه حذف‌شده Obsidian نیست.' });
+  }
+}

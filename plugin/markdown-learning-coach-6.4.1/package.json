@@ -1,12 +1,14 @@
 {
-  "name": "markdown-learning-coach-exact-source",
-  "version": "6.4.1",
+  "name": "markdown-learning-coach-snapshot-pilot",
+  "version": "6.4.2-beta.1",
   "private": true,
-  "description": "Lossless, source-split snapshot of the provided Markdown Learning Coach 6.4.1 installer; no runtime changes",
+  "description": "Learning Coach 6.4.1 with opt-in local Vault and File Recovery snapshot export; no server upload",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "test": "node --test tests/*.test.cjs",
     "verify:baseline": "node verify-baseline.mjs",
-    "check": "node --check main.js && node verify-baseline.mjs"
+    "check": "npm run build && node --check main.js && npm test && npm run verify:baseline",
+    "verify:snapshot": "node tools/verify-snapshot.mjs"
   }
 }

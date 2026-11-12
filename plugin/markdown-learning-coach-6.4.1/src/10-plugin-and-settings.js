@@ -25,6 +25,9 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.transitioning = false;
     this.registerView(COURSE_HUB_VIEW_TYPE, leaf => new LearningCourseHubView(leaf, this));
     this.addSettingTab(new CoachSettingsTab(this.app, this));
+    // Snapshot and historical recovery exports are strictly local and opt-in.
+    this.snapshotManager = new VaultSnapshotManager(this);
+    this.snapshotManager.register();
     this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
     this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
     // Keep existing commands for upgrades, shortcuts and user muscle memory.
@@ -236,6 +239,8 @@ if (recorder) {
             finally { button.setDisabled(false); }
         }));
 }
+
+    this.plugin.snapshotManager?.renderSettings(containerEl);
 
     containerEl.createEl('h3', { text: 'افزونه‌های تخصیص‌یافته از سرور' });
     new Setting(containerEl)

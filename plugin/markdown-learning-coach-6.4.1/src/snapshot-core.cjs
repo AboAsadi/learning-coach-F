@@ -1,0 +1,332 @@
+'use strict';
+// Local-only, read-only Vault and core File Recovery capture.
+// Intentionally no HTTP, socket, fetch, Telemetry, GitHub or write-to-Vault APIs.
+const fs = require('node:fs');
+const fsPromises = require('node:fs/promises');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const zlib = require('node:zlib');
+const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+
+const SCHEMA = 'learning-coach-local-snapshot-v1';
+const LIMITS = Object.freeze({ maxFiles: 25000, maxFileBytes: 512 * 1024 ** 2,
+  maxVaultBytes: 2 * 1024 ** 3, maxRecoveryRows: 100000,
+  maxRecoveryTextBytes: 512 * 1024 ** 2 });
+const CONTENT_TYPES = new Set(['vault', 'recovery', 'both']);
+const hash = value => crypto.createHash('sha256').update(value).digest('hex');
+const safePath = value => typeof value === 'string' && value !== '' &&
+  !value.startsWith('/') && !value.includes('\\') &&
+  !value.split('/').some(part => !part || part === '.' || part === '..' || part.startsWith('.'));
+
+function validateFolderPath(value) {
+  return value === '/' || value === '' || safePath(value);
+}
+function basePathForVault(app) {
+  const adapter = app && app.vault && app.vault.adapter;
+  const raw = typeof adapter?.getBasePath === 'function' ? adapter.getBasePath() : adapter?.basePath;
+  if (typeof raw !== 'string' || !raw || !path.isAbsolute(raw)) {
+    // On Windows, path.isAbsolute under Linux tests does not recognize Win32 paths.
+    if (typeof raw !== 'string' || !path.win32.isAbsolute(raw)) {
+      throw new Error('vault_absolute_path_unavailable');
+    }
+  }
+  return raw;
+}
+
+function choosePathOps(basePath) {
+  return path.win32.isAbsolute(basePath) ? path.win32 : path.posix;
+}
+
+// Check containment on the appropriate OS path grammar. No raw prefix matching.
+// Unknown/relative File Recovery paths are NOT treated as belonging to this Vault.
+function recoveryRelativePath(absoluteSnapshotPath, vaultBasePath, options = {}) {
+  if (typeof absoluteSnapshotPath !== 'string' || !absoluteSnapshotPath ||
+      typeof vaultBasePath !== 'string' || !vaultBasePath) return null;
+  const p = choosePathOps(vaultBasePath);
+  if (!p.isAbsolute(absoluteSnapshotPath)) {
+    // Obsidian versions storing per-vault `appId-backup` databases use relative paths.
+    return options.allowRelative === true && safePath(absoluteSnapshotPath) ? absoluteSnapshotPath : null;
+  }
+  const base = p.resolve(vaultBasePath);
+  const candidate = p.resolve(absoluteSnapshotPath);
+  const rel = p.relative(base, candidate);
+  if (!rel || p.isAbsolute(rel) || rel === '..' || rel.startsWith('..' + p.sep)) return null;
+  const normalized = rel.split(p.sep).join('/');
+  return safePath(normalized) ? normalized : null;
+}
+
+function stableFileList(vault) {
+  if (!vault || typeof vault.getFiles !== 'function') throw new Error('vault_api_unavailable');
+  const raw = vault.getFiles();
+  if (!Array.isArray(raw)) throw new Error('vault_file_list_unavailable');
+  const seen = new Set();
+  const files = [];
+  let plannedBytes = 0;
+  for (const file of raw) {
+    if (!safePath(file?.path)) continue; // Obsidian hidden config and dotfiles excluded.
+    if (seen.has(file.path)) throw new Error('duplicate_vault_file_path');
+    seen.add(file.path);
+    const size = file.stat?.size;
+    if (!Number.isSafeInteger(size) || size < 0) throw new Error('invalid_vault_file_stat:' + file.path);
+    if (size > LIMITS.maxFileBytes) throw new Error('file_exceeds_per_file_limit:' + file.path);
+    plannedBytes += size;
+    if (plannedBytes > LIMITS.maxVaultBytes) throw new Error('vault_exceeds_total_limit');
+    files.push(file);
+    if (files.length > LIMITS.maxFiles) throw new Error('vault_exceeds_file_count_limit');
+  }
+  files.sort((a, b) => a.path.localeCompare(b.path));
+  return { files, plannedBytes };
+}
+
+function stableFolders(vault) {
+  const raw = typeof vault.getAllFolders === 'function' ? vault.getAllFolders(false) :
+    typeof vault.getAllLoadedFiles === 'function' ?
+      vault.getAllLoadedFiles().filter(f => Array.isArray(f?.children)) : [];
+  if (!Array.isArray(raw)) throw new Error('vault_folder_list_unavailable');
+  return [...new Set(raw.map(f => f.path).filter(validateFolderPath))]
+    .filter(Boolean).sort((a, b) => a.localeCompare(b));
+}
+
+function inspectVault(app) {
+  const {files, plannedBytes} = stableFileList(app.vault);
+  const folders = stableFolders(app.vault);
+  return { files: files.length, folders: folders.length, planned_bytes: plannedBytes,
+    scope: 'obsidian_visible_files_excluding_hidden_dotpaths' };
+}
+
+function requestToPromise(req) {
+  if (req && typeof req.then === 'function') return req;
+  if (req && typeof req === 'object' && 'onsuccess' in req && 'onerror' in req) {
+    return new Promise((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('indexeddb_request_failed'));
+    });
+  }
+  throw new Error('unsupported_indexeddb_request');
+}
+
+async function readCoreRecovery(app) {
+  const core = app?.internalPlugins?.plugins?.['file-recovery'];
+  if (!core?.instance) throw new Error('core_file_recovery_not_enabled');
+  const db = await core.instance.db;
+  if (!db || typeof db.transaction !== 'function') throw new Error('core_file_recovery_db_unavailable');
+  let transaction;
+  let store;
+  try {
+    transaction = db.transaction('backups', 'readonly');
+    store = transaction?.store || transaction?.objectStore?.('backups');
+  } catch (error) {
+    throw new Error('unsupported_core_recovery_schema:' + String(error?.message || error));
+  }
+  if (!store || typeof store.getAll !== 'function') throw new Error('unsupported_core_recovery_store');
+  const rows = await requestToPromise(store.getAll());
+  if (!Array.isArray(rows)) throw new Error('core_recovery_not_an_array');
+  if (rows.length > LIMITS.maxRecoveryRows) throw new Error('recovery_exceeds_record_limit');
+  return rows;
+}
+
+function inspectRecoveryRows(rows, vaultBasePath, options = {}) {
+  if (!Array.isArray(rows)) throw new Error('recovery_rows_must_be_array');
+  let included = 0, foreign = 0, unsupported = 0, ambiguous = 0, bytes = 0;
+  let minTs = null, maxTs = null;
+  const selected = [];
+  const paths = new Set();
+  for (const row of rows) {
+    if (!row || typeof row !== 'object' || Array.isArray(row) ||
+      typeof row.path !== 'string' || !Number.isFinite(row.ts) ||
+      typeof row.data !== 'string') {
+      unsupported++;
+      continue;
+    }
+    const p = choosePathOps(vaultBasePath);
+    if (!p.isAbsolute(row.path) && !options.allowRelative) {
+      ambiguous++;
+      continue;
+    }
+    const rel = recoveryRelativePath(row.path, vaultBasePath, options);
+    if (!rel) { foreign++; continue; }
+    const size = Buffer.byteLength(row.data, 'utf8');
+    bytes += size;
+    if (bytes > LIMITS.maxRecoveryTextBytes) throw new Error('recovery_exceeds_text_size_limit');
+    included++;
+    paths.add(rel);
+    minTs = minTs === null ? row.ts : Math.min(minTs, row.ts);
+    maxTs = maxTs === null ? row.ts : Math.max(maxTs, row.ts);
+    selected.push({ row, relativePath: rel });
+  }
+  return { selected, stats: {
+    total_records: rows.length, included, excluded_outside_vault_or_hidden: foreign,
+    unsupported, ambiguous_unscoped_relative_paths: ambiguous,
+    distinct_paths: paths.size, text_bytes: bytes,
+    first_timestamp: minTs, last_timestamp: maxTs,
+    path_scope: options.allowRelative ? 'per_vault_database_and_absolute_scoped_paths' : 'absolute_scoped_paths_only'
+  }};
+}
+
+async function perVaultRecoveryDatabaseConfirmed(app) {
+  const db = await app?.internalPlugins?.plugins?.['file-recovery']?.instance?.db;
+  return typeof db?.name === 'string' && typeof app?.appId === 'string' &&
+    db.name === app.appId + '-backup';
+}
+
+async function inspectRecovery(app) {
+  const rows = await readCoreRecovery(app);
+  const { stats } = inspectRecoveryRows(rows, basePathForVault(app),
+    { allowRelative: await perVaultRecoveryDatabaseConfirmed(app) });
+  return stats;
+}
+
+async function readStableVaultFile(vault, file) {
+  const before = await vault.adapter.stat(file.path);
+  if (!before || !Number.isFinite(before.mtime) || !Number.isFinite(before.size))
+    throw new Error('cannot_stat_file:' + file.path);
+  if (before.size > LIMITS.maxFileBytes) throw new Error('file_exceeds_per_file_limit:' + file.path);
+  const data = Buffer.from(await vault.readBinary(file));
+  const after = await vault.adapter.stat(file.path);
+  if (!after || after.mtime !== before.mtime || after.size !== before.size ||
+      data.byteLength !== before.size) throw new Error('file_changed_during_capture:' + file.path);
+  return { bytes: data.byteLength, sha256: hash(data), base64: data.toString('base64'),
+    ctime: Number.isFinite(before.ctime) ? before.ctime : null, mtime: before.mtime };
+}
+
+function exactSerializableMetadata(record) {
+  // Some Obsidian versions have additional JSON primitive metadata fields.
+  // Avoid masking incompatible storage shapes as a successful exact export.
+  const keys = Object.keys(record);
+  for (const key of keys) {
+    const item = record[key];
+    if (typeof item === 'function' || typeof item === 'symbol' || typeof item === 'bigint' ||
+        item === undefined) throw new Error('unsupported_recovery_metadata_field:' + key);
+  }
+  let encoded;
+  try { encoded = JSON.stringify(record); }
+  catch { throw new Error('recovery_record_not_json_serializable'); }
+  if (!encoded) throw new Error('recovery_record_not_json_serializable');
+  const decoded = JSON.parse(encoded);
+  if (Object.keys(decoded).length !== keys.length) throw new Error('recovery_record_metadata_loss');
+  return decoded;
+}
+
+function graphSnapshotRecords(app) {
+  const cache = app?.metadataCache;
+  const resolved = cache?.resolvedLinks;
+  const unresolved = cache?.unresolvedLinks;
+  const records = [];
+  for (const [kind, graph] of [['resolved', resolved], ['unresolved', unresolved]]) {
+    if (!graph || typeof graph !== 'object') continue;
+    for (const [source, targets] of Object.entries(graph)) {
+      if (!safePath(source) || !targets || typeof targets !== 'object') continue;
+      for (const [target, count] of Object.entries(targets)) {
+        if (!Number.isFinite(count) || count <= 0) continue;
+        records.push({ kind, source, target, count });
+      }
+    }
+  }
+  records.sort((a, b) => [a.kind,a.source,a.target].join('\0').localeCompare([b.kind,b.source,b.target].join('\0')));
+  return records;
+}
+
+function makeExportLines(app, mode, config, summary) {
+  const started = new Date().toISOString();
+  const runningHash = crypto.createHash('sha256');
+  const count = { files: 0, folders: 0, recovery_snapshots: 0, graph_edges: 0, vault_bytes: 0, recovery_bytes: 0 };
+  async function* lines() {
+    function serialize(row) {
+      const line = JSON.stringify(row) + '\n';
+      runningHash.update(line, 'utf8');
+      return line;
+    }
+    yield serialize({ type: 'header', schema: SCHEMA, mode, started_at_utc: started,
+      vault_app_id: String(app.appId || ''),
+      scope: 'Vault API visible files (not hidden/.obsidian); File Recovery scoped by absolute path',
+      format: 'gzip_compressed_jsonl',
+      restrictions: LIMITS,
+      recovery_stats: config.recovery?.stats || null });
+    if (config.vault) {
+      for (const folder of config.vault.folders) {
+        count.folders++;
+        yield serialize({ type: 'folder', path: folder });
+      }
+      for (const file of config.vault.files) {
+        const record = await readStableVaultFile(app.vault, file);
+        count.files++;
+        count.vault_bytes += record.bytes;
+        if (count.vault_bytes > LIMITS.maxVaultBytes) throw new Error('vault_exceeds_total_limit');
+        yield serialize({ type: 'file', path: file.path, ...record });
+      }
+      const currentPaths = stableFileList(app.vault).files.map(f => f.path);
+      if (currentPaths.join('\0') !== config.vault.files.map(f=>f.path).join('\0'))
+        throw new Error('vault_files_changed_during_capture');
+      for (const edge of graphSnapshotRecords(app)) {
+        count.graph_edges++;
+        yield serialize({ type: 'graph_edge', ...edge, source_tag: 'obsidian_metadata_cache' });
+      }
+    }
+    if (config.recovery) {
+      if (config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
+      for (const { row, relativePath } of config.recovery.selected) {
+        const copy = exactSerializableMetadata(row);
+        const encoded = Buffer.from(row.data, 'utf8');
+        count.recovery_snapshots++;
+        count.recovery_bytes += encoded.byteLength;
+        yield serialize({ type: 'file_recovery_snapshot', relative_path: relativePath,
+          original: copy, text_sha256: hash(encoded) });
+      }
+    }
+    summary.counts = { ...count };
+    yield JSON.stringify({ type: 'footer', schema: SCHEMA, completed_at_utc: new Date().toISOString(),
+      counts: count, stream_sha256: runningHash.digest('hex') }) + '\n';
+  }
+  return lines();
+}
+
+async function captureLocal(app, mode, options = {}) {
+  if (!CONTENT_TYPES.has(mode)) throw new Error('invalid_snapshot_mode');
+  const vault = app?.vault;
+  if (!vault || typeof vault.readBinary !== 'function' || !vault.adapter?.stat)
+    throw new Error('vault_binary_read_unavailable');
+  const config = {};
+  if (mode !== 'recovery') {
+    const { files, plannedBytes } = stableFileList(vault);
+    config.vault = { files, folders: stableFolders(vault), plannedBytes };
+  }
+  if (mode !== 'vault') {
+    const rows = await readCoreRecovery(app);
+    config.recovery = inspectRecoveryRows(rows, basePathForVault(app),
+      { allowRelative: await perVaultRecoveryDatabaseConfirmed(app) });
+    if (config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
+    if (config.recovery.stats.ambiguous_unscoped_relative_paths)
+      throw new Error('relative_recovery_paths_cannot_be_attributed_to_current_vault');
+  }
+  const directory = options.directory || path.join(os.homedir(), 'Downloads');
+  const stat = await fsPromises.stat(directory).catch(() => null);
+  if (!stat?.isDirectory()) throw new Error('export_directory_missing');
+  const filename = 'learning-coach-' + mode + '-' + new Date().toISOString().replace(/[:.]/g, '-') +
+    '-' + crypto.randomBytes(6).toString('hex') + '.jsonl.gz';
+  const output = path.join(directory, filename);
+  const temp = output + '.partial';
+  const summary = { mode, counts: null, file: output };
+  try {
+    const input = Readable.from(makeExportLines(app, mode, config, summary), { encoding: 'utf8' });
+    const zip = zlib.createGzip({ level: 6 });
+    await pipeline(input, zip, fs.createWriteStream(temp, { flags: 'wx', mode: 0o600 }));
+    await fsPromises.rename(temp, output);
+    const compressedInfo = await fsPromises.stat(output);
+    const archiveHash = crypto.createHash('sha256');
+    for await (const chunk of fs.createReadStream(output)) archiveHash.update(chunk);
+    return { ...summary, compressed_bytes: compressedInfo.size,
+      compressed_sha256: archiveHash.digest('hex'),
+      excluded_recovery_records: config.recovery?.stats.excluded_outside_vault_or_hidden || 0 };
+  } catch (error) {
+    await fsPromises.unlink(temp).catch(() => {});
+    throw error;
+  }
+}
+
+module.exports = {
+  SCHEMA, LIMITS, safePath, recoveryRelativePath, stableFileList, stableFolders,
+  inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, perVaultRecoveryDatabaseConfirmed,
+  readStableVaultFile, graphSnapshotRecords, captureLocal,
+};

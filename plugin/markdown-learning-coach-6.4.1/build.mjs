@@ -1,5 +1,5 @@
-// Lossless build: concatenates verbatim sections extracted from the uploaded main.js.
-// No transforms, minifiers, dependency installs, replacements or code modifications.
+// Reproducible development build based on the exact-source 6.4.1 modules.
+// Adds the independently tested local snapshot module; no network uploader added.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,8 +27,18 @@ const parts = [
   "93-telemetry-08-resilience.js",
   "94-embedded-recorder.js",
   "95-update-integration.js",
+  "96-snapshot-ui.js",
   "99-export.js",
 ];
-const bytes = Buffer.concat(parts.map(name => fs.readFileSync(path.join(dir, 'src', name))));
+const bytes = Buffer.concat(parts.map(name => {
+  if (name === '96-snapshot-ui.js') {
+    // Keep the tested Node core available to the Obsidian renderer without runtime file reads.
+    const core = fs.readFileSync(path.join(dir, 'src', 'snapshot-core.cjs'));
+    const wrapperStart = Buffer.from('const VaultSnapshotCore = (() => { const module = { exports: {} };\n');
+    const wrapperEnd = Buffer.from('\nreturn module.exports; })();\n');
+    return Buffer.concat([wrapperStart, core, wrapperEnd, fs.readFileSync(path.join(dir, 'src', name))]);
+  }
+  return fs.readFileSync(path.join(dir, 'src', name));
+}));
 fs.writeFileSync(path.join(dir, 'main.js'), bytes);
-console.log(`Rebuilt unmodified main.js (${bytes.byteLength} bytes) from ${parts.length - 1} extracted modules.`);
+console.log(`Built main.js (${bytes.byteLength} bytes) from ${parts.length - 1} modules plus snapshot core.`);
