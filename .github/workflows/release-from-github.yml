@@ -72,7 +72,8 @@ jobs:
             if (!m) throw new Error(`Invalid SemVer version: ${value}`);
             return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), pre: m[4] || '' };
           };
-          const current = parse(manifest.version);
+          const currentVersion = manifest.version;
+          const current = parse(currentVersion);
           const kind = process.env.RELEASE_KIND;
           let next;
           if (kind === 'beta') {
@@ -108,7 +109,7 @@ jobs:
           fs.appendFileSync(out, `version=${next}\n`);
           fs.appendFileSync(out, `tag=${tag}\n`);
           fs.appendFileSync(out, `prerelease=${next.includes('-')}\n`);
-          console.log(`Current version: ${manifest.version === next ? pkg.version : 'unknown'}`);
+          console.log(`Current version: ${currentVersion}`);
           console.log(`Next version: ${next}`);
           console.log(`Tag: ${tag}`);
           console.log(`Release kind: ${kind}`);
@@ -185,7 +186,7 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add plugin/markdown-learning-coach-6.4.1/manifest.json plugin/markdown-learning-coach-6.4.1/package.json
+          git add manifest.json package.json
           git commit -m "chore(release): $TAG"
           git tag -a "$TAG" -m "Markdown Learning Coach $VERSION"
           git push origin HEAD:main
