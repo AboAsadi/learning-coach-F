@@ -6,7 +6,7 @@ on:
       - main
     tags:
       - 'v*'
- 
+
 concurrency:
   group: obsidian-release-${{ github.ref }}
   cancel-in-progress: false
