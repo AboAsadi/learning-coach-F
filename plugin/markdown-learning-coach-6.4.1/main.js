@@ -1238,6 +1238,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     // Snapshot and historical recovery exports are strictly local and opt-in.
     this.snapshotManager = new VaultSnapshotManager(this);
     this.snapshotManager.register();
+    this.app.workspace.onLayoutReady(() => void this.snapshotManager.applyAutoRecoverySettings());
     this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
     this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
     // Keep existing commands for upgrades, shortcuts and user muscle memory.
@@ -10320,7 +10321,7 @@ function inspectRecoverySettings(app) {
     ['core_plugin_settings', core?.settings],
     ['core_instance_data', core?.instance?.data],
   ];
-  const keys = /(?:snapshot.*interval|interval.*snapshot|retention|keep.*days|days.*keep|history.*days|days.*history|snapshot.*frequency|save.*interval|snapshot.*period)/i;
+  const keys = /(?:snapshot.*interval|interval.*snapshot|retention|keep.*days|days.*keep|history.*days|days.*history|history.*length|snapshot.*frequency|save.*interval|snapshot.*period)/i;
   const values = [];
   for (const [source, object] of sources) {
     if (!object || typeof object !== 'object' || Array.isArray(object)) continue;
@@ -10340,6 +10341,163 @@ module.exports = { FORMAT, MAX_RECORDS, MAX_ENCODED_BYTES, scanDatabase,
   encodeStructured, inspectRecoverySettings, sha256 };
 
 return module.exports; })();
+const RecoveryIncremental = (() => { const module = { exports: {} };
+'use strict';
+// A local-only index of records safely archived by Learning Coach.
+// Never removes/edits File Recovery snapshots; index contains SHA-256 identifiers, not note text.
+const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const F = RecoveryForensics;
+const SCHEMA = 'learning-coach-recovery-index-v1';
+const MAX_TRACKED = 2000000;
+const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
+const safeID = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
+
+function indexLocation(directory, appId) {
+  if (typeof appId !== 'string' || !appId || appId.length > 512) throw new Error('missing_stable_vault_app_id');
+  return path.join(directory, '.learning-coach-recovery-index-' + sha256(appId).slice(0,20) + '.json');
+}
+async function readIndex(filename, appId) {
+  let raw;
+  try { raw = await fs.readFile(filename, 'utf8'); }
+  catch (error) {
+    if (error.code === 'ENOENT') {
+      // Lost index must never silently cause duplicate collection of earlier batches.
+      const orphaned = (await fs.readdir(path.dirname(filename))).some(name =>
+        /^learning-coach-recovery-incremental-.*\.jsonl\.gz$/.test(name));
+      if (orphaned) throw new Error('incremental_index_missing_but_archives_exist_refusing_reset');
+      return { schema: SCHEMA, app_id_hash: sha256(appId), ids: [], archives: [] };
+    }
+    throw error;
+  }
+  if (Buffer.byteLength(raw) > 150 * 1024 * 1024) throw new Error('incremental_index_exceeds_size_limit');
+  let value;
+  try { value = JSON.parse(raw); } catch { throw new Error('incremental_index_corrupt_refusing_reset'); }
+  if (!value || value.schema !== SCHEMA || value.app_id_hash !== sha256(appId) ||
+      !Array.isArray(value.ids) || !Array.isArray(value.archives) || value.ids.length > MAX_TRACKED ||
+      !value.ids.every(safeID) || new Set(value.ids).size !== value.ids.length)
+    throw new Error('incremental_index_incompatible_refusing_reset');
+  if (value.archives.length > MAX_TRACKED || !value.archives.every(a =>
+      a && typeof a.file_name === 'string' && /^learning-coach-recovery-incremental-.*\.jsonl\.gz$/.test(a.file_name) &&
+      a.file_name === path.basename(a.file_name) && safeID(a.sha256) &&
+      Number.isSafeInteger(a.bytes) && a.bytes >= 0 && Number.isSafeInteger(a.added) && a.added > 0))
+    throw new Error('incremental_index_archives_invalid');
+  // An index is only trustworthy while every file it claims to have archived is still present and intact.
+  for (const archive of value.archives) {
+    const archiveFile = path.join(path.dirname(filename), archive.file_name);
+    const stat = await fs.stat(archiveFile).catch(() => null);
+    if (!stat?.isFile() || stat.size !== archive.bytes)
+      throw new Error('previous_incremental_archive_missing_or_modified:' + archive.file_name);
+    const h = crypto.createHash('sha256');
+    for await (const chunk of fsSync.createReadStream(archiveFile)) h.update(chunk);
+    if (h.digest('hex') !== archive.sha256)
+      throw new Error('previous_incremental_archive_hash_mismatch:' + archive.file_name);
+  }
+  if (value.archives.reduce((n,a)=>n+a.added,0) !== value.ids.length)
+    throw new Error('incremental_index_count_mismatch');
+  return value;
+}
+async function recordIdentity(databaseName, record) {
+  if (typeof databaseName !== 'string' || !databaseName) throw new Error('incremental_database_name_unavailable');
+  const key = await F.encodeStructured(record.primaryKey);
+  const value = await F.encodeStructured(record.value);
+  const digest = sha256(JSON.stringify(value));
+  return sha256(JSON.stringify([databaseName, record.store, key, digest]));
+}
+async function plan(database, ledger) {
+  const rows = [...database.backupRows, ...database.otherRows];
+  const known = new Set(ledger.ids);
+  const pending = [];
+  const seenNow = new Set();
+  for (const row of rows) {
+    const id = await recordIdentity(database.metadata.database_name, row);
+    if (seenNow.has(id)) throw new Error('duplicate_recovery_record_identity_in_database');
+    seenNow.add(id);
+    if (!known.has(id)) pending.push({ row, id });
+  }
+  if (ledger.ids.length + pending.length > MAX_TRACKED) throw new Error('incremental_index_record_limit_exceeded');
+  return { pending, inspected: rows.length, alreadyArchived: rows.length - pending.length };
+}
+async function commit(filename, ledger, pending, archive) {
+  if (!archive || !archive.file || !safeID(archive.compressed_sha256) || !Number.isInteger(archive.compressed_bytes))
+    throw new Error('incremental_archive_not_complete');
+  const next = { ...ledger, ids: [...ledger.ids, ...pending.map(p => p.id)],
+    archives: [...ledger.archives, { file_name: path.basename(archive.file),
+      sha256: archive.compressed_sha256, bytes: archive.compressed_bytes,
+      committed_at_utc: new Date().toISOString(), added: pending.length }] };
+  const temp = filename + '.' + crypto.randomBytes(8).toString('hex') + '.partial';
+  try {
+    await fs.writeFile(temp, JSON.stringify(next) + '\n', { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    await fs.rename(temp, filename);
+  } catch (error) { await fs.unlink(temp).catch(() => {}); throw error; }
+  return next;
+}
+async function withLock(filename, work) {
+  const lockName = filename + '.lock';
+  let handle;
+  try { handle = await fs.open(lockName, 'wx', 0o600); }
+  catch (error) { if (error.code === 'EEXIST') throw new Error('incremental_collection_locked_check_other_obsidian_instances'); throw error; }
+  try { return await work(); }
+  finally { await handle.close(); await fs.unlink(lockName).catch(() => {}); }
+}
+module.exports = { SCHEMA, sha256, indexLocation, readIndex, recordIdentity, plan, commit, withLock };
+
+return module.exports; })();
+const RecoverySettings = (() => { const module = { exports: {} };
+'use strict';
+// Unofficial File Recovery internals. Never guess units or write unknown fields.
+// A persisted opt-in in Learning Coach is required before calling tryApply.
+const TARGET = Object.freeze({ snapshot_interval_minutes: 1, history_length_days: 30 });
+const CANDIDATE_FIELDS = Object.freeze([
+  ['snapshotInterval', 'historyLength'],
+  ['snapshotIntervalMinutes', 'historyLengthDays'],
+]);
+function discover(app) {
+  const plugin = app?.internalPlugins?.plugins?.['file-recovery'];
+  const instance = plugin?.instance;
+  if (!instance) return { supported: false, reason: 'core_file_recovery_not_enabled' };
+  for (const [label, object] of [['instance.settings', instance.settings], ['instance.options', instance.options], ['core.settings', plugin.settings]]) {
+    if (!object || typeof object !== 'object' || Array.isArray(object)) continue;
+    for (const [interval, history] of CANDIDATE_FIELDS) {
+      if (!Object.prototype.hasOwnProperty.call(object, interval) || !Object.prototype.hasOwnProperty.call(object, history)) continue;
+      const minutes = object[interval], days = object[history];
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440 || !Number.isInteger(days) || days < 1 || days > 3650)
+        continue;
+      // Persistence must be provided by the object owner. An in-memory mutation is NOT success.
+      const owner = label === 'core.settings' ? plugin : instance;
+      const method = typeof owner.saveSettings === 'function' ? 'saveSettings' :
+        typeof owner.saveOptions === 'function' ? 'saveOptions' : null;
+      if (!method) return { supported: false, reason: 'safe_persistence_method_not_exposed', detected: {label, interval, history, minutes, days} };
+      return { supported: true, label, object, owner, method, interval, history, current: {minutes, days} };
+    }
+  }
+  return { supported: false, reason: 'known_minute_day_setting_fields_not_exposed' };
+}
+async function tryApply(app) {
+  const source = discover(app);
+  if (!source.supported) return { status: 'unsupported', reason: source.reason, detected: source.detected || null };
+  const { object, owner, method, interval, history, current } = source;
+  if (current.minutes === 1 && current.days === 30) return { status: 'already_configured', observed: TARGET };
+  try {
+    object[interval] = 1;
+    object[history] = 30;
+    await owner[method]();
+    if (object[interval] !== 1 || object[history] !== 30)
+      throw new Error('recovery_settings_readback_mismatch');
+    // The private API does not prove persistence across restart. Do not report verified success.
+    return { status: 'applied_runtime_unverified_restart', previous: current, observed: TARGET,
+      method, fields: [interval, history] };
+  } catch (error) {
+    object[interval] = current.minutes;
+    object[history] = current.days;
+    throw new Error('recovery_settings_apply_failed:' + String(error?.message || error));
+  }
+}
+module.exports = { TARGET, discover, tryApply };
+
+return module.exports; })();
 const VaultSnapshotCore = (() => { const module = { exports: {} };
 'use strict';
 // Local-only, read-only Vault and core File Recovery capture.
@@ -10352,13 +10510,14 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
-const RecoveryForensics = RecoveryForensics;
+
+
 
 const SCHEMA = 'learning-coach-local-snapshot-v2';
 const LIMITS = Object.freeze({ maxFiles: 25000, maxFileBytes: 512 * 1024 ** 2,
   maxVaultBytes: 2 * 1024 ** 3, maxRecoveryRows: 100000,
   maxRecoveryTextBytes: 512 * 1024 ** 2 });
-const CONTENT_TYPES = new Set(['vault', 'recovery', 'both', 'recovery-all']);
+const CONTENT_TYPES = new Set(['vault', 'recovery', 'both', 'recovery-all', 'recovery-incremental']);
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const safePath = value => typeof value === 'string' && value !== '' &&
   !value.startsWith('/') && !value.includes('\\') &&
@@ -10637,15 +10796,16 @@ function makeExportLines(app, mode, config, summary) {
     }
     yield serialize({ type: 'header', schema: SCHEMA, mode, started_at_utc: started,
       vault_app_id: String(app.appId || ''),
-      scope: mode === 'recovery-all'
-        ? 'ALL locally accessible File Recovery records, including records outside current Vault (explicit opt-in)'
+      scope: mode === 'recovery-all' || mode === 'recovery-incremental'
+        ? 'ALL locally accessible File Recovery stores including outside current Vault (explicit opt-in)'
         : 'Vault API visible files (not hidden/.obsidian); File Recovery scoped by absolute path',
       format: 'gzip_compressed_jsonl',
       restrictions: LIMITS,
       obsidian_version: typeof app.getVersion === 'function' ? app.getVersion() : (app.version || null),
       recovery_stats: config.recovery?.stats || null,
       recovery_database: config.recovery?.database?.metadata || null,
-      recovery_settings: config.recovery?.settings || null });
+      recovery_settings: config.recovery?.settings || null,
+      recovery_incremental: config.recovery?.incremental || null });
     if (config.vault) {
       for (const folder of config.vault.folders) {
         count.folders++;
@@ -10667,7 +10827,7 @@ function makeExportLines(app, mode, config, summary) {
       }
     }
     if (config.recovery) {
-      if (mode !== 'recovery-all' && config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
+      if (mode !== 'recovery-all' && mode !== 'recovery-incremental' && config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
       for (const { row, relativePath, rawOnly } of config.recovery.selected) {
         const entry = config.recovery.entryByValue.get(row);
         if (!entry) throw new Error('file_recovery_cursor_entry_missing');
@@ -10719,6 +10879,15 @@ function makeExportLines(app, mode, config, summary) {
 
 async function captureLocal(app, mode, options = {}) {
   if (!CONTENT_TYPES.has(mode)) throw new Error('invalid_snapshot_mode');
+  // Lock a complete incremental run from scan until durable index commit.
+  if (mode === 'recovery-incremental' && !options.__lockOwned) {
+    const directory = options.directory || path.join(os.homedir(), 'Downloads');
+    const existing = await fsPromises.stat(directory).catch(() => null);
+    if (!existing?.isDirectory()) throw new Error('export_directory_missing');
+    const filename = RecoveryIncremental.indexLocation(directory, app?.appId);
+    return RecoveryIncremental.withLock(filename, () => captureLocal(app, mode,
+      { ...options, __lockOwned: true, __ledgerFile: filename }));
+  }
   const vault = app?.vault;
   if (!vault || (mode === 'vault' || mode === 'both') &&
       (typeof vault.readBinary !== 'function' || !vault.adapter?.stat))
@@ -10729,10 +10898,26 @@ async function captureLocal(app, mode, options = {}) {
     config.vault = { files, folders: stableFolders(vault), plannedBytes };
   }
   if (mode !== 'vault') {
-    const includeOtherStores = mode === 'recovery-all';
+    const includeOtherStores = mode === 'recovery-all' || mode === 'recovery-incremental';
     const database = await RecoveryForensics.scanDatabase(app, { includeOtherStores });
+    let incremental = null;
+    if (mode === 'recovery-incremental') {
+      const ledger = await RecoveryIncremental.readIndex(options.__ledgerFile, app.appId);
+      const plan = await RecoveryIncremental.plan(database, ledger);
+      incremental = { ledger, pending: plan.pending, scanned: plan.inspected,
+        skipped: plan.alreadyArchived, added: plan.pending.length };
+      if (!plan.pending.length) return { mode, file: null, already_captured: true,
+        scanned_records: plan.inspected, skipped_records: plan.alreadyArchived, new_records: 0,
+        counts: {files:0, folders:0, recovery_snapshots:0, recovery_database_records:0,
+          graph_edges:0, vault_bytes:0, recovery_bytes:0} };
+    }
     const base = basePathForVault(app);
     const recoveryOptions = { allowRelative: await perVaultRecoveryDatabaseConfirmed(app) };
+    if (incremental) {
+      const additions = new Set(incremental.pending.map(x => x.row));
+      database.backupRows = database.backupRows.filter(row => additions.has(row));
+      database.otherRows = database.otherRows.filter(row => additions.has(row));
+    }
     const rows = database.backupRows.map(entry => entry.value);
     const entryByValue = new Map(database.backupRows.map(entry => [entry.value, entry]));
     let selected;
@@ -10758,7 +10943,13 @@ async function captureLocal(app, mode, options = {}) {
         throw new Error('relative_recovery_paths_cannot_be_attributed_to_current_vault');
     }
     config.recovery = { selected, stats, entryByValue, database,
+      incremental: incremental ? { scanned_records: incremental.scanned,
+        skipped_archived_records: incremental.skipped,
+        new_records: incremental.added,
+        identity: 'sha256(database_name,store,structured_primary_key,sha256(structured_value))',
+        index_schema: RecoveryIncremental.SCHEMA, full_database_scanned: true } : null,
       settings: RecoveryForensics.inspectRecoverySettings(app) };
+    if (incremental) config.incrementalPlan = incremental;
   }
   const directory = options.directory || path.join(os.homedir(), 'Downloads');
   const stat = await fsPromises.stat(directory).catch(() => null);
@@ -10776,9 +10967,20 @@ async function captureLocal(app, mode, options = {}) {
     const compressedInfo = await fsPromises.stat(output);
     const archiveHash = crypto.createHash('sha256');
     for await (const chunk of fs.createReadStream(output)) archiveHash.update(chunk);
-    return { ...summary, compressed_bytes: compressedInfo.size,
+    const archive = { ...summary, compressed_bytes: compressedInfo.size,
       compressed_sha256: archiveHash.digest('hex'),
       excluded_recovery_records: config.recovery?.stats.excluded_outside_vault_or_hidden || 0 };
+    if (config.incrementalPlan) {
+      // This update is performed ONLY after the finalized archive has been written.
+      // If it fails, the archive remains available and the next run may repeat those
+      // records rather than silently considering uncommitted data preserved.
+      await RecoveryIncremental.commit(options.__ledgerFile, config.incrementalPlan.ledger,
+        config.incrementalPlan.pending, archive);
+      archive.new_records = config.incrementalPlan.added;
+      archive.skipped_records = config.incrementalPlan.skipped;
+      archive.scanned_records = config.incrementalPlan.scanned;
+    }
+    return archive;
   } catch (error) {
     await fsPromises.unlink(temp).catch(() => {});
     throw error;
@@ -10788,7 +10990,7 @@ async function captureLocal(app, mode, options = {}) {
 module.exports = {
   SCHEMA, LIMITS, safePath, recoveryRelativePath, stableFileList, stableFolders,
   inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, diagnoseRecoveryPaths, selectAllRecoveryRows, perVaultRecoveryDatabaseConfirmed,
-  readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics,
+  readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics, RecoveryIncremental,
 };
 
 return module.exports; })();
@@ -10807,12 +11009,13 @@ class VaultSnapshotConsentModal extends Modal {
       vault: 'همه فایل‌های قابل مشاهده در Vault، شامل متن، PDF و تصویر با بایت اصلی و تاریخ‌های فایل در خروجی محلی قرار می‌گیرند.',
       recovery: 'تمام نسخه‌های قابل دسترس File Recovery برای مسیر همین Vault، حتی متن‌های حذف‌شده و نسخه‌های مربوط به فایل‌های حذف‌شده، استخراج می‌شوند.',
       both: 'هر دو مجموعه، یعنی فایل‌های کنونی Vault و تاریخچه File Recovery، در یک آرشیو محلی ذخیره می‌شوند.',
+      'recovery-incremental': 'فقط رکوردهای جدید یا تغییرکرده در همه Storeهای File Recovery آرشیو می‌شوند. دفتر ثبت محلی جداگانه و فقط پس از موفقیت خروجی به‌روزرسانی می‌شود؛ نسخه‌های قبلی پاک نمی‌شوند. حالت اول کل دیتابیس موجود را آرشیو می‌کند.',
       'recovery-all': 'هشدار: این خروجی آرشیو خام همه Storeهای پایگاه داده فعلی File Recovery است: تمام Snapshotها (حتی مسیرهای Vaultهای دیگر/قدیمی)، کلیدهای IndexedDB، فراداده ساختار و رکوردهای کمکی. تنها روی دستگاه ذخیره می‌شود؛ هیچ داده‌ای ارسال نمی‌شود.',
     };
     root.createEl('p', { text: descriptions[this.mode] });
     root.createEl('p', { text: 'این خروجی می‌تواند داده‌های محرمانه، متن‌های حذف‌شده و مسیر کامل فایل‌ها را دربر داشته باشد. ذخیره فقط در Downloads، خارج از Vault، انجام می‌شود. هیچ ارسالی به سرور، GitHub یا Telemetry وجود ندارد.' });
     root.createEl('p', { text: 'این عملیات روی دیتابیس File Recovery و هیچ‌یک از فایل‌های Vault تغییر ایجاد نمی‌کند. خروجی یک فایل فشرده JSONL است؛ اگر فایل‌ها حین خواندن تغییر کنند یا داده‌ای ناسازگار باشد، خروجی ناقص منتشر نمی‌شود.' });
-    if (this.mode === 'recovery-all') root.createEl('p', { text: 'این گزینه عمداً محدودسازی مسیر Vault را کنار می‌گذارد؛ مسیر اصلی هر رکورد حفظ می‌شود. خروجی ممکن است حاوی متن حذف‌شده و اطلاعات بسیار خصوصی باشد. تنها پس از تأیید شما روی همین دستگاه ذخیره می‌شود.' });
+    if (this.mode === 'recovery-all' || this.mode === 'recovery-incremental') root.createEl('p', { text: 'این گزینه عمداً محدودسازی مسیر Vault را کنار می‌گذارد؛ مسیر اصلی هر رکورد حفظ می‌شود. خروجی ممکن است حاوی متن حذف‌شده و اطلاعات بسیار خصوصی باشد. تنها پس از تأیید شما روی همین دستگاه ذخیره می‌شود.' });
     new Setting(root)
       .addButton(button => button.setButtonText('لغو').onClick(() => this.close()))
       .addButton(button => button.setButtonText('تأیید و ذخیره محلی').setCta().onClick(() => {
@@ -10827,6 +11030,7 @@ class VaultSnapshotManager {
   constructor(plugin) {
     this.plugin = plugin;
     this.busy = false;
+    this.lastRecoverySettingsStatus = null;
   }
   register() {
     const modes = [
@@ -10837,6 +11041,7 @@ class VaultSnapshotManager {
     this.plugin.addCommand({ id: 'inspect-vault-snapshot', name: 'مشاهده آمار Vault بدون خواندن محتوا', callback: () => void this.inspect('vault') });
     this.plugin.addCommand({ id: 'inspect-core-file-recovery', name: 'مشاهده آمار File Recovery بدون خروجی', callback: () => void this.inspect('recovery') });
     this.plugin.addCommand({ id: 'diagnose-core-file-recovery-paths', name: 'تشخیص مسیر Snapshotهای File Recovery روی دستگاه', callback: () => void this.diagnoseRecovery() });
+    this.plugin.addCommand({ id: 'capture-local-recovery-incremental', name: 'آرشیو افزایشی File Recovery (محلی و با تأیید)', callback: () => this.confirm('recovery-incremental') });
     this.plugin.addCommand({ id: 'capture-local-recovery-all', name: 'خروجی کامل محلی File Recovery دستگاه (نیازمند تأیید)', callback: () => this.confirm('recovery-all') });
     for (const [mode, name] of modes) {
       this.plugin.addCommand({ id: 'capture-local-' + mode, name,
@@ -10897,6 +11102,10 @@ class VaultSnapshotManager {
     new Notice('در حال خواندن فقط‌خواندنی و ایجاد آرشیو محلی؛ فایل‌های Vault تغییر نخواهند کرد.', 7000);
     try {
       const result = await VaultSnapshotCore.captureLocal(this.plugin.app, mode);
+      if (result.already_captured) {
+        new Notice(`رکورد جدیدی نیست؛ ${result.scanned_records} رکورد بررسی شد. خروجی تکراری ساخته نشد.`, 14000);
+        return;
+      }
       const detail = `Snapshot ذخیره شد: ${result.counts.files} فایل، ${result.counts.recovery_snapshots} نسخه بازیابی، ${result.counts.recovery_database_records} رکورد دیتابیس، ${result.compressed_bytes} بایت فشرده. پوشه Downloads.`;
       console.info('[Vault Snapshot] Local export completed. File:', result.file,
         'SHA-256:', result.compressed_sha256, 'Counts:', result.counts,
@@ -10909,6 +11118,48 @@ class VaultSnapshotManager {
       this.busy = false;
     }
   }
+
+  async applyAutoRecoverySettings() {
+    if (this.plugin.unloading || this.plugin.data?.recoveryAutoConfigure130 !== true) return;
+    try {
+      const status = await RecoverySettings.tryApply(this.plugin.app);
+      this.lastRecoverySettingsStatus = status;
+      if (status.status === 'unsupported')
+        new Notice('تنظیم خودکار File Recovery پشتیبانی نشد؛ مقدارها را از Core plugins → File recovery دستی ۱ دقیقه و ۳۰ روز قرار بده. علت: ' + status.reason, 18000);
+      else if (status.status === 'applied_runtime_unverified_restart')
+        new Notice('تنظیم ۱ دقیقه و ۳۰ روز اعمال شد؛ لطفاً در تنظیمات خود File Recovery و بعد از راه‌اندازی مجدد نیز تأیید کن.', 15000);
+    } catch (error) {
+      this.lastRecoverySettingsStatus = { status: 'error', message: String(error?.message || error) };
+      new Notice('تغییر تنظیمات File Recovery ناموفق بود؛ لطفاً در تنظیمات خود Obsidian بررسی کن.', 14000);
+      console.warn('[Vault Snapshot] File Recovery settings integration failed:', String(error?.message || error));
+    }
+  }
+  enableAutoRecoverySettings() {
+    const modal = new Modal(this.plugin.app);
+    modal.titleEl.setText('رضایت برای تغییر File Recovery');
+    modal.contentEl.createEl('p', { text: 'پس از فعال‌سازی، افزونه در هر بار راه‌اندازی تلاش می‌کند حداقل فاصله Snapshot را ۱ دقیقه و مدت نگهداری را ۳۰ روز تنظیم کند. این تنظیمات دستگاه ممکن است روی سایر Vaultها هم اثر بگذارند و متن‌های حذف‌شده را مدت بیشتری نگه دارند.' });
+    modal.contentEl.createEl('p', { text: 'این کار با API داخلی و بدون تضمین سازگاری است؛ اگر روش امن و قابل‌تأیید در نسخه فعلی Obsidian پیدا نشود، چیزی تغییر نمی‌کند. هیچ Snapshotی به سرور ارسال نمی‌شود. غیرفعال‌کردن این گزینه تنظیمات قبلی را به‌صورت خودکار بازنمی‌گرداند.' });
+    new Setting(modal.contentEl)
+      .addButton(b => b.setButtonText('لغو').onClick(() => modal.close()))
+      .addButton(b => b.setButtonText('فعال‌سازی و اعمال').setCta().onClick(async () => {
+        b.setDisabled(true);
+        try {
+          this.plugin.data.recoveryAutoConfigure130 = true;
+          await this.plugin.saveQueued(this.plugin.data);
+          modal.close();
+          await this.applyAutoRecoverySettings();
+        } catch (error) {
+          new Notice('ذخیره رضایت یا اعمال تنظیمات ناموفق بود: ' + String(error?.message || error));
+        } finally { b.setDisabled(false); }
+      }));
+    modal.open();
+  }
+  async disableAutoRecoverySettings() {
+    this.plugin.data.recoveryAutoConfigure130 = false;
+    await this.plugin.saveQueued(this.plugin.data);
+    new Notice('تلاش خودکار هنگام راه‌اندازی غیرفعال شد. تنظیمات فعلی Obsidian دست‌نخورده می‌مانند.');
+  }
+
   renderSettings(containerEl) {
     containerEl.createEl('h3', { text: 'Snapshot محلی Vault و File Recovery (آزمایشی)' });
     containerEl.createEl('p', { text: 'تمام عملیات این بخش دستی و فقط‌خواندنی هستند. خروجی پس از تأیید جداگانه، فقط در Downloads ذخیره می‌شود و به سامانه پژوهشی ارسال نمی‌شود.' });
@@ -10927,6 +11178,25 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('استخراج کامل File Recovery موجود')
       .setDesc('تمام رکوردهای قابل انتساب به مسیر فعلی Vault، حتی مربوط به یادداشت‌های حذف‌شده، با زمان و متن اصلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('recovery')));
+    new Setting(containerEl).setName('آرشیو افزایشی File Recovery (بدون بازجمع‌آوری)')
+      .setDesc('تمام Storeها را فقط‌خواندنی بررسی و فقط رکوردهای جدید/تغییرکرده را ذخیره می‌کند. شناسه‌های SHA-256 در دفتر ثبت محلی کنار خروجی‌ها نگهداری می‌شوند؛ داده به سرور ارسال نمی‌شود.')
+      .addButton(button => button.setButtonText('جمع‌آوری افزایشی').onClick(() => this.confirm('recovery-incremental')));
+    new Setting(containerEl).setName('تنظیم خودکار File Recovery روی ۱ دقیقه / ۳۰ روز')
+      .setDesc('فقط پس از رضایت مستقل، در اجرای فعلی و راه‌اندازی‌های بعدی تلاش می‌شود. چون API رسمی ندارد، ممکن است نیاز به تنظیم دستی و تأیید مجدد باشد.')
+      .addButton(button => button.setButtonText(this.plugin.data?.recoveryAutoConfigure130 === true ? 'غیرفعال‌سازی خودکار' : 'فعال‌سازی با رضایت')
+        .onClick(async () => {
+          if (this.plugin.data?.recoveryAutoConfigure130 === true) await this.disableAutoRecoverySettings();
+          else this.enableAutoRecoverySettings();
+          this.plugin.snapshotSettingsRefresh?.();
+        }));
+    new Setting(containerEl).setName('بررسی سازگاری تنظیمات File Recovery')
+      .setDesc('فیلدهای شناخته‌شده و وضعیت ذخیره‌سازی پایدار را بررسی می‌کند؛ هیچ تغییری نمی‌دهد.')
+      .addButton(button => button.setButtonText('بررسی فقط‌خواندنی').onClick(() => {
+        const status = RecoverySettings.discover(this.plugin.app);
+        new Notice(status.supported
+          ? `رابط داخلی یافت شد؛ مقدار فعلی: ${status.current.minutes} دقیقه و ${status.current.days} روز. تغییر خودکار نیاز به فعال‌سازی دارد.`
+          : 'امکان اعمال امن خودکار در این نسخه تأیید نشد: ' + status.reason, 16000);
+      }));
     new Setting(containerEl).setName('آرشیو خام کامل دیتابیس File Recovery دستگاه (تمام Storeها)')
       .setDesc('شامل تمام Storeها و کلیدهای اصلی IndexedDB، ساختار و نسخه دیتابیس، تنظیمات در صورت دسترس و همه متن‌های قابل بازیابی؛ ممکن است داده دیگر Vaultها نیز در آن باشد. فقط خروجی محلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی کل دستگاه').onClick(() => this.confirm('recovery-all')));

@@ -13,12 +13,13 @@ class VaultSnapshotConsentModal extends Modal {
       vault: 'همه فایل‌های قابل مشاهده در Vault، شامل متن، PDF و تصویر با بایت اصلی و تاریخ‌های فایل در خروجی محلی قرار می‌گیرند.',
       recovery: 'تمام نسخه‌های قابل دسترس File Recovery برای مسیر همین Vault، حتی متن‌های حذف‌شده و نسخه‌های مربوط به فایل‌های حذف‌شده، استخراج می‌شوند.',
       both: 'هر دو مجموعه، یعنی فایل‌های کنونی Vault و تاریخچه File Recovery، در یک آرشیو محلی ذخیره می‌شوند.',
+      'recovery-incremental': 'فقط رکوردهای جدید یا تغییرکرده در همه Storeهای File Recovery آرشیو می‌شوند. دفتر ثبت محلی جداگانه و فقط پس از موفقیت خروجی به‌روزرسانی می‌شود؛ نسخه‌های قبلی پاک نمی‌شوند. حالت اول کل دیتابیس موجود را آرشیو می‌کند.',
       'recovery-all': 'هشدار: این خروجی آرشیو خام همه Storeهای پایگاه داده فعلی File Recovery است: تمام Snapshotها (حتی مسیرهای Vaultهای دیگر/قدیمی)، کلیدهای IndexedDB، فراداده ساختار و رکوردهای کمکی. تنها روی دستگاه ذخیره می‌شود؛ هیچ داده‌ای ارسال نمی‌شود.',
     };
     root.createEl('p', { text: descriptions[this.mode] });
     root.createEl('p', { text: 'این خروجی می‌تواند داده‌های محرمانه، متن‌های حذف‌شده و مسیر کامل فایل‌ها را دربر داشته باشد. ذخیره فقط در Downloads، خارج از Vault، انجام می‌شود. هیچ ارسالی به سرور، GitHub یا Telemetry وجود ندارد.' });
     root.createEl('p', { text: 'این عملیات روی دیتابیس File Recovery و هیچ‌یک از فایل‌های Vault تغییر ایجاد نمی‌کند. خروجی یک فایل فشرده JSONL است؛ اگر فایل‌ها حین خواندن تغییر کنند یا داده‌ای ناسازگار باشد، خروجی ناقص منتشر نمی‌شود.' });
-    if (this.mode === 'recovery-all') root.createEl('p', { text: 'این گزینه عمداً محدودسازی مسیر Vault را کنار می‌گذارد؛ مسیر اصلی هر رکورد حفظ می‌شود. خروجی ممکن است حاوی متن حذف‌شده و اطلاعات بسیار خصوصی باشد. تنها پس از تأیید شما روی همین دستگاه ذخیره می‌شود.' });
+    if (this.mode === 'recovery-all' || this.mode === 'recovery-incremental') root.createEl('p', { text: 'این گزینه عمداً محدودسازی مسیر Vault را کنار می‌گذارد؛ مسیر اصلی هر رکورد حفظ می‌شود. خروجی ممکن است حاوی متن حذف‌شده و اطلاعات بسیار خصوصی باشد. تنها پس از تأیید شما روی همین دستگاه ذخیره می‌شود.' });
     new Setting(root)
       .addButton(button => button.setButtonText('لغو').onClick(() => this.close()))
       .addButton(button => button.setButtonText('تأیید و ذخیره محلی').setCta().onClick(() => {
@@ -33,6 +34,7 @@ class VaultSnapshotManager {
   constructor(plugin) {
     this.plugin = plugin;
     this.busy = false;
+    this.lastRecoverySettingsStatus = null;
   }
   register() {
     const modes = [
@@ -43,6 +45,7 @@ class VaultSnapshotManager {
     this.plugin.addCommand({ id: 'inspect-vault-snapshot', name: 'مشاهده آمار Vault بدون خواندن محتوا', callback: () => void this.inspect('vault') });
     this.plugin.addCommand({ id: 'inspect-core-file-recovery', name: 'مشاهده آمار File Recovery بدون خروجی', callback: () => void this.inspect('recovery') });
     this.plugin.addCommand({ id: 'diagnose-core-file-recovery-paths', name: 'تشخیص مسیر Snapshotهای File Recovery روی دستگاه', callback: () => void this.diagnoseRecovery() });
+    this.plugin.addCommand({ id: 'capture-local-recovery-incremental', name: 'آرشیو افزایشی File Recovery (محلی و با تأیید)', callback: () => this.confirm('recovery-incremental') });
     this.plugin.addCommand({ id: 'capture-local-recovery-all', name: 'خروجی کامل محلی File Recovery دستگاه (نیازمند تأیید)', callback: () => this.confirm('recovery-all') });
     for (const [mode, name] of modes) {
       this.plugin.addCommand({ id: 'capture-local-' + mode, name,
@@ -103,6 +106,10 @@ class VaultSnapshotManager {
     new Notice('در حال خواندن فقط‌خواندنی و ایجاد آرشیو محلی؛ فایل‌های Vault تغییر نخواهند کرد.', 7000);
     try {
       const result = await VaultSnapshotCore.captureLocal(this.plugin.app, mode);
+      if (result.already_captured) {
+        new Notice(`رکورد جدیدی نیست؛ ${result.scanned_records} رکورد بررسی شد. خروجی تکراری ساخته نشد.`, 14000);
+        return;
+      }
       const detail = `Snapshot ذخیره شد: ${result.counts.files} فایل، ${result.counts.recovery_snapshots} نسخه بازیابی، ${result.counts.recovery_database_records} رکورد دیتابیس، ${result.compressed_bytes} بایت فشرده. پوشه Downloads.`;
       console.info('[Vault Snapshot] Local export completed. File:', result.file,
         'SHA-256:', result.compressed_sha256, 'Counts:', result.counts,
@@ -115,6 +122,48 @@ class VaultSnapshotManager {
       this.busy = false;
     }
   }
+
+  async applyAutoRecoverySettings() {
+    if (this.plugin.unloading || this.plugin.data?.recoveryAutoConfigure130 !== true) return;
+    try {
+      const status = await RecoverySettings.tryApply(this.plugin.app);
+      this.lastRecoverySettingsStatus = status;
+      if (status.status === 'unsupported')
+        new Notice('تنظیم خودکار File Recovery پشتیبانی نشد؛ مقدارها را از Core plugins → File recovery دستی ۱ دقیقه و ۳۰ روز قرار بده. علت: ' + status.reason, 18000);
+      else if (status.status === 'applied_runtime_unverified_restart')
+        new Notice('تنظیم ۱ دقیقه و ۳۰ روز اعمال شد؛ لطفاً در تنظیمات خود File Recovery و بعد از راه‌اندازی مجدد نیز تأیید کن.', 15000);
+    } catch (error) {
+      this.lastRecoverySettingsStatus = { status: 'error', message: String(error?.message || error) };
+      new Notice('تغییر تنظیمات File Recovery ناموفق بود؛ لطفاً در تنظیمات خود Obsidian بررسی کن.', 14000);
+      console.warn('[Vault Snapshot] File Recovery settings integration failed:', String(error?.message || error));
+    }
+  }
+  enableAutoRecoverySettings() {
+    const modal = new Modal(this.plugin.app);
+    modal.titleEl.setText('رضایت برای تغییر File Recovery');
+    modal.contentEl.createEl('p', { text: 'پس از فعال‌سازی، افزونه در هر بار راه‌اندازی تلاش می‌کند حداقل فاصله Snapshot را ۱ دقیقه و مدت نگهداری را ۳۰ روز تنظیم کند. این تنظیمات دستگاه ممکن است روی سایر Vaultها هم اثر بگذارند و متن‌های حذف‌شده را مدت بیشتری نگه دارند.' });
+    modal.contentEl.createEl('p', { text: 'این کار با API داخلی و بدون تضمین سازگاری است؛ اگر روش امن و قابل‌تأیید در نسخه فعلی Obsidian پیدا نشود، چیزی تغییر نمی‌کند. هیچ Snapshotی به سرور ارسال نمی‌شود. غیرفعال‌کردن این گزینه تنظیمات قبلی را به‌صورت خودکار بازنمی‌گرداند.' });
+    new Setting(modal.contentEl)
+      .addButton(b => b.setButtonText('لغو').onClick(() => modal.close()))
+      .addButton(b => b.setButtonText('فعال‌سازی و اعمال').setCta().onClick(async () => {
+        b.setDisabled(true);
+        try {
+          this.plugin.data.recoveryAutoConfigure130 = true;
+          await this.plugin.saveQueued(this.plugin.data);
+          modal.close();
+          await this.applyAutoRecoverySettings();
+        } catch (error) {
+          new Notice('ذخیره رضایت یا اعمال تنظیمات ناموفق بود: ' + String(error?.message || error));
+        } finally { b.setDisabled(false); }
+      }));
+    modal.open();
+  }
+  async disableAutoRecoverySettings() {
+    this.plugin.data.recoveryAutoConfigure130 = false;
+    await this.plugin.saveQueued(this.plugin.data);
+    new Notice('تلاش خودکار هنگام راه‌اندازی غیرفعال شد. تنظیمات فعلی Obsidian دست‌نخورده می‌مانند.');
+  }
+
   renderSettings(containerEl) {
     containerEl.createEl('h3', { text: 'Snapshot محلی Vault و File Recovery (آزمایشی)' });
     containerEl.createEl('p', { text: 'تمام عملیات این بخش دستی و فقط‌خواندنی هستند. خروجی پس از تأیید جداگانه، فقط در Downloads ذخیره می‌شود و به سامانه پژوهشی ارسال نمی‌شود.' });
@@ -133,6 +182,25 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('استخراج کامل File Recovery موجود')
       .setDesc('تمام رکوردهای قابل انتساب به مسیر فعلی Vault، حتی مربوط به یادداشت‌های حذف‌شده، با زمان و متن اصلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('recovery')));
+    new Setting(containerEl).setName('آرشیو افزایشی File Recovery (بدون بازجمع‌آوری)')
+      .setDesc('تمام Storeها را فقط‌خواندنی بررسی و فقط رکوردهای جدید/تغییرکرده را ذخیره می‌کند. شناسه‌های SHA-256 در دفتر ثبت محلی کنار خروجی‌ها نگهداری می‌شوند؛ داده به سرور ارسال نمی‌شود.')
+      .addButton(button => button.setButtonText('جمع‌آوری افزایشی').onClick(() => this.confirm('recovery-incremental')));
+    new Setting(containerEl).setName('تنظیم خودکار File Recovery روی ۱ دقیقه / ۳۰ روز')
+      .setDesc('فقط پس از رضایت مستقل، در اجرای فعلی و راه‌اندازی‌های بعدی تلاش می‌شود. چون API رسمی ندارد، ممکن است نیاز به تنظیم دستی و تأیید مجدد باشد.')
+      .addButton(button => button.setButtonText(this.plugin.data?.recoveryAutoConfigure130 === true ? 'غیرفعال‌سازی خودکار' : 'فعال‌سازی با رضایت')
+        .onClick(async () => {
+          if (this.plugin.data?.recoveryAutoConfigure130 === true) await this.disableAutoRecoverySettings();
+          else this.enableAutoRecoverySettings();
+          this.plugin.snapshotSettingsRefresh?.();
+        }));
+    new Setting(containerEl).setName('بررسی سازگاری تنظیمات File Recovery')
+      .setDesc('فیلدهای شناخته‌شده و وضعیت ذخیره‌سازی پایدار را بررسی می‌کند؛ هیچ تغییری نمی‌دهد.')
+      .addButton(button => button.setButtonText('بررسی فقط‌خواندنی').onClick(() => {
+        const status = RecoverySettings.discover(this.plugin.app);
+        new Notice(status.supported
+          ? `رابط داخلی یافت شد؛ مقدار فعلی: ${status.current.minutes} دقیقه و ${status.current.days} روز. تغییر خودکار نیاز به فعال‌سازی دارد.`
+          : 'امکان اعمال امن خودکار در این نسخه تأیید نشد: ' + status.reason, 16000);
+      }));
     new Setting(containerEl).setName('آرشیو خام کامل دیتابیس File Recovery دستگاه (تمام Storeها)')
       .setDesc('شامل تمام Storeها و کلیدهای اصلی IndexedDB، ساختار و نسخه دیتابیس، تنظیمات در صورت دسترس و همه متن‌های قابل بازیابی؛ ممکن است داده دیگر Vaultها نیز در آن باشد. فقط خروجی محلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی کل دستگاه').onClick(() => this.confirm('recovery-all')));

@@ -108,6 +108,21 @@ export async function verifySnapshotArchive(inputPath) {
     const list = database.object_stores.map(store => store.name);
     const extraStores = [...recordsPerStore.keys()].filter(name => !list.includes(name));
     if (extraStores.length) throw new Error('Unexpected IDB stores in archive');
+    if (header.mode === 'recovery-incremental') {
+      const inc = header.recovery_incremental;
+      const exported = counts.recovery_snapshots + counts.recovery_database_records;
+      if (!inc || inc.full_database_scanned !== true || !Number.isSafeInteger(inc.scanned_records) ||
+          !Number.isSafeInteger(inc.skipped_archived_records) ||
+          inc.new_records !== exported || inc.scanned_records !== exported + inc.skipped_archived_records ||
+          !database.all_stores_read || database.stores_read.length !== database.stores_present.length ||
+          !database.idb_count_verified ||
+          database.object_stores.reduce((sum,s) => sum + s.record_count,0) !== inc.scanned_records)
+        throw new Error('Incremental scan/export counts or store inventory mismatch');
+      for (const store of database.object_stores) {
+        if (!store.idb_count_verified || (recordsPerStore.get(store.name) || 0) > store.record_count)
+          throw new Error('Incremental store count mismatch: ' + store.name);
+      }
+    }
     if (header.mode === 'recovery-all') {
       if (!database.all_stores_read || database.stores_read.length !== database.stores_present.length)
         throw new Error('Full database export did not include every store');
