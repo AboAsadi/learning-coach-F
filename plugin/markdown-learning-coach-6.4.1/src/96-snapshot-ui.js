@@ -13,7 +13,7 @@ class VaultSnapshotConsentModal extends Modal {
       vault: 'همه فایل‌های قابل مشاهده در Vault، شامل متن، PDF و تصویر با بایت اصلی و تاریخ‌های فایل در خروجی محلی قرار می‌گیرند.',
       recovery: 'تمام نسخه‌های قابل دسترس File Recovery برای مسیر همین Vault، حتی متن‌های حذف‌شده و نسخه‌های مربوط به فایل‌های حذف‌شده، استخراج می‌شوند.',
       both: 'هر دو مجموعه، یعنی فایل‌های کنونی Vault و تاریخچه File Recovery، در یک آرشیو محلی ذخیره می‌شوند.',
-      'recovery-all': 'هشدار: این خروجی شامل تمام Snapshotهای موجود در پایگاه داده File Recovery قابل دسترس، حتی نسخه‌های متعلق به Vaultهای دیگر یا مسیر قدیمی، خواهد بود. تنها برای بررسی روی دستگاه خودتان؛ هیچ داده‌ای ارسال نمی‌شود.',
+      'recovery-all': 'هشدار: این خروجی آرشیو خام همه Storeهای پایگاه داده فعلی File Recovery است: تمام Snapshotها (حتی مسیرهای Vaultهای دیگر/قدیمی)، کلیدهای IndexedDB، فراداده ساختار و رکوردهای کمکی. تنها روی دستگاه ذخیره می‌شود؛ هیچ داده‌ای ارسال نمی‌شود.',
     };
     root.createEl('p', { text: descriptions[this.mode] });
     root.createEl('p', { text: 'این خروجی می‌تواند داده‌های محرمانه، متن‌های حذف‌شده و مسیر کامل فایل‌ها را دربر داشته باشد. ذخیره فقط در Downloads، خارج از Vault، انجام می‌شود. هیچ ارسالی به سرور، GitHub یا Telemetry وجود ندارد.' });
@@ -103,7 +103,7 @@ class VaultSnapshotManager {
     new Notice('در حال خواندن فقط‌خواندنی و ایجاد آرشیو محلی؛ فایل‌های Vault تغییر نخواهند کرد.', 7000);
     try {
       const result = await VaultSnapshotCore.captureLocal(this.plugin.app, mode);
-      const detail = `Snapshot ذخیره شد: ${result.counts.files} فایل، ${result.counts.recovery_snapshots} نسخه بازیابی، ${result.compressed_bytes} بایت فشرده. پوشه Downloads.`;
+      const detail = `Snapshot ذخیره شد: ${result.counts.files} فایل، ${result.counts.recovery_snapshots} نسخه بازیابی، ${result.counts.recovery_database_records} رکورد دیتابیس، ${result.compressed_bytes} بایت فشرده. پوشه Downloads.`;
       console.info('[Vault Snapshot] Local export completed. File:', result.file,
         'SHA-256:', result.compressed_sha256, 'Counts:', result.counts,
         'Excluded other-vault/hidden File Recovery records:', result.excluded_recovery_records);
@@ -133,8 +133,8 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('استخراج کامل File Recovery موجود')
       .setDesc('تمام رکوردهای قابل انتساب به مسیر فعلی Vault، حتی مربوط به یادداشت‌های حذف‌شده، با زمان و متن اصلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('recovery')));
-    new Setting(containerEl).setName('خروجی کامل File Recovery دستگاه (حتی مسیرهای خارج از Vault)')
-      .setDesc('فقط با تأیید مستقل و برای آزمایش شخصی. ممکن است نسخه‌های دیگر Vaultها و متن‌های حذف‌شده را شامل شود؛ هیچ ارسالی انجام نمی‌شود.')
+    new Setting(containerEl).setName('آرشیو خام کامل دیتابیس File Recovery دستگاه (تمام Storeها)')
+      .setDesc('شامل تمام Storeها و کلیدهای اصلی IndexedDB، ساختار و نسخه دیتابیس، تنظیمات در صورت دسترس و همه متن‌های قابل بازیابی؛ ممکن است داده دیگر Vaultها نیز در آن باشد. فقط خروجی محلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی کل دستگاه').onClick(() => this.confirm('recovery-all')));
     new Setting(containerEl).setName('آرشیو ترکیبی Vault + File Recovery')
       .setDesc('یک فایل فشرده شامل هر دو منبع، با هش‌گذاری و وضعیت قابل‌بررسی.')
