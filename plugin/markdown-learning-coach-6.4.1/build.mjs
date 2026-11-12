@@ -39,6 +39,7 @@ const bytes = Buffer.concat(parts.map(name => {
     const incremental = fs.readFileSync(path.join(dir, 'src', 'recovery-incremental.cjs')).toString('utf8')
       .replace("require('./recovery-forensics.cjs')", 'RecoveryForensics');
     const settings = fs.readFileSync(path.join(dir, 'src', 'recovery-settings.cjs'));
+    const uploader = fs.readFileSync(path.join(dir, 'src', 'snapshot-uploader.cjs'));
     const forensic = fs.readFileSync(path.join(dir, 'src', 'recovery-forensics.cjs'));
     const forensicStart = Buffer.from('const RecoveryForensics = (() => { const module = { exports: {} };\n');
     const forensicEnd = Buffer.from('\nreturn module.exports; })();\n');
@@ -49,6 +50,7 @@ const bytes = Buffer.concat(parts.map(name => {
     return Buffer.concat([forensicStart, forensic, forensicEnd,
       incrementalStart, Buffer.from(incremental), forensicEnd,
       settingsStart, settings, forensicEnd,
+      Buffer.from('const SnapshotUploader = (() => { const module = { exports: {} };\n'), uploader, forensicEnd,
       wrapperStart, Buffer.from(core), wrapperEnd, fs.readFileSync(path.join(dir, 'src', name))]);
   }
   return fs.readFileSync(path.join(dir, 'src', name));

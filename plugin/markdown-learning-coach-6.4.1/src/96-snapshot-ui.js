@@ -35,6 +35,8 @@ class VaultSnapshotManager {
     this.plugin = plugin;
     this.busy = false;
     this.lastRecoverySettingsStatus = null;
+    this.uploadEndpointDraft = String(plugin.data?.snapshotUploadEndpoint || '');
+    this.uploadTokenEphemeral = '';
   }
   register() {
     const modes = [
@@ -123,6 +125,65 @@ class VaultSnapshotManager {
     }
   }
 
+
+  async testSyntheticSnapshotUpload() {
+    if(this.busy || this.plugin.unloading) return;
+    this.busy=true;
+    try {
+      const result=await SnapshotUploader.testUpload({endpoint:this.uploadEndpointDraft.trim(),token:this.uploadTokenEphemeral});
+      new Notice('تست ساختگی موفق بود؛ رسید سرور با SHA-256 مطابقت دارد. هیچ یادداشت واقعی ارسال نشد. ('+result.status+')',18000);
+    } catch(error) {
+      new Notice('تست ارسال ناموفق بود: '+String(error?.message||error),18000);
+    } finally {this.busy=false;}
+  }
+  async chooseArchivesForUpload() {
+    if(this.busy || this.plugin.unloading) return;
+    try {
+      SnapshotUploader.validateEndpoint(this.uploadEndpointDraft.trim());
+      if(!this.uploadTokenEphemeral) throw new Error('توکن آپلود این نشست وارد نشده است.');
+      const archives=(await SnapshotUploader.listArchives()).slice(0,30);
+      if(!archives.length) {new Notice('آرشیوی در Downloads برای ارسال وجود ندارد.');return;}
+      const modal=new Modal(this.plugin.app);
+      modal.titleEl.setText('انتخاب صریح آرشیوهای ارسالی');
+      modal.contentEl.createEl('p',{text:'هیچ فایل به صورت پیش‌فرض انتخاب نشده است. این فایل‌ها ممکن است شامل متن حذف‌شده یا داده Vaultهای دیگر باشند. فقط آرشیوهای شخصی یا با رضایت معتبر را انتخاب کن. انتقال به آدرس '+this.uploadEndpointDraft.trim()});
+      const chosen=new Set();
+      const list=modal.contentEl.createEl('div');
+      list.style.maxHeight='45vh';list.style.overflow='auto';
+      archives.forEach(item=>new Setting(list).setName(item.name)
+        .setDesc((item.size/1024).toFixed(1)+' KiB؛ ممکن است شامل داده خصوصی باشد')
+        .addToggle(toggle=>toggle.setValue(false).onChange(value=>{
+          if(value) chosen.add(item.filename);else chosen.delete(item.filename);
+        })));
+      new Setting(modal.contentEl)
+        .addButton(b=>b.setButtonText('لغو').onClick(()=>modal.close()))
+        .addButton(b=>b.setButtonText('تأیید و ارسال فایل‌های انتخاب‌شده').setCta().onClick(()=>{
+          if(!chosen.size){new Notice('ابتدا حداقل یک آرشیو را انتخاب کن.');return;}
+          const selected=archives.filter(x=>chosen.has(x.filename));
+          modal.close();void this.uploadChosenArchives(selected);
+        }));
+      modal.open();
+    } catch(error) {new Notice('انتخاب فایل ناموفق بود: '+String(error?.message||error),15000);}
+  }
+  async uploadChosenArchives(selected) {
+    if(this.busy || this.plugin.unloading) return;
+    this.busy=true;
+    let completed=0;
+    try {
+      for(const item of selected) {
+        if(this.plugin.unloading) throw new Error('plugin_unloading');
+        const result=await SnapshotUploader.uploadArchive({
+          endpoint:this.uploadEndpointDraft.trim(),token:this.uploadTokenEphemeral,
+          filename:item.filename,appId:this.plugin.app.appId,
+        });
+        completed++;
+        new Notice('رسید سرور تأیید شد: '+item.name+' ('+result.status+')',9000);
+      }
+      new Notice('انتقال پایان یافت؛ '+completed+' آرشیو با رسید سرور تأیید شد. فایل‌های محلی حفظ شدند.',16000);
+    } catch(error) {
+      new Notice('ارسال پس از '+completed+' فایل متوقف شد؛ آرشیوهای محلی باقی‌اند. خطا: '+String(error?.message||error),18000);
+    } finally {this.busy=false;}
+  }
+
   async applyAutoRecoverySettings() {
     if (this.plugin.unloading || this.plugin.data?.recoveryAutoConfigure130 !== true) return;
     try {
@@ -207,6 +268,30 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('آرشیو ترکیبی Vault + File Recovery')
       .setDesc('یک فایل فشرده شامل هر دو منبع، با هش‌گذاری و وضعیت قابل‌بررسی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('both')));
+    containerEl.createEl('h3',{text:'ارسال آزمایشی امن Snapshot به سرور'});
+    containerEl.createEl('p',{text:'فقط پس از انتخاب و تأیید دستی. توکن صرفاً در حافظه همین نشست نگه داشته می‌شود؛ هیچ ارسال خودکار یا استفاده از رضایت Telemetry انجام نمی‌شود.'});
+    new Setting(containerEl).setName('نشانی دریافت Snapshot')
+      .setDesc('آدرس HTTPS مستقل از /upload مربوط به Telemetry؛ فرمت: https://SERVER/v1/snapshots')
+      .addText(input=>input.setPlaceholder('https://example.org/v1/snapshots')
+        .setValue(this.uploadEndpointDraft).onChange(v=>{this.uploadEndpointDraft=v;}))
+      .addButton(button=>button.setButtonText('ذخیره نشانی').onClick(async()=>{
+        try {
+          SnapshotUploader.validateEndpoint(this.uploadEndpointDraft.trim());
+          this.plugin.data.snapshotUploadEndpoint=this.uploadEndpointDraft.trim();
+          await this.plugin.saveQueued(this.plugin.data);
+          new Notice('نشانی ذخیره شد؛ هنوز هیچ فایلی ارسال نشده است.');
+        } catch(error){new Notice('نشانی نامعتبر: '+String(error.message||error));}
+      }));
+    new Setting(containerEl).setName('توکن اختصاصی Snapshot')
+      .setDesc('فقط همین نشست؛ در data.json یا گزارش‌ها ذخیره نمی‌شود.')
+      .addText(input=>{input.inputEl.type='password';input.setPlaceholder('Snapshot receiver bearer token')
+        .onChange(v=>{this.uploadTokenEphemeral=v;});});
+    new Setting(containerEl).setName('تست ارتباط با داده کاملاً ساختگی')
+      .setDesc('یک آرشیو کوچک بدون یادداشت واقعی می‌فرستد؛ دریافت/Hash/رسید سرور را آزمایش می‌کند.')
+      .addButton(button=>button.setButtonText('تست امن').onClick(()=>void this.testSyntheticSnapshotUpload()));
+    new Setting(containerEl).setName('ارسال انتخابی آرشیوهای موجود')
+      .setDesc('لیست فایل‌های Downloads را نشان می‌دهد؛ همه فایل‌ها ابتدا انتخاب‌نشده‌اند. دریافت موفق و عدم تکرار با رسید سرور سنجیده می‌شود.')
+      .addButton(button=>button.setButtonText('انتخاب و ارسال با تأیید').onClick(()=>void this.chooseArchivesForUpload()));
     containerEl.createEl('p', { text: 'محدودیت: فقط فایل‌های قابل رؤیت در Vault API و نسخه‌هایی که File Recovery هنوز در این دستگاه نگه داشته است. این خروجی، بکاپ همه تنظیمات مخفی یا تاریخچه حذف‌شده Obsidian نیست.' });
   }
 }
