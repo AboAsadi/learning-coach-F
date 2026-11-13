@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const A = require('../src/snapshot-auto.cjs');
 
-async function fixture({ provisioned=true, recovery=true, badRecoveryUpload=false }={}) {
+async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=false }={}) {
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'lc-auto-test-'));
   const vault=path.join(root,'vault');
   await fs.mkdir(path.join(vault,'.obsidian','plugins','markdown-learning-coach-v5'),{recursive:true});
@@ -15,8 +15,6 @@ async function fixture({ provisioned=true, recovery=true, badRecoveryUpload=fals
     vault:{adapter:{basePath:vault},configDir:'.obsidian',
       getFiles(){return files;}},
   };
-  if(provisioned) await fs.writeFile(A.installedConfigPath(app,'markdown-learning-coach-v5'),
-    JSON.stringify({schema:A.CONFIG_SCHEMA,enabled:true,token:'T'.repeat(64)}));
   const files=[{path:'notes/note.md',stat:{size:100,mtime:1000,ctime:500}}];
   const captures=[];
   const uploads=[];
@@ -47,10 +45,19 @@ async function fixture({ provisioned=true, recovery=true, badRecoveryUpload=fals
     },
   };
   const states=[];
-  const agent=new A.TeamSnapshotAutoSync({app,pluginId:'markdown-learning-coach-v5',core,uploader,
+  const enrollmentCalls=[];
+  const enrollment={
+    async credential({force=false}={}){
+      enrollmentCalls.push(force);
+      if(!enrollmentOk) throw new Error('synthetic_enrollment_offline');
+      return {token:force?'U'.repeat(64):'T'.repeat(64),client_id:'a'.repeat(32)};
+    },
+  };
+  const agent=new A.TeamSnapshotAutoSync({app,pluginId:'markdown-learning-coach-v5',
+    pluginVersion:'6.4.2-beta.6',core,uploader,enrollment,
     home:root,onStatus:s=>states.push(s),intervalMs:A.MIN_INTERVAL_MS});
   const cleanup=async()=>{agent.stop();await fs.rm(root,{recursive:true,force:true});};
-  return {app,agent,captures,uploads,states,files,cleanup,root};
+  return {app,agent,captures,uploads,states,files,enrollmentCalls,cleanup,root};
 }
 async function until(predicate,timeout=2000) {
   const start=Date.now();
@@ -59,13 +66,15 @@ async function until(predicate,timeout=2000) {
     await new Promise(resolve=>setTimeout(resolve,10));
   }
 }
-test('private install requires explicit provisioned package; no user URL/token settings',async()=>{
-  const f=await fixture({provisioned:false});
+test('offline automatic enrollment retains complete local backup for retries',async()=>{
+  const f=await fixture({enrollmentOk:false});
   try{
     await f.agent.start();
-    assert.equal(f.agent.state,'unprovisioned');
-    assert.equal(f.agent.running,false);
-    assert.deepEqual(f.captures,[]);
+    await until(()=>f.agent.state==='retry_pending');
+    assert.equal(f.agent.running,true);
+    assert.deepEqual(f.captures,['vault','recovery']);
+    assert.equal(f.uploads.length,0);
+    assert.equal((await fs.readdir(f.agent.directory)).filter(x=>x.endsWith('.jsonl.gz')).length,2);
   }finally{await f.cleanup();}
 });
 test('team snapshot backup captures vault and scoped recovery automatically then confirms uploads',async()=>{
@@ -107,21 +116,6 @@ test('rejected Recovery uploads do not discard or block Vault archives',async()=
     assert.ok(recovery,'recovery archive must remain on disk for retry');
   }finally{await f.cleanup();}
 });
-test('reject symlink configuration files and short tokens',async()=>{
-  const f=await fixture({provisioned:false});
-  try{
-    const config=A.installedConfigPath(f.app,'markdown-learning-coach-v5');
-    await fs.writeFile(config+'.real',JSON.stringify({schema:A.CONFIG_SCHEMA,enabled:true,token:'abc'}));
-    await fs.symlink(config+'.real',config);
-    await f.agent.start();
-    assert.equal(f.agent.state,'configuration_error');
-    await fs.unlink(config);
-    await fs.rename(config+'.real',config);
-    await f.agent.start();
-    assert.equal(f.agent.state,'configuration_error');
-  }finally{await f.cleanup();}
-});
-
 test('30-day local retention removes only server-confirmed archives',async()=>{
   const f=await fixture();
   try{
@@ -155,5 +149,26 @@ test('remote receipt failure preserves expired archive for later retry',async()=
     f.agent.uploader.uploadArchive=async()=>{throw new Error('synthetic_network_down');};
     assert.equal(await f.agent.pruneConfirmedArchives(),0);
     assert.equal((await fs.stat(target)).isFile(),true);
+  }finally{await f.cleanup();}
+});
+
+test('401 triggers independent token re-enrollment before retrying archive',async()=>{
+  const f=await fixture();
+  try{
+    let denied=0;
+    const orig=f.agent.uploader.uploadArchive;
+    f.agent.uploader.uploadArchive=async args=>{
+      if(args.token==='T'.repeat(64)){
+        denied++;
+        throw new Error('snapshot_upload_rejected_http_401');
+      }
+      assert.equal(args.token,'U'.repeat(64));
+      return orig({...args,token:'T'.repeat(64)});
+    };
+    await f.agent.start();
+    await until(()=>f.agent.state==='ok');
+    assert.ok(denied>=1);
+    assert.ok(f.enrollmentCalls.includes(true));
+    assert.equal(f.uploads.length,2);
   }finally{await f.cleanup();}
 });
