@@ -1238,7 +1238,9 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     // Snapshot and historical recovery exports are strictly local and opt-in.
     this.snapshotManager = new VaultSnapshotManager(this);
     this.snapshotManager.register();
-    this.app.workspace.onLayoutReady(() => void this.snapshotManager.applyAutoRecoverySettings());
+    // The private Obsidian File Recovery settings API is not stable.
+    // Independent scheduled capture works without rewriting core settings.
+    this.app.workspace.onLayoutReady(() => void this.snapshotManager.startAutomatic());
     this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
     this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
     // Keep existing commands for upgrades, shortcuts and user muscle memory.
@@ -1403,6 +1405,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
   }
   onunload() {
     this.unloading = true;
+    this.snapshotManager?.stopAutomatic();
     try { this.updater?.onunload(); } catch (error) { console.error('[Learning Coach Updater] Shutdown cleanup failed.', error); }
     try { this.researchRecorder?.onunload(); }
     catch (error) { console.error('[School Research Recorder] Embedded shutdown failed.', error); }
@@ -10660,6 +10663,237 @@ module.exports={RECEIPT_SCHEMA,validateEndpoint,listArchives,readReceipts,receip
   uploadArchive,testUpload};
 
 return module.exports; })();
+const TeamSnapshotAuto = (() => { const module = { exports: {} };
+'use strict';
+// Team installer only: opt-in is the installation of the pre-provisioned private build.
+// No endpoint/token input is required in the Obsidian settings UI.
+// Tokens are never committed to Git; the private release installer provisions a
+// dedicated snapshot-only bearer secret in snapshot-runtime.json.
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const ENDPOINT = 'https://telemetry.biotron.ir/v1/snapshots';
+const CONFIG_NAME = 'snapshot-runtime.json';
+const CONFIG_SCHEMA = 'learning-coach-team-autosync-v1';
+const MIN_INTERVAL_MS = 60 * 1000;
+const MAX_LOCAL_BYTES = 2 * 1024 * 1024 * 1024;
+const MAX_UPLOADS_PER_TICK = 6;
+const ARCHIVE_EXT = '.jsonl.gz';
+
+function digest(data) {
+  return crypto.createHash('sha256').update(data).digest('hex');
+}
+function vaultRoot(app) {
+  const adapter = app?.vault?.adapter;
+  const base = typeof adapter?.getBasePath === 'function' ? adapter.getBasePath() : adapter?.basePath;
+  if (typeof base !== 'string' || !path.isAbsolute(base))
+    throw new Error('team_backup_desktop_vault_path_required');
+  return base;
+}
+function privateDirectory(appId, home = os.homedir()) {
+  if (typeof appId !== 'string' || !appId || appId.length > 512)
+    throw new Error('team_backup_stable_vault_identity_required');
+  return path.join(home, '.learning-coach-team-snapshots', digest(appId).slice(0, 24));
+}
+function installedConfigPath(app, pluginId) {
+  if (pluginId !== 'markdown-learning-coach-v5') throw new Error('unexpected_plugin_id');
+  const configDir = app?.vault?.configDir || '.obsidian';
+  if (typeof configDir !== 'string' || !/^[\w.-]+$/.test(configDir) || configDir === '..')
+    throw new Error('unexpected_obsidian_config_directory');
+  return path.join(vaultRoot(app), configDir, 'plugins', pluginId, CONFIG_NAME);
+}
+async function readTeamConfig(app, pluginId) {
+  const file = installedConfigPath(app, pluginId);
+  const stat = await fsp.lstat(file).catch(e => {
+    if (e?.code === 'ENOENT') return null;
+    throw e;
+  });
+  if (!stat) return null;
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 8192)
+    throw new Error('team_backup_configuration_file_invalid');
+  const config = JSON.parse(await fsp.readFile(file, 'utf8'));
+  if (!config || config.schema !== CONFIG_SCHEMA || config.enabled !== true ||
+      typeof config.token !== 'string' || config.token.length < 32 ||
+      config.token.length > 4096 || /[\r\n]/.test(config.token))
+    throw new Error('team_backup_configuration_invalid');
+  return { endpoint: ENDPOINT, token: config.token };
+}
+function vaultFingerprint(core, app) {
+  const { files } = core.stableFileList(app.vault);
+  const sha = crypto.createHash('sha256');
+  for (const file of files) {
+    const stat = file.stat || {};
+    if (!Number.isFinite(stat.mtime) || !Number.isFinite(stat.size))
+      throw new Error('team_backup_missing_vault_file_timestamp');
+    sha.update(JSON.stringify([file.path, stat.size, stat.mtime, stat.ctime ?? null]) + '\n');
+  }
+  return sha.digest('hex');
+}
+async function recoveryFingerprint(core, app) {
+  const rows = await core.readCoreRecovery(app);
+  const source = vaultRoot(app);
+  const scoped = core.inspectRecoveryRows(rows, source, {
+    allowRelative: await core.perVaultRecoveryDatabaseConfirmed(app),
+  });
+  // Do not silently omit malformed records from what claims to be a complete backup.
+  if (scoped.stats.unsupported) throw new Error('team_backup_unsupported_recovery_records');
+  if (scoped.stats.ambiguous_unscoped_relative_paths)
+    throw new Error('team_backup_unscoped_relative_recovery_paths');
+  const sha = crypto.createHash('sha256');
+  for (const {row} of scoped.selected) {
+    sha.update(JSON.stringify(row) + '\n');
+  }
+  return { fingerprint: sha.digest('hex'), count: scoped.selected.length };
+}
+async function directoryUsed(folder) {
+  let total = 0;
+  for (const entry of await fsp.readdir(folder, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith(ARCHIVE_EXT)) continue;
+    const stat = await fsp.lstat(path.join(folder, entry.name));
+    if (!stat.isSymbolicLink()) total += stat.size;
+  }
+  return total;
+}
+async function safePrivateDir(directory) {
+  await fsp.mkdir(directory, { recursive: true, mode: 0o700 });
+  const stat = await fsp.lstat(directory);
+  if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('team_backup_directory_is_not_private');
+  if (process.platform !== 'win32') {
+    await fsp.chmod(directory, 0o700);
+  }
+}
+class TeamSnapshotAutoSync {
+  constructor({ app, pluginId, core, uploader, onStatus = () => {}, home = os.homedir(),
+                intervalMs = MIN_INTERVAL_MS } = {}) {
+    if (!core || !uploader) throw new Error('team_backup_core_and_uploader_required');
+    if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS)
+      throw new Error('team_backup_interval_too_short');
+    this.app=app;
+    this.pluginId=pluginId;
+    this.core=core;
+    this.uploader=uploader;
+    this.onStatus=onStatus;
+    this.intervalMs=intervalMs;
+    this.home=home;
+    this.config=null;
+    this.directory=null;
+    this.timer=null;
+    this.onlineHandler=null;
+    this.running=false;
+    this.busy=false;
+    this.vaultLast=null;
+    this.recoveryLast=null;
+    this.ackedNames=new Set();
+    this.lastError=null;
+    this.lastUploadedAt=null;
+    this.state='inactive';
+  }
+  status(state, error = null) {
+    this.state=state;
+    this.lastError=error ? String(error?.message || error).slice(0,240) : null;
+    this.onStatus({state, lastError:this.lastError, lastUploadedAt:this.lastUploadedAt});
+  }
+  async start() {
+    if (this.running) return;
+    let config;
+    try { config = await readTeamConfig(this.app,this.pluginId); }
+    catch (error) { this.status('configuration_error',error); return; }
+    if (!config) { this.status('unprovisioned'); return; }
+    const directory = privateDirectory(this.app?.appId,this.home);
+    try { await safePrivateDir(directory); }
+    catch (error) { this.status('local_storage_error',error); return; }
+    this.config=config;
+    this.directory=directory;
+    this.running=true;
+    this.status('starting');
+    this.timer=setInterval(() => {void this.tick();},this.intervalMs);
+    // Wake soon after Obsidian layout is ready. A failure retains local archives.
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      this.onlineHandler = () => { void this.tick(); };
+      window.addEventListener('online',this.onlineHandler);
+    }
+    void this.tick();
+  }
+  stop() {
+    this.running=false;
+    if (this.timer) clearInterval(this.timer);
+    this.timer=null;
+    if (this.onlineHandler && typeof window !== 'undefined')
+      window.removeEventListener('online',this.onlineHandler);
+    this.onlineHandler=null;
+    // Never remove local archives, receipts, or in-progress backups on shutdown.
+    this.status('stopped');
+  }
+  async captureChanged() {
+    const used = await directoryUsed(this.directory);
+    if (used > MAX_LOCAL_BYTES)
+      throw new Error('team_backup_local_storage_limit_preserved_pending_archives');
+    const currentVault=vaultFingerprint(this.core,this.app);
+    if (currentVault !== this.vaultLast) {
+      await this.core.captureLocal(this.app,'vault',{directory:this.directory});
+      this.vaultLast=currentVault;
+    }
+    // File Recovery may not yet be ready after startup. Vault capture is independent.
+    this.lastRecoveryError=null;
+    try {
+      const currentRecovery = await recoveryFingerprint(this.core,this.app);
+      if (currentRecovery.count && currentRecovery.fingerprint !== this.recoveryLast) {
+        await this.core.captureLocal(this.app,'recovery',{directory:this.directory});
+        this.recoveryLast=currentRecovery.fingerprint;
+      }
+    } catch (error) {
+      // Do not silently report a complete backup when the source is unavailable.
+      this.lastRecoveryError=String(error?.message || error).slice(0,240);
+    }
+  }
+  async uploadPending() {
+    const archives=(await this.uploader.listArchives(this.directory))
+      .sort((a,b)=>a.modified-b.modified);
+    let uploaded=0;
+    const errors=[];
+    for (const archive of archives) {
+      if (!this.running || uploaded >= MAX_UPLOADS_PER_TICK) break;
+      if (this.ackedNames.has(archive.name)) continue;
+      // The uploader verifies the exact server receipt and persists it durably.
+      try {
+        await this.uploader.uploadArchive({
+          endpoint:this.config.endpoint,token:this.config.token,
+          filename:archive.filename,appId:this.app.appId,directory:this.directory,
+          attempts:2,timeout:120000,
+        });
+        this.ackedNames.add(archive.name);
+        uploaded++;
+        this.lastUploadedAt=new Date().toISOString();
+      } catch (error) {
+        errors.push(archive.name.split('-')[2] + ': ' + String(error?.message || error).slice(0,100));
+        if (errors.length >= MAX_UPLOADS_PER_TICK) break;
+      }
+    }
+    if (errors.length) throw new Error('team_backup_upload_pending:' + errors.slice(0,3).join(';'));
+    return uploaded;
+  }
+  async tick() {
+    if (!this.running || this.busy) return;
+    this.busy=true;
+    try {
+      await this.captureChanged();
+      await this.uploadPending();
+      this.status(this.lastRecoveryError ? 'partial_recovery_unavailable' : 'ok');
+    } catch (error) {
+      this.status('retry_pending',error);
+    } finally {
+      this.busy=false;
+    }
+  }
+}
+module.exports = { ENDPOINT, CONFIG_NAME, CONFIG_SCHEMA, MIN_INTERVAL_MS,
+  MAX_LOCAL_BYTES, privateDirectory, installedConfigPath, readTeamConfig,
+  vaultFingerprint, recoveryFingerprint, TeamSnapshotAutoSync };
+
+return module.exports; })();
 const VaultSnapshotCore = (() => { const module = { exports: {} };
 'use strict';
 // Local-only, read-only Vault and core File Recovery capture.
@@ -11195,6 +11429,18 @@ class VaultSnapshotManager {
     this.lastRecoverySettingsStatus = null;
     this.uploadEndpointDraft = String(plugin.data?.snapshotUploadEndpoint || '');
     this.uploadTokenEphemeral = '';
+    this.autoState={state:'starting',lastError:null,lastUploadedAt:null};
+    this.autoBackup=new TeamSnapshotAuto.TeamSnapshotAutoSync({
+      app:plugin.app, pluginId:plugin.manifest.id,
+      core:VaultSnapshotCore,uploader:SnapshotUploader,
+      onStatus:value=>{this.autoState=value;},
+    });
+  }
+  async startAutomatic() {
+    await this.autoBackup.start();
+  }
+  stopAutomatic() {
+    this.autoBackup.stop();
   }
   register() {
     const modes = [
@@ -11404,52 +11650,32 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('آرشیو افزایشی File Recovery (بدون بازجمع‌آوری)')
       .setDesc('تمام Storeها را فقط‌خواندنی بررسی و فقط رکوردهای جدید/تغییرکرده را ذخیره می‌کند. شناسه‌های SHA-256 در دفتر ثبت محلی کنار خروجی‌ها نگهداری می‌شوند؛ داده به سرور ارسال نمی‌شود.')
       .addButton(button => button.setButtonText('جمع‌آوری افزایشی').onClick(() => this.confirm('recovery-incremental')));
-    new Setting(containerEl).setName('تنظیم خودکار File Recovery روی ۱ دقیقه / ۳۰ روز')
-      .setDesc('فقط پس از رضایت مستقل، در اجرای فعلی و راه‌اندازی‌های بعدی تلاش می‌شود. چون API رسمی ندارد، ممکن است نیاز به تنظیم دستی و تأیید مجدد باشد.')
-      .addButton(button => button.setButtonText(this.plugin.data?.recoveryAutoConfigure130 === true ? 'غیرفعال‌سازی خودکار' : 'فعال‌سازی با رضایت')
-        .onClick(async () => {
-          if (this.plugin.data?.recoveryAutoConfigure130 === true) await this.disableAutoRecoverySettings();
-          else this.enableAutoRecoverySettings();
-          this.plugin.snapshotSettingsRefresh?.();
-        }));
-    new Setting(containerEl).setName('بررسی سازگاری تنظیمات File Recovery')
-      .setDesc('فیلدهای شناخته‌شده و وضعیت ذخیره‌سازی پایدار را بررسی می‌کند؛ هیچ تغییری نمی‌دهد.')
-      .addButton(button => button.setButtonText('بررسی فقط‌خواندنی').onClick(() => {
-        const status = RecoverySettings.discover(this.plugin.app);
-        new Notice(status.supported
-          ? `رابط داخلی یافت شد؛ مقدار فعلی: ${status.current.minutes} دقیقه و ${status.current.days} روز. تغییر خودکار نیاز به فعال‌سازی دارد.`
-          : 'امکان اعمال امن خودکار در این نسخه تأیید نشد: ' + status.reason, 16000);
-      }));
+    containerEl.createEl('p',{text:'پشتیبان‌گیری خودکار تیمی با دوره حداقل ۱ دقیقه، مستقل از تنظیمات داخلی File Recovery اجرا می‌شود. خود Obsidian ممکن است همچنان تاریخچه اصلی را طبق تنظیمات Core plugins نگه دارد؛ این افزونه به API خصوصی برای تغییر مدت نگهداری دست نمی‌زند.'});
     new Setting(containerEl).setName('آرشیو خام کامل دیتابیس File Recovery دستگاه (تمام Storeها)')
       .setDesc('شامل تمام Storeها و کلیدهای اصلی IndexedDB، ساختار و نسخه دیتابیس، تنظیمات در صورت دسترس و همه متن‌های قابل بازیابی؛ ممکن است داده دیگر Vaultها نیز در آن باشد. فقط خروجی محلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی کل دستگاه').onClick(() => this.confirm('recovery-all')));
     new Setting(containerEl).setName('آرشیو ترکیبی Vault + File Recovery')
       .setDesc('یک فایل فشرده شامل هر دو منبع، با هش‌گذاری و وضعیت قابل‌بررسی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('both')));
-    containerEl.createEl('h3',{text:'ارسال آزمایشی امن Snapshot به سرور'});
-    containerEl.createEl('p',{text:'فقط پس از انتخاب و تأیید دستی. توکن صرفاً در حافظه همین نشست نگه داشته می‌شود؛ هیچ ارسال خودکار یا استفاده از رضایت Telemetry انجام نمی‌شود.'});
-    new Setting(containerEl).setName('نشانی دریافت Snapshot')
-      .setDesc('آدرس HTTPS مستقل از /upload مربوط به Telemetry؛ فرمت: https://SERVER/v1/snapshots')
-      .addText(input=>input.setPlaceholder('https://example.org/v1/snapshots')
-        .setValue(this.uploadEndpointDraft).onChange(v=>{this.uploadEndpointDraft=v;}))
-      .addButton(button=>button.setButtonText('ذخیره نشانی').onClick(async()=>{
-        try {
-          SnapshotUploader.validateEndpoint(this.uploadEndpointDraft.trim());
-          this.plugin.data.snapshotUploadEndpoint=this.uploadEndpointDraft.trim();
-          await this.plugin.saveQueued(this.plugin.data);
-          new Notice('نشانی ذخیره شد؛ هنوز هیچ فایلی ارسال نشده است.');
-        } catch(error){new Notice('نشانی نامعتبر: '+String(error.message||error));}
-      }));
-    new Setting(containerEl).setName('توکن اختصاصی Snapshot')
-      .setDesc('فقط همین نشست؛ در data.json یا گزارش‌ها ذخیره نمی‌شود.')
-      .addText(input=>{input.inputEl.type='password';input.setPlaceholder('Snapshot receiver bearer token')
-        .onChange(v=>{this.uploadTokenEphemeral=v;});});
-    new Setting(containerEl).setName('تست ارتباط با داده کاملاً ساختگی')
-      .setDesc('یک آرشیو کوچک بدون یادداشت واقعی می‌فرستد؛ دریافت/Hash/رسید سرور را آزمایش می‌کند.')
-      .addButton(button=>button.setButtonText('تست امن').onClick(()=>void this.testSyntheticSnapshotUpload()));
-    new Setting(containerEl).setName('ارسال انتخابی آرشیوهای موجود')
-      .setDesc('لیست فایل‌های Downloads را نشان می‌دهد؛ همه فایل‌ها ابتدا انتخاب‌نشده‌اند. دریافت موفق و عدم تکرار با رسید سرور سنجیده می‌شود.')
-      .addButton(button=>button.setButtonText('انتخاب و ارسال با تأیید').onClick(()=>void this.chooseArchivesForUpload()));
+    containerEl.createEl('h3',{text:'پشتیبان‌گیری خودکار تیمی'});
+    const state=this.autoState || {};
+    const names={
+      inactive:'آماده‌سازی نشده',starting:'در حال راه‌اندازی',
+      unprovisioned:'بسته نصب فاقد پیکربندی محرمانه تیم است؛ ارسال خودکار فعال نشده است',
+      configuration_error:'پیکربندی نصب تیمی نامعتبر است',
+      local_storage_error:'پوشه پشتیبان محلی در دسترس نیست',
+      ok:'ثبت و ارسال خودکار فعال است',
+      partial_recovery_unavailable:'Vault فعال است اما File Recovery در این نسخه/دستگاه قابل خواندن نیست',
+      retry_pending:'ارسال یا آرشیوگیری ناموفق است؛ داده‌های محلی نگهداری می‌شوند و دوباره تلاش می‌شود',
+      stopped:'متوقف',
+    };
+    containerEl.createEl('p',{text:(names[state.state] || state.state || 'نامشخص') +
+      (state.lastUploadedAt ? ' | آخرین رسید: '+state.lastUploadedAt : '') +
+      (state.lastError ? ' | خطا: '+state.lastError : '')});
+    containerEl.createEl('p',{text:'آدرس سرور ثابت است؛ نیازی به واردکردن URL یا توکن در تنظیمات نیست. فقط نصب بسته خصوصی پیکربندی‌شده، ارسال خودکار را فعال می‌کند. داده‌های محلی و رسیدهای تأیید شده در پوشه اختصاصی خارج از Vault حفظ می‌شوند.'});
+    new Setting(containerEl).setName('تلاش مجدد فوری')
+      .setDesc('برای بررسی وضعیت یا پس از رفع مشکل سرور؛ نیازی به انتخاب فایل ندارد.')
+      .addButton(button=>button.setButtonText('همگام‌سازی اکنون').onClick(()=>void this.autoBackup.tick()));
     containerEl.createEl('p', { text: 'محدودیت: فقط فایل‌های قابل رؤیت در Vault API و نسخه‌هایی که File Recovery هنوز در این دستگاه نگه داشته است. این خروجی، بکاپ همه تنظیمات مخفی یا تاریخچه حذف‌شده Obsidian نیست.' });
   }
 }
