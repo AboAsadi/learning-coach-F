@@ -4,6 +4,7 @@ const fsp=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
 const crypto=require('node:crypto');
+const SnapshotEnrollment=require('./snapshot-enrollment.cjs');
 const ENDPOINT=SnapshotEnrollment.ENDPOINT;
 const MIN_INTERVAL_MS=60*1000;
 const MAX_LOCAL_BYTES=2*1024*1024*1024;
