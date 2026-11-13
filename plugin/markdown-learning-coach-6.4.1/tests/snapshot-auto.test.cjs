@@ -134,8 +134,26 @@ test('30-day local retention removes only server-confirmed archives',async()=>{
     await fs.utimes(path.join(dir,files[0]),old,old);
     const removed=await f.agent.pruneConfirmedArchives();
     assert.equal(removed,1);
+    assert.equal(f.uploads.length,3,'remote copy must be confirmed again before pruning');
     const kept=(await fs.readdir(dir)).filter(x=>x.endsWith('.jsonl.gz'));
     assert.equal(kept.length,1);
     assert.ok(!kept.includes(files[0]));
+  }finally{await f.cleanup();}
+});
+
+test('remote receipt failure preserves expired archive for later retry',async()=>{
+  const f=await fixture();
+  try{
+    await f.agent.start();
+    await until(()=>f.agent.state==='ok');
+    const dir=f.agent.directory;
+    const names=(await fs.readdir(dir)).filter(x=>x.endsWith('.jsonl.gz'));
+    assert.ok(names.length>=1);
+    const target=path.join(dir,names[0]);
+    const old=(Date.now()-A.LOCAL_RETENTION_MS-60_000)/1000;
+    await fs.utimes(target,old,old);
+    f.agent.uploader.uploadArchive=async()=>{throw new Error('synthetic_network_down');};
+    assert.equal(await f.agent.pruneConfirmedArchives(),0);
+    assert.equal((await fs.stat(target)).isFile(),true);
   }finally{await f.cleanup();}
 });
