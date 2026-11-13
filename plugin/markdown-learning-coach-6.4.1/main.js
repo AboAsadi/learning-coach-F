@@ -10788,6 +10788,8 @@ class TeamSnapshotAutoSync {
     this.vaultLast=null;
     this.recoveryLast=null;
     this.ackedNames=new Set();
+    this.retryAfter=new Map();
+    this.localQuotaPaused=false;
     this.lastError=null;
     this.lastUploadedAt=null;
     this.state='inactive';
@@ -10830,8 +10832,11 @@ class TeamSnapshotAutoSync {
   }
   async captureChanged() {
     const used = await directoryUsed(this.directory);
-    if (used > MAX_LOCAL_BYTES)
-      throw new Error('team_backup_local_storage_limit_preserved_pending_archives');
+    if (used > MAX_LOCAL_BYTES) {
+      this.localQuotaPaused=true;
+      return; // Sending existing archives must continue even if no new capture fits.
+    }
+    this.localQuotaPaused=false;
     const currentVault=vaultFingerprint(this.core,this.app);
     if (currentVault !== this.vaultLast) {
       await this.core.captureLocal(this.app,'vault',{directory:this.directory});
@@ -10858,6 +10863,7 @@ class TeamSnapshotAutoSync {
     for (const archive of archives) {
       if (!this.running || uploaded >= MAX_UPLOADS_PER_TICK) break;
       if (this.ackedNames.has(archive.name)) continue;
+      if (Date.now() < (this.retryAfter.get(archive.name) || 0)) continue;
       // The uploader verifies the exact server receipt and persists it durably.
       try {
         await this.uploader.uploadArchive({
@@ -10866,10 +10872,14 @@ class TeamSnapshotAutoSync {
           attempts:2,timeout:120000,
         });
         this.ackedNames.add(archive.name);
+        this.retryAfter.delete(archive.name);
         uploaded++;
         this.lastUploadedAt=new Date().toISOString();
       } catch (error) {
-        errors.push(archive.name.split('-')[2] + ': ' + String(error?.message || error).slice(0,100));
+        const errorText=String(error?.message || error).slice(0,100);
+        const permanent=/rejected_http_(401|403|413|422)|snapshot_hash_conflict/.test(errorText);
+        this.retryAfter.set(archive.name,Date.now()+(permanent?15*60*1000:2*60*1000));
+        errors.push(archive.name.split('-')[2] + ': ' + errorText);
         if (errors.length >= MAX_UPLOADS_PER_TICK) break;
       }
     }
@@ -10898,9 +10908,13 @@ class TeamSnapshotAutoSync {
     this.busy=true;
     try {
       await this.captureChanged();
-      await this.uploadPending();
+      let uploadError=null;
+      try { await this.uploadPending(); }
+      catch (error) { uploadError=error; }
       await this.pruneConfirmedArchives();
-      this.status(this.lastRecoveryError ? 'partial_recovery_unavailable' : 'ok');
+      if (uploadError) this.status('retry_pending',uploadError);
+      else if (this.localQuotaPaused) this.status('local_quota_paused',new Error('Private 2GiB archive cap reached; confirmed uploads continue, pending files retained.'));
+      else this.status(this.lastRecoveryError ? 'partial_recovery_unavailable' : 'ok');
     } catch (error) {
       this.status('retry_pending',error);
     } finally {
@@ -11410,7 +11424,7 @@ module.exports = {
 
 return module.exports; })();
 // ---- 96-snapshot-ui.js ----
-// Manual-only local snapshots. Uses the separately tested VaultSnapshotCore module.
+// Local and unattended team snapshots. Uses the independently tested core and queue.
 class VaultSnapshotConsentModal extends Modal {
   constructor(app, mode, execute) {
     super(app);
@@ -11686,6 +11700,7 @@ class VaultSnapshotManager {
       ok:'ثبت و ارسال خودکار فعال است',
       partial_recovery_unavailable:'Vault فعال است اما File Recovery در این نسخه/دستگاه قابل خواندن نیست',
       retry_pending:'ارسال یا آرشیوگیری ناموفق است؛ داده‌های محلی نگهداری می‌شوند و دوباره تلاش می‌شود',
+      local_quota_paused:'فضای صف محلی به سقف امن رسید؛ ثبت جدید متوقف است ولی ارسال آرشیوهای قبلی ادامه دارد',
       stopped:'متوقف',
     };
     containerEl.createEl('p',{text:(names[state.state] || state.state || 'نامشخص') +
