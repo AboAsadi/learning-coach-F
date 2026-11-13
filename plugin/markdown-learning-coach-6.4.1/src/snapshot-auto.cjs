@@ -171,6 +171,7 @@ class TeamSnapshotAutoSync {
       this.vaultLast=currentVault;
     }
     // File Recovery may not yet be ready after startup. Vault capture is independent.
+    this.lastRecoveryError=null;
     try {
       const currentRecovery = await recoveryFingerprint(this.core,this.app);
       if (currentRecovery.count && currentRecovery.fingerprint !== this.recoveryLast) {
@@ -186,19 +187,26 @@ class TeamSnapshotAutoSync {
     const archives=(await this.uploader.listArchives(this.directory))
       .sort((a,b)=>a.modified-b.modified);
     let uploaded=0;
+    const errors=[];
     for (const archive of archives) {
       if (!this.running || uploaded >= MAX_UPLOADS_PER_TICK) break;
       if (this.ackedNames.has(archive.name)) continue;
       // The uploader verifies the exact server receipt and persists it durably.
-      await this.uploader.uploadArchive({
-        endpoint:this.config.endpoint,token:this.config.token,
-        filename:archive.filename,appId:this.app.appId,directory:this.directory,
-        attempts:2,timeout:120000,
-      });
-      this.ackedNames.add(archive.name);
-      uploaded++;
-      this.lastUploadedAt=new Date().toISOString();
+      try {
+        await this.uploader.uploadArchive({
+          endpoint:this.config.endpoint,token:this.config.token,
+          filename:archive.filename,appId:this.app.appId,directory:this.directory,
+          attempts:2,timeout:120000,
+        });
+        this.ackedNames.add(archive.name);
+        uploaded++;
+        this.lastUploadedAt=new Date().toISOString();
+      } catch (error) {
+        errors.push(archive.name.split('-')[2] + ': ' + String(error?.message || error).slice(0,100));
+        if (errors.length >= MAX_UPLOADS_PER_TICK) break;
+      }
     }
+    if (errors.length) throw new Error('team_backup_upload_pending:' + errors.slice(0,3).join(';'));
     return uploaded;
   }
   async tick() {
