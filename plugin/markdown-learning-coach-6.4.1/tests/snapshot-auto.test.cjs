@@ -121,3 +121,21 @@ test('reject symlink configuration files and short tokens',async()=>{
     assert.equal(f.agent.state,'configuration_error');
   }finally{await f.cleanup();}
 });
+
+test('30-day local retention removes only server-confirmed archives',async()=>{
+  const f=await fixture();
+  try{
+    await f.agent.start();
+    await until(()=>f.agent.state==='ok');
+    const dir=f.agent.directory;
+    const files=(await fs.readdir(dir)).filter(x=>x.endsWith('.jsonl.gz'));
+    assert.equal(files.length,2);
+    const old=(Date.now()-A.LOCAL_RETENTION_MS-60_000)/1000;
+    await fs.utimes(path.join(dir,files[0]),old,old);
+    const removed=await f.agent.pruneConfirmedArchives();
+    assert.equal(removed,1);
+    const kept=(await fs.readdir(dir)).filter(x=>x.endsWith('.jsonl.gz'));
+    assert.equal(kept.length,1);
+    assert.ok(!kept.includes(files[0]));
+  }finally{await f.cleanup();}
+});
