@@ -10665,9 +10665,9 @@ module.exports={RECEIPT_SCHEMA,validateEndpoint,listArchives,readReceipts,receip
 return module.exports; })();
 const SnapshotEnrollment = (() => { const module = { exports: {} };
 'use strict';
-// Automatic Snapshot Receiver enrollment. Separate from legacy Telemetry;
-// same zero-input UX: server issues a unique upload bearer to each install.
-// No token is embedded in source, ZIP, manifest, or Obsidian data.json.
+// Unified install identity: Telemetry supplies the canonical deviceId and
+// clientId. Snapshot has its own narrow-scoped bearer/proof and private queue.
+// No shared bearer embedded in source/ZIP; Telemetry DB remains untouched.
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
 const path = require('node:path');
@@ -10675,35 +10675,41 @@ const https = require('node:https');
 
 const ENDPOINT = 'https://telemetry.biotron.ir/v1/snapshots';
 const REGISTER = ENDPOINT + '/register';
-const SCHEMA = 'learning-coach-snapshot-install-auth-v1';
-const FILE = '.snapshot-client-auth.json';
+const SCHEMA = 'learning-coach-snapshot-linked-auth-v2';
+// Keep the old v1 credentials file intact for a safe/manual migration.
+const FILE = '.snapshot-linked-auth.json';
 const REFRESH_BEFORE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const hash = x => crypto.createHash('sha256').update(x).digest('hex');
-const hex32 = x => typeof x === 'string' && /^[a-f0-9]{32}$/.test(x);
+const canonicalClient = x => typeof x === 'string' && /^client-[a-f0-9]{32}$/.test(x);
+const stableId = x => typeof x === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(x);
 const hex64 = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
 const goodToken = x => typeof x === 'string' && x.length >= 32 && x.length <= 256 && !/[\r\n]/.test(x);
 
-function createIdentity(appId) {
+function createIdentity(appId, telemetryInstallId) {
   if (typeof appId !== 'string' || !appId || appId.length > 512)
     throw new Error('snapshot_client_vault_id_invalid');
+  if (!stableId(telemetryInstallId)) throw new Error('telemetry_install_identity_unavailable');
   return {
     schema:SCHEMA,
-    install_id:crypto.randomBytes(16).toString('hex'),
+    install_id:telemetryInstallId,
     recovery_proof:crypto.randomBytes(32).toString('hex'),
     vault_id:hash(appId),
     client_id:null,
+    participant_id:null,
     token:null,
     expires_at_unix:0,
   };
 }
-function validateState(s, appId) {
-  if (!s || s.schema !== SCHEMA || !hex32(s.install_id) || !hex64(s.recovery_proof) ||
+function validateState(s, appId, telemetryInstallId) {
+  if (!s || s.schema !== SCHEMA || !stableId(s.install_id) ||
+      s.install_id !== telemetryInstallId || !hex64(s.recovery_proof) ||
       !hex64(s.vault_id) || s.vault_id !== hash(appId) ||
-      !(s.client_id === null || hex32(s.client_id)) ||
+      !(s.client_id === null || canonicalClient(s.client_id)) ||
+      !(s.participant_id === null || stableId(s.participant_id)) ||
       !(s.token === null || goodToken(s.token)) ||
       !Number.isSafeInteger(s.expires_at_unix) || s.expires_at_unix < 0)
-    throw new Error('snapshot_client_auth_corrupt_fail_closed');
+    throw new Error('snapshot_linked_identity_mismatch_fail_closed');
   return s;
 }
 async function writeState(file, state) {
@@ -10718,7 +10724,7 @@ async function writeState(file, state) {
     throw error;
   }
 }
-async function loadOrCreate(directory, appId) {
+async function loadOrCreate(directory, appId, telemetryInstallId) {
   const file=path.join(directory,FILE);
   let stat;
   try {stat=await fs.lstat(file);}
@@ -10727,14 +10733,14 @@ async function loadOrCreate(directory, appId) {
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 8192 ||
         (process.platform !== 'win32' && (stat.mode & 0o077)))
       throw new Error('snapshot_client_auth_not_private');
-    return {file,state:validateState(JSON.parse(await fs.readFile(file,'utf8')),appId)};
+    return {file,state:validateState(JSON.parse(await fs.readFile(file,'utf8')),appId,telemetryInstallId)};
   }
-  const state=createIdentity(appId);
+  const state=createIdentity(appId,telemetryInstallId);
   // A crash before enrollment still leaves the stable proof on disk.
   try {
     await fs.writeFile(file,JSON.stringify(state)+'\n',{mode:0o600,flag:'wx'});
   } catch(error) {
-    if(error.code==='EEXIST') return loadOrCreate(directory,appId);
+    if(error.code==='EEXIST') return loadOrCreate(directory,appId,telemetryInstallId);
     throw error;
   }
   return {file,state};
@@ -10777,19 +10783,24 @@ function postEnrollment(payload, timeout=15000) {
   });
 }
 class SnapshotEnrollment {
-  constructor({appId, directory, pluginVersion, request=postEnrollment}={}) {
+  constructor({appId, directory, pluginVersion, telemetryProvider, request=postEnrollment}={}) {
     if(typeof pluginVersion!=='string'||!pluginVersion||
        !/^[A-Za-z0-9.-]{1,48}$/.test(pluginVersion))
       throw new Error('snapshot_client_plugin_version_invalid');
+    if(typeof telemetryProvider!=='function')
+      throw new Error('telemetry_identity_provider_required');
     this.appId=appId;
     this.directory=directory;
     this.pluginVersion=pluginVersion;
+    this.telemetryProvider=telemetryProvider;
     this.request=request;
     this.loaded=null;
     this.inFlight=null;
   }
-  async load() {
-    if(!this.loaded) this.loaded=await loadOrCreate(this.directory,this.appId);
+  async load(telemetryInstallId) {
+    if(!this.loaded)
+      this.loaded=await loadOrCreate(this.directory,this.appId,telemetryInstallId);
+    else validateState(this.loaded.state,this.appId,telemetryInstallId);
     return this.loaded.state;
   }
   async credential({force=false}={}) {
@@ -10799,17 +10810,39 @@ class SnapshotEnrollment {
     finally {this.inFlight=null;}
   }
   async _credential(force) {
-    const state=await this.load();
+    const local=await this.telemetryProvider({withToken:false});
+    if(!local || !stableId(local.install_id))
+      throw new Error('telemetry_install_identity_unavailable');
+    const state=await this.load(local.install_id);
     const now=Date.now();
-    if(!force && goodToken(state.token) &&
+    if(state.client_id && local.client_id &&
+       state.client_id!==local.client_id)
+      throw new Error('telemetry_client_identity_changed_fail_closed');
+    if(state.participant_id && local.participant_id &&
+       state.participant_id!==local.participant_id)
+      throw new Error('telemetry_participant_identity_changed_fail_closed');
+    if(!force && goodToken(state.token) && canonicalClient(state.client_id) &&
        state.expires_at_unix*1000 > now + REFRESH_BEFORE_MS)
       return {token:state.token,client_id:state.client_id};
+
+    // Telemetry enrolls with its existing flow. The Telemetry bearer is sent
+    // only to the Snapshot receiver for read-only introspection over loopback;
+    // it is never saved inside the Snapshot auth file.
+    const source=await this.telemetryProvider({withToken:true});
+    if(!source || source.install_id!==state.install_id ||
+       !canonicalClient(source.client_id) ||
+       !stableId(source.participant_id) ||
+       !goodToken(source.token))
+      throw new Error('telemetry_authenticated_identity_unavailable');
+    if(state.client_id && state.client_id!==source.client_id)
+      throw new Error('telemetry_client_identity_changed_fail_closed');
     const response=await this.request({
       install_id:state.install_id,
       recovery_proof:state.recovery_proof,
       vault_id:state.vault_id,
       plugin_id:'markdown-learning-coach-v5',
       plugin_version:this.pluginVersion,
+      telemetry_token:source.token,
     });
     if(![200,201].includes(response.status)) {
       const reason=typeof response.data?.error==='string'
@@ -10818,12 +10851,14 @@ class SnapshotEnrollment {
       throw new Error('snapshot_registration_http_'+response.status+'_'+reason);
     }
     const {token,client_id,expires_at_unix}=response.data||{};
-    if(!goodToken(token)||!hex32(client_id)||
+    if(!goodToken(token)||!canonicalClient(client_id)||
+      client_id!==source.client_id ||
       !Number.isSafeInteger(expires_at_unix)||
       expires_at_unix*1000 < now+60_000)
       throw new Error('snapshot_registration_invalid_credential');
     state.token=token;
     state.client_id=client_id;
+    state.participant_id=source.participant_id;
     state.expires_at_unix=expires_at_unix;
     await writeState(this.loaded.file,state);
     return {token,client_id};
@@ -10906,7 +10941,7 @@ async function safePrivateDir(directory) {
 }
 class TeamSnapshotAutoSync {
   constructor({ app, pluginId, pluginVersion = '6.4.2-beta.5', core, uploader,
-                enrollment=null, onStatus = () => {}, home = os.homedir(),
+                enrollment=null, telemetryProvider=null, onStatus = () => {}, home = os.homedir(),
                 intervalMs = MIN_INTERVAL_MS } = {}) {
     if (!core || !uploader) throw new Error('team_backup_core_and_uploader_required');
     if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS)
@@ -10919,6 +10954,7 @@ class TeamSnapshotAutoSync {
     this.intervalMs=intervalMs;
     this.home=home;
     this.enrollment=enrollment;
+    this.telemetryProvider=telemetryProvider;
     this.pluginVersion=pluginVersion;
     this.directory=null;
     this.timer=null;
@@ -10947,6 +10983,7 @@ class TeamSnapshotAutoSync {
     this.directory=directory;
     if (!this.enrollment) this.enrollment=new SnapshotEnrollment.SnapshotEnrollment({
       appId:this.app.appId,directory,pluginVersion:this.pluginVersion,
+      telemetryProvider:this.telemetryProvider,
     });
     this.running=true;
     this.status('starting');
@@ -11622,6 +11659,21 @@ class VaultSnapshotManager {
     this.autoBackup=new TeamSnapshotAuto.TeamSnapshotAutoSync({
       app:plugin.app, pluginId:plugin.manifest.id, pluginVersion:plugin.manifest.version,
       core:VaultSnapshotCore,uploader:SnapshotUploader,
+      // Resolve lazily: Telemetry initializes later during plugin.onload().
+      // Snapshot never re-enrolls or replaces the Telemetry installation ID.
+      telemetryProvider:async ({withToken=false}={})=>{
+        const telemetry=plugin.telemetry || plugin.researchRecorder?.telemetry;
+        if (!telemetry?.settings) throw new Error('telemetry_identity_not_ready');
+        let token=null;
+        if (withToken) token=await telemetry.ensureUploadCredential();
+        const st=telemetry.settings;
+        return {
+          install_id:String(st.deviceId || ''),
+          client_id:String(st.uploadClientId || ''),
+          participant_id:String(st.participantId || ''),
+          token,
+        };
+      },
       onStatus:value=>{
         this.autoState=value;
         this.refreshAutoStatusBar();
@@ -11654,12 +11706,17 @@ class VaultSnapshotManager {
     this.autoStatusBar=this.plugin.addStatusBarItem?.() || null;
     this.refreshAutoStatusBar();
     this.plugin.addCommand({id:'team-autobackup-status',
-      name:'مشاهده وضعیت پشتیبان‌گیری خودکار Vault و File Recovery',
+      name:'وضعیت مشترک Telemetry و Snapshot',
       callback:()=>{
         const state=this.autoState || {};
-        new Notice('پشتیبان‌گیری: ' + String(state.state || 'نامشخص') +
-          (state.lastError ? ' | ' + state.lastError : '') +
-          (state.lastUploadedAt ? ' | آخرین رسید: ' + state.lastUploadedAt : ''),14000);
+        const tm=this.plugin.telemetry;
+        const tstatus=tm?.isLogging ? 'فعال' :
+          tm?.settings?.uploadToken ? 'ثبت‌شده، غیرفعال' : 'هنوز ثبت‌نام نشده';
+        const shared=String(tm?.settings?.uploadClientId || 'ثبت‌نام نشده');
+        new Notice('Telemetry: '+tstatus+' | Snapshot: '+String(state.state || 'نامشخص')+
+          ' | شناسه مشترک: '+shared+
+          (state.lastError ? ' | خطا: ' + state.lastError : '') +
+          (state.lastUploadedAt ? ' | آخرین رسید: ' + state.lastUploadedAt : ''),16000);
       },
     });
     const modes = [
@@ -11793,7 +11850,7 @@ class VaultSnapshotManager {
     containerEl.createEl('p',{text:(names[state.state] || state.state || 'نامشخص') +
       (state.lastUploadedAt ? ' | آخرین رسید: '+state.lastUploadedAt : '') +
       (state.lastError ? ' | خطا: '+state.lastError : '')});
-    containerEl.createEl('p',{text:'ثبت‌نام و دریافت اعتبارنامه اختصاصی هر نصب به‌طور خودکار از سرور انجام می‌شود؛ نیازی به واردکردن URL، توکن یا ساخت ZIP دارای رمز نیست. آرشیوها و رسیدها در پوشه اختصاصی خارج از Vault حفظ می‌شوند.'});
+    containerEl.createEl('p',{text:'Telemetry و Snapshot از یک شناسه دستگاه و یک client_id مشترک استفاده می‌کنند. سرورها دو توکن مستقل و دو مسیر پردازش جدا دارند. هیچ URL یا توکنی وارد نمی‌شود. صف آرشیو خارج از Vault نگهداری می‌شود.'});
     new Setting(containerEl).setName('تلاش مجدد فوری')
       .setDesc('برای بررسی وضعیت یا پس از رفع مشکل سرور؛ نیازی به انتخاب فایل ندارد.')
       .addButton(button=>button.setButtonText('همگام‌سازی اکنون').onClick(()=>void this.autoBackup.tick()));
