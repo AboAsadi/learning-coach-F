@@ -230,7 +230,20 @@ class TeamSnapshotAutoSync {
       const stat=await fsp.lstat(archive.filename);
       if (!stat.isFile() || stat.isSymbolicLink() ||
           now - stat.mtimeMs < LOCAL_RETENTION_MS) continue;
-      // Remote receipt was verified by uploadArchive earlier in this session.
+      // Revalidate the server immediately before pruning the last local copy.
+      // The uploader's durable receipt can no longer be trusted if the server
+      // has subsequently lost or evicted its stored archive.
+      try {
+        await this.uploader.uploadArchive({
+          endpoint:this.config.endpoint,token:this.config.token,
+          filename:archive.filename,appId:this.app.appId,
+          directory:this.directory,attempts:1,timeout:30000,
+        });
+      } catch (error) {
+        // Keep the local copy for retry. Storage back-pressure is preferable
+        // to deleting the only surviving historical backup.
+        continue;
+      }
       await fsp.unlink(archive.filename);
       this.ackedNames.delete(archive.name);
       removed++;
