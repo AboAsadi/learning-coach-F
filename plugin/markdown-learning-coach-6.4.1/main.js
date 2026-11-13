@@ -10864,8 +10864,50 @@ class SnapshotEnrollment {
     return {token,client_id};
   }
 }
+function postOperationalStatus(payload, token, timeout=12000) {
+  if(!goodToken(token)) throw new Error('snapshot_status_auth_required');
+  const url=new URL(ENDPOINT+'/status');
+  if(url.protocol!=='https:' || url.hostname!=='telemetry.biotron.ir' ||
+     url.pathname!=='/v1/snapshots/status' || url.search)
+    throw new Error('snapshot_status_destination_invalid');
+  const body=Buffer.from(JSON.stringify(payload));
+  if(body.length>1024) throw new Error('snapshot_status_size_limit');
+  return new Promise((resolve,reject)=>{
+    const request=https.request(url,{
+      method:'POST',timeout,
+      headers:{
+        Authorization:'Bearer '+token,
+        'Content-Type':'application/json',
+        'Content-Length':String(body.length),
+        'User-Agent':'LearningCoach-Snapshot-Status/1',
+      },
+    },response=>{
+      let chunks=[],size=0;
+      response.on('data',chunk=>{
+        size+=chunk.length;
+        if(size>2048){request.destroy(new Error('snapshot_status_response_too_large'));return;}
+        chunks.push(chunk);
+      });
+      response.on('error',reject);
+      response.on('end',()=>{
+        let parsed;
+        try {parsed=JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+        catch {reject(new Error('snapshot_status_invalid_json'));return;}
+        if(response.statusCode!==200 || parsed?.ok!==true){
+          reject(new Error('snapshot_status_http_'+(response.statusCode||0)));
+          return;
+        }
+        resolve(true);
+      });
+    });
+    request.on('timeout',()=>request.destroy(new Error('snapshot_status_timeout')));
+    request.on('error',reject);
+    request.end(body);
+  });
+}
+
 module.exports={ENDPOINT,REGISTER,FILE,SCHEMA,REFRESH_BEFORE_MS,
-  createIdentity,validateState,loadOrCreate,postEnrollment,SnapshotEnrollment};
+  createIdentity,validateState,loadOrCreate,postEnrollment,postOperationalStatus,SnapshotEnrollment};
 
 return module.exports; })();
 const TeamSnapshotAuto = (() => { const module = { exports: {} };
@@ -10941,7 +10983,9 @@ async function safePrivateDir(directory) {
 }
 class TeamSnapshotAutoSync {
   constructor({ app, pluginId, pluginVersion = '6.4.2-beta.5', core, uploader,
-                enrollment=null, telemetryProvider=null, onStatus = () => {}, home = os.homedir(),
+                enrollment=null, telemetryProvider=null,
+                statusReporter=SnapshotEnrollment.postOperationalStatus,
+                onStatus = () => {}, home = os.homedir(),
                 intervalMs = MIN_INTERVAL_MS } = {}) {
     if (!core || !uploader) throw new Error('team_backup_core_and_uploader_required');
     if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS)
@@ -10955,6 +10999,8 @@ class TeamSnapshotAutoSync {
     this.home=home;
     this.enrollment=enrollment;
     this.telemetryProvider=telemetryProvider;
+    this.statusReporter=statusReporter;
+    this.lastStatusReportAt=0;
     this.pluginVersion=pluginVersion;
     this.directory=null;
     this.timer=null;
@@ -11099,6 +11145,24 @@ class TeamSnapshotAutoSync {
     }
     return removed;
   }
+  async reportOperationalStatus() {
+    if (!this.running || !this.directory || !this.enrollment) return;
+    const now=Date.now();
+    if (now-this.lastStatusReportAt < 5*60*1000) return;
+    // Server only receives counts/state, never file names, paths, contents,
+    // vault details, exceptions, or Telemetry credentials.
+    const all=await this.uploader.listArchives(this.directory);
+    const pending_count=all.filter(a=>!this.ackedNames.has(a.name)).length;
+    const state=String(this.state||'retry_pending');
+    if(!['starting','ok','partial_recovery_unavailable','retry_pending',
+         'local_quota_paused','local_storage_error'].includes(state)) return;
+    const creds=await this.enrollment.credential();
+    await this.statusReporter({
+      state,pending_count:Math.min(pending_count,100000),
+      last_ack_utc:this.lastUploadedAt || null,
+    },creds.token);
+    this.lastStatusReportAt=now;
+  }
   async tick() {
     if (!this.running || this.busy) return;
     this.busy=true;
@@ -11115,6 +11179,9 @@ class TeamSnapshotAutoSync {
       this.status('retry_pending',error);
     } finally {
       this.busy=false;
+      // Status reporting is independent; errors must never break backups.
+      try {await this.reportOperationalStatus();}
+      catch (_) { /* Best-effort heartbeat; next tick retries. */ }
     }
   }
 }
