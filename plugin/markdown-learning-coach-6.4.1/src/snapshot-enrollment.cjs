@@ -198,5 +198,47 @@ class SnapshotEnrollment {
     return {token,client_id};
   }
 }
+function postOperationalStatus(payload, token, timeout=12000) {
+  if(!goodToken(token)) throw new Error('snapshot_status_auth_required');
+  const url=new URL(ENDPOINT+'/status');
+  if(url.protocol!=='https:' || url.hostname!=='telemetry.biotron.ir' ||
+     url.pathname!=='/v1/snapshots/status' || url.search)
+    throw new Error('snapshot_status_destination_invalid');
+  const body=Buffer.from(JSON.stringify(payload));
+  if(body.length>1024) throw new Error('snapshot_status_size_limit');
+  return new Promise((resolve,reject)=>{
+    const request=https.request(url,{
+      method:'POST',timeout,
+      headers:{
+        Authorization:'Bearer '+token,
+        'Content-Type':'application/json',
+        'Content-Length':String(body.length),
+        'User-Agent':'LearningCoach-Snapshot-Status/1',
+      },
+    },response=>{
+      let chunks=[],size=0;
+      response.on('data',chunk=>{
+        size+=chunk.length;
+        if(size>2048){request.destroy(new Error('snapshot_status_response_too_large'));return;}
+        chunks.push(chunk);
+      });
+      response.on('error',reject);
+      response.on('end',()=>{
+        let parsed;
+        try {parsed=JSON.parse(Buffer.concat(chunks).toString('utf8'));}
+        catch {reject(new Error('snapshot_status_invalid_json'));return;}
+        if(response.statusCode!==200 || parsed?.ok!==true){
+          reject(new Error('snapshot_status_http_'+(response.statusCode||0)));
+          return;
+        }
+        resolve(true);
+      });
+    });
+    request.on('timeout',()=>request.destroy(new Error('snapshot_status_timeout')));
+    request.on('error',reject);
+    request.end(body);
+  });
+}
+
 module.exports={ENDPOINT,REGISTER,FILE,SCHEMA,REFRESH_BEFORE_MS,
-  createIdentity,validateState,loadOrCreate,postEnrollment,SnapshotEnrollment};
+  createIdentity,validateState,loadOrCreate,postEnrollment,postOperationalStatus,SnapshotEnrollment};
