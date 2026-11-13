@@ -40,7 +40,9 @@ const bytes = Buffer.concat(parts.map(name => {
       .replace("require('./recovery-forensics.cjs')", 'RecoveryForensics');
     const settings = fs.readFileSync(path.join(dir, 'src', 'recovery-settings.cjs'));
     const uploader = fs.readFileSync(path.join(dir, 'src', 'snapshot-uploader.cjs'));
-    const auto = fs.readFileSync(path.join(dir, 'src', 'snapshot-auto.cjs'));
+    const enrollment = fs.readFileSync(path.join(dir, 'src', 'snapshot-enrollment.cjs'));
+    const auto = fs.readFileSync(path.join(dir, 'src', 'snapshot-auto.cjs')).toString('utf8')
+      .replace("const SnapshotEnrollment=require('./snapshot-enrollment.cjs');", '');
     const forensic = fs.readFileSync(path.join(dir, 'src', 'recovery-forensics.cjs'));
     const forensicStart = Buffer.from('const RecoveryForensics = (() => { const module = { exports: {} };\n');
     const forensicEnd = Buffer.from('\nreturn module.exports; })();\n');
@@ -52,7 +54,8 @@ const bytes = Buffer.concat(parts.map(name => {
       incrementalStart, Buffer.from(incremental), forensicEnd,
       settingsStart, settings, forensicEnd,
       Buffer.from('const SnapshotUploader = (() => { const module = { exports: {} };\n'), uploader, forensicEnd,
-      Buffer.from('const TeamSnapshotAuto = (() => { const module = { exports: {} };\n'), auto, forensicEnd,
+      Buffer.from('const SnapshotEnrollment = (() => { const module = { exports: {} };\n'), enrollment, forensicEnd,
+      Buffer.from('const TeamSnapshotAuto = (() => { const module = { exports: {} };\n'), Buffer.from(auto), forensicEnd,
       wrapperStart, Buffer.from(core), wrapperEnd, fs.readFileSync(path.join(dir, 'src', name))]);
   }
   return fs.readFileSync(path.join(dir, 'src', name));
