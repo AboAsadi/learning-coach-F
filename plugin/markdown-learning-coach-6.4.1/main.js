@@ -10681,6 +10681,7 @@ const CONFIG_SCHEMA = 'learning-coach-team-autosync-v1';
 const MIN_INTERVAL_MS = 60 * 1000;
 const MAX_LOCAL_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_UPLOADS_PER_TICK = 6;
+const LOCAL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const ARCHIVE_EXT = '.jsonl.gz';
 
 function digest(data) {
@@ -10875,12 +10876,30 @@ class TeamSnapshotAutoSync {
     if (errors.length) throw new Error('team_backup_upload_pending:' + errors.slice(0,3).join(';'));
     return uploaded;
   }
+  async pruneConfirmedArchives(now = Date.now()) {
+    // 30-day local history. Only prune a previously confirmed upload; do not
+    // touch pending/failed archives even when disk is full.
+    const archives=await this.uploader.listArchives(this.directory);
+    let removed=0;
+    for (const archive of archives) {
+      if (!this.ackedNames.has(archive.name)) continue;
+      const stat=await fsp.lstat(archive.filename);
+      if (!stat.isFile() || stat.isSymbolicLink() ||
+          now - stat.mtimeMs < LOCAL_RETENTION_MS) continue;
+      // Remote receipt was verified by uploadArchive earlier in this session.
+      await fsp.unlink(archive.filename);
+      this.ackedNames.delete(archive.name);
+      removed++;
+    }
+    return removed;
+  }
   async tick() {
     if (!this.running || this.busy) return;
     this.busy=true;
     try {
       await this.captureChanged();
       await this.uploadPending();
+      await this.pruneConfirmedArchives();
       this.status(this.lastRecoveryError ? 'partial_recovery_unavailable' : 'ok');
     } catch (error) {
       this.status('retry_pending',error);
@@ -10890,7 +10909,7 @@ class TeamSnapshotAutoSync {
   }
 }
 module.exports = { ENDPOINT, CONFIG_NAME, CONFIG_SCHEMA, MIN_INTERVAL_MS,
-  MAX_LOCAL_BYTES, privateDirectory, installedConfigPath, readTeamConfig,
+  MAX_LOCAL_BYTES, LOCAL_RETENTION_MS, privateDirectory, installedConfigPath, readTeamConfig,
   vaultFingerprint, recoveryFingerprint, TeamSnapshotAutoSync };
 
 return module.exports; })();
