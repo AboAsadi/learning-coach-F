@@ -1,0 +1,123 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const A = require('../src/snapshot-auto.cjs');
+
+async function fixture({ provisioned=true, recovery=true, badRecoveryUpload=false }={}) {
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'lc-auto-test-'));
+  const vault=path.join(root,'vault');
+  await fs.mkdir(path.join(vault,'.obsidian','plugins','markdown-learning-coach-v5'),{recursive:true});
+  const app={
+    appId:'synthetic-test-vault',
+    vault:{adapter:{basePath:vault},configDir:'.obsidian',
+      getFiles(){return files;}},
+  };
+  if(provisioned) await fs.writeFile(A.installedConfigPath(app,'markdown-learning-coach-v5'),
+    JSON.stringify({schema:A.CONFIG_SCHEMA,enabled:true,token:'T'.repeat(64)}));
+  const files=[{path:'notes/note.md',stat:{size:100,mtime:1000,ctime:500}}];
+  const captures=[];
+  const uploads=[];
+  let counter=0;
+  const core={
+    stableFileList:()=>({files}),
+    readCoreRecovery:async()=>recovery?[{path:path.join(vault,'notes','note.md'),ts:1000,data:'safe sample'}]:Promise.reject(new Error('recovery_database_unavailable')),
+    inspectRecoveryRows:(rows)=>({selected:rows.map(row=>({row})),stats:{unsupported:0,ambiguous_unscoped_relative_paths:0}}),
+    perVaultRecoveryDatabaseConfirmed:async()=>false,
+    captureLocal:async (_app,mode,{directory})=>{
+      captures.push(mode);
+      const name='learning-coach-'+mode+'-1970-01-01T00-00-00-'+String(++counter).padStart(12,'0')+'.jsonl.gz';
+      await fs.writeFile(path.join(directory,name),Buffer.from('synthetic'));
+      return {file:path.join(directory,name),mode};
+    },
+  };
+  const uploader={
+    listArchives:async directory=>(await fs.readdir(directory)).filter(s=>s.endsWith('.jsonl.gz')).map(name=>({
+      name,filename:path.join(directory,name),modified:Number(name.match(/(\d{12})\.jsonl\.gz$/)?.[1]||0),
+    })),
+    uploadArchive:async args=>{
+      if(badRecoveryUpload && args.filename.includes('-recovery-')) throw new Error('403_server_policy');
+      assert.equal(args.endpoint,A.ENDPOINT);
+      assert.equal(args.token,'T'.repeat(64));
+      assert.equal(args.directory,A.privateDirectory(app.appId,root));
+      uploads.push(path.basename(args.filename));
+      return {status:'uploaded'};
+    },
+  };
+  const states=[];
+  const agent=new A.TeamSnapshotAutoSync({app,pluginId:'markdown-learning-coach-v5',core,uploader,
+    home:root,onStatus:s=>states.push(s),intervalMs:A.MIN_INTERVAL_MS});
+  const cleanup=async()=>{agent.stop();await fs.rm(root,{recursive:true,force:true});};
+  return {app,agent,captures,uploads,states,files,cleanup,root};
+}
+async function until(predicate,timeout=2000) {
+  const start=Date.now();
+  while(!predicate()) {
+    if(Date.now()-start>timeout) throw new Error('fixture_wait_timeout');
+    await new Promise(resolve=>setTimeout(resolve,10));
+  }
+}
+test('private install requires explicit provisioned package; no user URL/token settings',async()=>{
+  const f=await fixture({provisioned:false});
+  try{
+    await f.agent.start();
+    assert.equal(f.agent.state,'unprovisioned');
+    assert.equal(f.agent.running,false);
+    assert.deepEqual(f.captures,[]);
+  }finally{await f.cleanup();}
+});
+test('team snapshot backup captures vault and scoped recovery automatically then confirms uploads',async()=>{
+  const f=await fixture();
+  try{
+    await f.agent.start();
+    await until(()=>f.agent.state==='ok');
+    assert.deepEqual(f.captures,['vault','recovery']);
+    assert.equal(f.uploads.length,2);
+    await f.agent.tick();
+    assert.equal(f.captures.length,2);
+    assert.equal(f.uploads.length,2);
+    f.files[0].stat.mtime=2000;
+    await f.agent.tick();
+    assert.deepEqual(f.captures,['vault','recovery','vault']);
+    assert.equal(f.uploads.length,3);
+    assert.equal((await fs.stat(f.agent.directory)).isDirectory(),true);
+    assert.notEqual(f.agent.directory,f.app.vault.adapter.basePath);
+  }finally{await f.cleanup();}
+});
+test('unavailable File Recovery does not block unattended Vault backup',async()=>{
+  const f=await fixture({recovery:false});
+  try{
+    await f.agent.start();
+    await until(()=>f.agent.state==='partial_recovery_unavailable');
+    assert.deepEqual(f.captures,['vault']);
+    assert.equal(f.uploads.length,1);
+    assert.match(f.agent.lastRecoveryError,/recovery_database_unavailable/);
+  }finally{await f.cleanup();}
+});
+test('rejected Recovery uploads do not discard or block Vault archives',async()=>{
+  const f=await fixture({badRecoveryUpload:true});
+  try{
+    await f.agent.start();
+    await until(()=>f.agent.state==='retry_pending');
+    assert.deepEqual(f.captures,['vault','recovery']);
+    assert.equal(f.uploads.length,1);
+    const recovery = (await fs.readdir(f.agent.directory)).find(x=>x.includes('-recovery-'));
+    assert.ok(recovery,'recovery archive must remain on disk for retry');
+  }finally{await f.cleanup();}
+});
+test('reject symlink configuration files and short tokens',async()=>{
+  const f=await fixture({provisioned:false});
+  try{
+    const config=A.installedConfigPath(f.app,'markdown-learning-coach-v5');
+    await fs.writeFile(config+'.real',JSON.stringify({schema:A.CONFIG_SCHEMA,enabled:true,token:'abc'}));
+    await fs.symlink(config+'.real',config);
+    await f.agent.start();
+    assert.equal(f.agent.state,'configuration_error');
+    await fs.unlink(config);
+    await fs.rename(config+'.real',config);
+    await f.agent.start();
+    assert.equal(f.agent.state,'configuration_error');
+  }finally{await f.cleanup();}
+});
