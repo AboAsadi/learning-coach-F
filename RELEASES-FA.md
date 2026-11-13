@@ -16,7 +16,7 @@
 - `styles.css`
 - `telemetry-v4-worker.js`
 
-ZIP عمداً پوشه `data.json`، `logs/`، `.transport-v4/`، WAL، صف‌های انتقال، رسیدهای آپلود، Snapshotها، تنظیمات کاربر و فایل‌های Vault را شامل نمی‌شود.
+ZIP عمداً پوشه `data.json`، `logs/`، `.transport-v4/`، WAL، صف‌های انتقال، رسیدهای آپلود، Snapshotها، تنظیمات کاربر، توکن‌های سرور و فایل‌های Vault را شامل نمی‌شود. نصب افزونه پس از اجرا خودش برای دریافت توکن اختصاصی در Snapshot Receiver ثبت‌نام می‌کند؛ هیچ Secret مشترکی در GitHub Actions یا ZIP لازم نیست.
 
 ## انتشار کاملاً از داخل GitHub
 
@@ -40,7 +40,7 @@ Tagها تغییرناپذیرند. اگر Tag نسخه‌ای از قبل وج�
 
 ## ساخت Artifact و مسیر جایگزین
 
-Workflow در `.github/workflows/obsidian-release.yml` پس از Push به `main` بسته تست‌شده را به‌عنوان Artifact با مهلت نگهداری ۳۰ روز می‌سازد. همچنین اگر Tag را به‌صورت دستی Push کنی، می‌تواند Release بسازد؛ اما مسیر توصیه‌شده برای انتشار روزمره همان Workflow بالا است.
+Workflow در `.github/workflows/obsidian-release.yml` پس از Push به `main` بسته تست‌شده را به‌عنوان Artifact با مهلت نگهداری ۳۰ روز می‌سازد. انتشار Release تنها بر عهده Workflow `release-from-github.yml` است؛ از انتشار دوگانه یک Tag جلوگیری شده است.
 
 ## انتشار از ترمینال (اختیاری)
 
