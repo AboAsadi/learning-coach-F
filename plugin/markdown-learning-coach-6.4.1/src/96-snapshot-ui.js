@@ -37,7 +37,7 @@ class VaultSnapshotManager {
     this.autoState={state:'starting',lastError:null,lastUploadedAt:null};
     this.autoStatusBar=null;
     this.autoBackup=new TeamSnapshotAuto.TeamSnapshotAutoSync({
-      app:plugin.app, pluginId:plugin.manifest.id,
+      app:plugin.app, pluginId:plugin.manifest.id, pluginVersion:plugin.manifest.version,
       core:VaultSnapshotCore,uploader:SnapshotUploader,
       onStatus:value=>{
         this.autoState=value;
@@ -60,8 +60,7 @@ class VaultSnapshotManager {
       partial_recovery_unavailable:'LC Backup: Vault ✓ / Recovery !',
       retry_pending:'LC Backup: ارسال در صف',
       local_quota_paused:'LC Backup: فضای محلی پر',
-      unprovisioned:'LC Backup: پیکربندی نشده',
-      configuration_error:'LC Backup: تنظیمات نامعتبر',
+      enrollment_retry:'LC Backup: اتصال/ثبت‌نام در صف',
       local_storage_error:'LC Backup: خطای پوشه',
       stopped:'LC Backup: متوقف',
     };
@@ -200,8 +199,7 @@ class VaultSnapshotManager {
     const state=this.autoState || {};
     const names={
       inactive:'آماده‌سازی نشده',starting:'در حال راه‌اندازی',
-      unprovisioned:'بسته نصب فاقد پیکربندی محرمانه تیم است؛ ارسال خودکار فعال نشده است',
-      configuration_error:'پیکربندی نصب تیمی نامعتبر است',
+      enrollment_retry:'ثبت‌نام خودکار دستگاه هنوز انجام نشده؛ پس از اتصال دوباره تلاش می‌شود',
       local_storage_error:'پوشه پشتیبان محلی در دسترس نیست',
       ok:'ثبت و ارسال خودکار فعال است',
       partial_recovery_unavailable:'Vault فعال است اما File Recovery در این نسخه/دستگاه قابل خواندن نیست',
@@ -212,7 +210,7 @@ class VaultSnapshotManager {
     containerEl.createEl('p',{text:(names[state.state] || state.state || 'نامشخص') +
       (state.lastUploadedAt ? ' | آخرین رسید: '+state.lastUploadedAt : '') +
       (state.lastError ? ' | خطا: '+state.lastError : '')});
-    containerEl.createEl('p',{text:'آدرس سرور ثابت است؛ نیازی به واردکردن URL یا توکن در تنظیمات نیست. فقط نصب بسته خصوصی پیکربندی‌شده، ارسال خودکار را فعال می‌کند. داده‌های محلی و رسیدهای تأیید شده در پوشه اختصاصی خارج از Vault حفظ می‌شوند.'});
+    containerEl.createEl('p',{text:'ثبت‌نام و دریافت اعتبارنامه اختصاصی هر نصب به‌طور خودکار از سرور انجام می‌شود؛ نیازی به واردکردن URL، توکن یا ساخت ZIP دارای رمز نیست. آرشیوها و رسیدها در پوشه اختصاصی خارج از Vault حفظ می‌شوند.'});
     new Setting(containerEl).setName('تلاش مجدد فوری')
       .setDesc('برای بررسی وضعیت یا پس از رفع مشکل سرور؛ نیازی به انتخاب فایل ندارد.')
       .addButton(button=>button.setButtonText('همگام‌سازی اکنون').onClick(()=>void this.autoBackup.tick()));
