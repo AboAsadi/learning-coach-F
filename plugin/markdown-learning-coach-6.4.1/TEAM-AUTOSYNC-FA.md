@@ -9,7 +9,7 @@
 1. پس از آماده‌شدن Obsidian، افزونه در یک مسیر خصوصی و خارج از Vault شناسه نصب تصادفی ۱۲۸بیتی و یک رمز بازیابی تصادفی ۲۵۶بیتی ایجاد می‌کند.
 2. `POST https://telemetry.biotron.ir/v1/snapshots/register` با شناسه نصب، هش Vault و نسخه افزونه ارسال می‌شود. رمز بازیابی نیز فقط از طریق HTTPS به Receiver فرستاده می‌شود.
 3. Receiver در پایگاه مستقل Snapshot به هر نصب شناسه داخلی و توکن تصادفی مجزا می‌دهد. فقط هش توکن و هش رمز بازیابی روی سرور ذخیره می‌شود.
-4. افزونه توکن و اطلاعات هویتی را با دسترسی محدود (در Unix، فایل ۰۶۰۰ داخل دایرکتوری خصوصی ۰۷۰۰) در `~/.learning-coach-team-snapshots/<hash>/ .snapshot-client-auth.json`، بدون فاصله پس از اسلش، ذخیره می‌کند. داده در `data.json` یا ZIP نصب یا سورس Git وجود ندارد.
+4. افزونه توکن و اطلاعات هویتی را با دسترسی محدود (در Unix، فایل ۰۶۰۰ داخل دایرکتوری خصوصی ۰۷۰۰) در `~/.learning-coach-team-snapshots/<hash>/.snapshot-client-auth.json`، ذخیره می‌کند. داده در `data.json` یا ZIP نصب یا سورس Git وجود ندارد.
 5. آرشیوهای فقط‌خواندنی Vault و File Recovery مربوط به همان Vault را حداکثر هر ۶۰ ثانیه پس از تشخیص تغییر آماده و با توکن اختصاصی ارسال می‌کند. بارگذاری فقط پس از تأیید سرور موفق تلقی می‌شود.
 6. در قطعی اینترنت آرشیوها حفظ می‌شوند؛ توکن قبل از انقضا (۳۰روزه با تمدید در ۷ روز پایانی) یا هنگام پاسخ 401 خودکار تمدید می‌شود.
 7. اگر مدیر سرور یک نصب را لغو کند، توکن قدیمی باطل می‌شود و تمدید با رمز بازیابی هم رد خواهد شد. داده‌های محلی به‌طور خودکار حذف نمی‌شوند.
@@ -51,8 +51,8 @@ sudo bash scripts/pkm_enrollment_window.sh --close
 ## مدیریت اعضای تیم از روی سرور
 
 ```bash
-PYTHONPATH=. sudo -E python3 scripts/pkm_snapshot_clients.py --list
-PYTHONPATH=. sudo -E python3 scripts/pkm_snapshot_clients.py --revoke 0123456789abcdef0123456789abcdef
+sudo env PYTHONPATH=. python3 scripts/pkm_snapshot_clients.py --list
+sudo env PYTHONPATH=. python3 scripts/pkm_snapshot_clients.py --revoke 0123456789abcdef0123456789abcdef
 ```
 
 شناسه دستگاه در خروجی `--list` دیده می‌شود. این دستورها را فقط در checkout معتبر و در محیطی اجرا کن که دسترسی فایل SQLite Receiver را دارد. هرگز کلیدها را در Git یا گفتگو وارد نکن.
