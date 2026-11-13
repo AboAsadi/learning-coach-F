@@ -70,7 +70,9 @@ async function safePrivateDir(directory) {
 }
 class TeamSnapshotAutoSync {
   constructor({ app, pluginId, pluginVersion = '6.4.2-beta.5', core, uploader,
-                enrollment=null, onStatus = () => {}, home = os.homedir(),
+                enrollment=null, telemetryProvider=null,
+                statusReporter=SnapshotEnrollment.postOperationalStatus,
+                onStatus = () => {}, home = os.homedir(),
                 intervalMs = MIN_INTERVAL_MS } = {}) {
     if (!core || !uploader) throw new Error('team_backup_core_and_uploader_required');
     if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS)
@@ -83,6 +85,9 @@ class TeamSnapshotAutoSync {
     this.intervalMs=intervalMs;
     this.home=home;
     this.enrollment=enrollment;
+    this.telemetryProvider=telemetryProvider;
+    this.statusReporter=statusReporter;
+    this.lastStatusReportAt=0;
     this.pluginVersion=pluginVersion;
     this.directory=null;
     this.timer=null;
@@ -111,6 +116,7 @@ class TeamSnapshotAutoSync {
     this.directory=directory;
     if (!this.enrollment) this.enrollment=new SnapshotEnrollment.SnapshotEnrollment({
       appId:this.app.appId,directory,pluginVersion:this.pluginVersion,
+      telemetryProvider:this.telemetryProvider,
     });
     this.running=true;
     this.status('starting');
@@ -226,6 +232,24 @@ class TeamSnapshotAutoSync {
     }
     return removed;
   }
+  async reportOperationalStatus() {
+    if (!this.running || !this.directory || !this.enrollment) return;
+    const now=Date.now();
+    if (now-this.lastStatusReportAt < 5*60*1000) return;
+    // Server only receives counts/state, never file names, paths, contents,
+    // vault details, exceptions, or Telemetry credentials.
+    const all=await this.uploader.listArchives(this.directory);
+    const pending_count=all.filter(a=>!this.ackedNames.has(a.name)).length;
+    const state=String(this.state||'retry_pending');
+    if(!['starting','ok','partial_recovery_unavailable','retry_pending',
+         'local_quota_paused','local_storage_error'].includes(state)) return;
+    const creds=await this.enrollment.credential();
+    await this.statusReporter({
+      state,pending_count:Math.min(pending_count,100000),
+      last_ack_utc:this.lastUploadedAt || null,
+    },creds.token);
+    this.lastStatusReportAt=now;
+  }
   async tick() {
     if (!this.running || this.busy) return;
     this.busy=true;
@@ -242,6 +266,9 @@ class TeamSnapshotAutoSync {
       this.status('retry_pending',error);
     } finally {
       this.busy=false;
+      // Status reporting is independent; errors must never break backups.
+      try {await this.reportOperationalStatus();}
+      catch (_) { /* Best-effort heartbeat; next tick retries. */ }
     }
   }
 }
