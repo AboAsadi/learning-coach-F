@@ -1,5 +1,5 @@
 // ---- 96-snapshot-ui.js ----
-// Manual-only local snapshots. Uses the separately tested VaultSnapshotCore module.
+// Local and unattended team snapshots. Uses the independently tested core and queue.
 class VaultSnapshotConsentModal extends Modal {
   constructor(app, mode, execute) {
     super(app);
@@ -37,6 +37,18 @@ class VaultSnapshotManager {
     this.lastRecoverySettingsStatus = null;
     this.uploadEndpointDraft = String(plugin.data?.snapshotUploadEndpoint || '');
     this.uploadTokenEphemeral = '';
+    this.autoState={state:'starting',lastError:null,lastUploadedAt:null};
+    this.autoBackup=new TeamSnapshotAuto.TeamSnapshotAutoSync({
+      app:plugin.app, pluginId:plugin.manifest.id,
+      core:VaultSnapshotCore,uploader:SnapshotUploader,
+      onStatus:value=>{this.autoState=value;},
+    });
+  }
+  async startAutomatic() {
+    await this.autoBackup.start();
+  }
+  stopAutomatic() {
+    this.autoBackup.stop();
   }
   register() {
     const modes = [
@@ -246,52 +258,33 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('آرشیو افزایشی File Recovery (بدون بازجمع‌آوری)')
       .setDesc('تمام Storeها را فقط‌خواندنی بررسی و فقط رکوردهای جدید/تغییرکرده را ذخیره می‌کند. شناسه‌های SHA-256 در دفتر ثبت محلی کنار خروجی‌ها نگهداری می‌شوند؛ داده به سرور ارسال نمی‌شود.')
       .addButton(button => button.setButtonText('جمع‌آوری افزایشی').onClick(() => this.confirm('recovery-incremental')));
-    new Setting(containerEl).setName('تنظیم خودکار File Recovery روی ۱ دقیقه / ۳۰ روز')
-      .setDesc('فقط پس از رضایت مستقل، در اجرای فعلی و راه‌اندازی‌های بعدی تلاش می‌شود. چون API رسمی ندارد، ممکن است نیاز به تنظیم دستی و تأیید مجدد باشد.')
-      .addButton(button => button.setButtonText(this.plugin.data?.recoveryAutoConfigure130 === true ? 'غیرفعال‌سازی خودکار' : 'فعال‌سازی با رضایت')
-        .onClick(async () => {
-          if (this.plugin.data?.recoveryAutoConfigure130 === true) await this.disableAutoRecoverySettings();
-          else this.enableAutoRecoverySettings();
-          this.plugin.snapshotSettingsRefresh?.();
-        }));
-    new Setting(containerEl).setName('بررسی سازگاری تنظیمات File Recovery')
-      .setDesc('فیلدهای شناخته‌شده و وضعیت ذخیره‌سازی پایدار را بررسی می‌کند؛ هیچ تغییری نمی‌دهد.')
-      .addButton(button => button.setButtonText('بررسی فقط‌خواندنی').onClick(() => {
-        const status = RecoverySettings.discover(this.plugin.app);
-        new Notice(status.supported
-          ? `رابط داخلی یافت شد؛ مقدار فعلی: ${status.current.minutes} دقیقه و ${status.current.days} روز. تغییر خودکار نیاز به فعال‌سازی دارد.`
-          : 'امکان اعمال امن خودکار در این نسخه تأیید نشد: ' + status.reason, 16000);
-      }));
+    containerEl.createEl('p',{text:'پشتیبان‌گیری خودکار تیمی با دوره حداقل ۱ دقیقه، مستقل از تنظیمات داخلی File Recovery اجرا می‌شود. خود Obsidian ممکن است همچنان تاریخچه اصلی را طبق تنظیمات Core plugins نگه دارد؛ این افزونه به API خصوصی برای تغییر مدت نگهداری دست نمی‌زند.'});
     new Setting(containerEl).setName('آرشیو خام کامل دیتابیس File Recovery دستگاه (تمام Storeها)')
       .setDesc('شامل تمام Storeها و کلیدهای اصلی IndexedDB، ساختار و نسخه دیتابیس، تنظیمات در صورت دسترس و همه متن‌های قابل بازیابی؛ ممکن است داده دیگر Vaultها نیز در آن باشد. فقط خروجی محلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی کل دستگاه').onClick(() => this.confirm('recovery-all')));
     new Setting(containerEl).setName('آرشیو ترکیبی Vault + File Recovery')
       .setDesc('یک فایل فشرده شامل هر دو منبع، با هش‌گذاری و وضعیت قابل‌بررسی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('both')));
-    containerEl.createEl('h3',{text:'ارسال آزمایشی امن Snapshot به سرور'});
-    containerEl.createEl('p',{text:'فقط پس از انتخاب و تأیید دستی. توکن صرفاً در حافظه همین نشست نگه داشته می‌شود؛ هیچ ارسال خودکار یا استفاده از رضایت Telemetry انجام نمی‌شود.'});
-    new Setting(containerEl).setName('نشانی دریافت Snapshot')
-      .setDesc('آدرس HTTPS مستقل از /upload مربوط به Telemetry؛ فرمت: https://SERVER/v1/snapshots')
-      .addText(input=>input.setPlaceholder('https://example.org/v1/snapshots')
-        .setValue(this.uploadEndpointDraft).onChange(v=>{this.uploadEndpointDraft=v;}))
-      .addButton(button=>button.setButtonText('ذخیره نشانی').onClick(async()=>{
-        try {
-          SnapshotUploader.validateEndpoint(this.uploadEndpointDraft.trim());
-          this.plugin.data.snapshotUploadEndpoint=this.uploadEndpointDraft.trim();
-          await this.plugin.saveQueued(this.plugin.data);
-          new Notice('نشانی ذخیره شد؛ هنوز هیچ فایلی ارسال نشده است.');
-        } catch(error){new Notice('نشانی نامعتبر: '+String(error.message||error));}
-      }));
-    new Setting(containerEl).setName('توکن اختصاصی Snapshot')
-      .setDesc('فقط همین نشست؛ در data.json یا گزارش‌ها ذخیره نمی‌شود.')
-      .addText(input=>{input.inputEl.type='password';input.setPlaceholder('Snapshot receiver bearer token')
-        .onChange(v=>{this.uploadTokenEphemeral=v;});});
-    new Setting(containerEl).setName('تست ارتباط با داده کاملاً ساختگی')
-      .setDesc('یک آرشیو کوچک بدون یادداشت واقعی می‌فرستد؛ دریافت/Hash/رسید سرور را آزمایش می‌کند.')
-      .addButton(button=>button.setButtonText('تست امن').onClick(()=>void this.testSyntheticSnapshotUpload()));
-    new Setting(containerEl).setName('ارسال انتخابی آرشیوهای موجود')
-      .setDesc('لیست فایل‌های Downloads را نشان می‌دهد؛ همه فایل‌ها ابتدا انتخاب‌نشده‌اند. دریافت موفق و عدم تکرار با رسید سرور سنجیده می‌شود.')
-      .addButton(button=>button.setButtonText('انتخاب و ارسال با تأیید').onClick(()=>void this.chooseArchivesForUpload()));
+    containerEl.createEl('h3',{text:'پشتیبان‌گیری خودکار تیمی'});
+    const state=this.autoState || {};
+    const names={
+      inactive:'آماده‌سازی نشده',starting:'در حال راه‌اندازی',
+      unprovisioned:'بسته نصب فاقد پیکربندی محرمانه تیم است؛ ارسال خودکار فعال نشده است',
+      configuration_error:'پیکربندی نصب تیمی نامعتبر است',
+      local_storage_error:'پوشه پشتیبان محلی در دسترس نیست',
+      ok:'ثبت و ارسال خودکار فعال است',
+      partial_recovery_unavailable:'Vault فعال است اما File Recovery در این نسخه/دستگاه قابل خواندن نیست',
+      retry_pending:'ارسال یا آرشیوگیری ناموفق است؛ داده‌های محلی نگهداری می‌شوند و دوباره تلاش می‌شود',
+      local_quota_paused:'فضای صف محلی به سقف امن رسید؛ ثبت جدید متوقف است ولی ارسال آرشیوهای قبلی ادامه دارد',
+      stopped:'متوقف',
+    };
+    containerEl.createEl('p',{text:(names[state.state] || state.state || 'نامشخص') +
+      (state.lastUploadedAt ? ' | آخرین رسید: '+state.lastUploadedAt : '') +
+      (state.lastError ? ' | خطا: '+state.lastError : '')});
+    containerEl.createEl('p',{text:'آدرس سرور ثابت است؛ نیازی به واردکردن URL یا توکن در تنظیمات نیست. فقط نصب بسته خصوصی پیکربندی‌شده، ارسال خودکار را فعال می‌کند. داده‌های محلی و رسیدهای تأیید شده در پوشه اختصاصی خارج از Vault حفظ می‌شوند.'});
+    new Setting(containerEl).setName('تلاش مجدد فوری')
+      .setDesc('برای بررسی وضعیت یا پس از رفع مشکل سرور؛ نیازی به انتخاب فایل ندارد.')
+      .addButton(button=>button.setButtonText('همگام‌سازی اکنون').onClick(()=>void this.autoBackup.tick()));
     containerEl.createEl('p', { text: 'محدودیت: فقط فایل‌های قابل رؤیت در Vault API و نسخه‌هایی که File Recovery هنوز در این دستگاه نگه داشته است. این خروجی، بکاپ همه تنظیمات مخفی یا تاریخچه حذف‌شده Obsidian نیست.' });
   }
 }

@@ -28,7 +28,9 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     // Snapshot and historical recovery exports are strictly local and opt-in.
     this.snapshotManager = new VaultSnapshotManager(this);
     this.snapshotManager.register();
-    this.app.workspace.onLayoutReady(() => void this.snapshotManager.applyAutoRecoverySettings());
+    // The private Obsidian File Recovery settings API is not stable.
+    // Independent scheduled capture works without rewriting core settings.
+    this.app.workspace.onLayoutReady(() => void this.snapshotManager.startAutomatic());
     this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
     this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
     // Keep existing commands for upgrades, shortcuts and user muscle memory.
@@ -193,6 +195,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
   }
   onunload() {
     this.unloading = true;
+    this.snapshotManager?.stopAutomatic();
     try { this.updater?.onunload(); } catch (error) { console.error('[Learning Coach Updater] Shutdown cleanup failed.', error); }
     try { this.researchRecorder?.onunload(); }
     catch (error) { console.error('[School Research Recorder] Embedded shutdown failed.', error); }

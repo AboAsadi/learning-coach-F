@@ -1,11 +1,9 @@
-name: Build preview installer and handle manually pushed tags
+name: Build preview Obsidian installer on main
 
 on:
   push:
     branches:
       - main
-    tags:
-      - 'v*'
 
 concurrency:
   group: obsidian-release-${{ github.ref }}
@@ -96,28 +94,3 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  publish:
-    name: Publish GitHub Release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download verified installer artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: obsidian-installer
-          path: dist
-
-      - name: Publish ZIP and checksum to GitHub Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: Markdown Learning Coach ${{ github.ref_name }}
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          fail_on_unmatched_files: true
-          files: |
-            dist/markdown-learning-coach-v5.zip
-            dist/markdown-learning-coach-v5.zip.sha256

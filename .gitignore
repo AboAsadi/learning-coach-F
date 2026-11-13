@@ -8,3 +8,4 @@ node_modules/
 **/logs/
 **/participant-*-archive.zip
 **/file-recovery-export*
+**/snapshot-runtime.json

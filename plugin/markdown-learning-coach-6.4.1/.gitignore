@@ -3,3 +3,4 @@ node_modules/
 *.partial
 snapshot-exports/
 *.log
+**/snapshot-runtime.json
