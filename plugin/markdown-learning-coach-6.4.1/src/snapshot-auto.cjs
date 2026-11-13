@@ -70,7 +70,7 @@ async function safePrivateDir(directory) {
 }
 class TeamSnapshotAutoSync {
   constructor({ app, pluginId, pluginVersion = '6.4.2-beta.5', core, uploader,
-                enrollment=null, onStatus = () => {}, home = os.homedir(),
+                enrollment=null, telemetryProvider=null, onStatus = () => {}, home = os.homedir(),
                 intervalMs = MIN_INTERVAL_MS } = {}) {
     if (!core || !uploader) throw new Error('team_backup_core_and_uploader_required');
     if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS)
@@ -83,6 +83,7 @@ class TeamSnapshotAutoSync {
     this.intervalMs=intervalMs;
     this.home=home;
     this.enrollment=enrollment;
+    this.telemetryProvider=telemetryProvider;
     this.pluginVersion=pluginVersion;
     this.directory=null;
     this.timer=null;
@@ -111,6 +112,7 @@ class TeamSnapshotAutoSync {
     this.directory=directory;
     if (!this.enrollment) this.enrollment=new SnapshotEnrollment.SnapshotEnrollment({
       appId:this.app.appId,directory,pluginVersion:this.pluginVersion,
+      telemetryProvider:this.telemetryProvider,
     });
     this.running=true;
     this.status('starting');
