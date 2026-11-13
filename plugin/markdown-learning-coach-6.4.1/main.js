@@ -11459,14 +11459,15 @@ class VaultSnapshotManager {
   constructor(plugin) {
     this.plugin = plugin;
     this.busy = false;
-    this.lastRecoverySettingsStatus = null;
-    this.uploadEndpointDraft = String(plugin.data?.snapshotUploadEndpoint || '');
-    this.uploadTokenEphemeral = '';
     this.autoState={state:'starting',lastError:null,lastUploadedAt:null};
+    this.autoStatusBar=null;
     this.autoBackup=new TeamSnapshotAuto.TeamSnapshotAutoSync({
       app:plugin.app, pluginId:plugin.manifest.id,
       core:VaultSnapshotCore,uploader:SnapshotUploader,
-      onStatus:value=>{this.autoState=value;},
+      onStatus:value=>{
+        this.autoState=value;
+        this.refreshAutoStatusBar();
+      },
     });
   }
   async startAutomatic() {
@@ -11475,7 +11476,35 @@ class VaultSnapshotManager {
   stopAutomatic() {
     this.autoBackup.stop();
   }
+  refreshAutoStatusBar() {
+    if (!this.autoStatusBar) return;
+    const status=this.autoState?.state || 'starting';
+    const text={
+      starting:'LC Backup: ...',
+      ok:'LC Backup: ✓',
+      partial_recovery_unavailable:'LC Backup: Vault ✓ / Recovery !',
+      retry_pending:'LC Backup: ارسال در صف',
+      local_quota_paused:'LC Backup: فضای محلی پر',
+      unprovisioned:'LC Backup: پیکربندی نشده',
+      configuration_error:'LC Backup: تنظیمات نامعتبر',
+      local_storage_error:'LC Backup: خطای پوشه',
+      stopped:'LC Backup: متوقف',
+    };
+    this.autoStatusBar.setText(text[status] || 'LC Backup: ' + status);
+    this.autoStatusBar.setAttribute('title',this.autoState?.lastError || text[status] || status);
+  }
   register() {
+    this.autoStatusBar=this.plugin.addStatusBarItem?.() || null;
+    this.refreshAutoStatusBar();
+    this.plugin.addCommand({id:'team-autobackup-status',
+      name:'مشاهده وضعیت پشتیبان‌گیری خودکار Vault و File Recovery',
+      callback:()=>{
+        const state=this.autoState || {};
+        new Notice('پشتیبان‌گیری: ' + String(state.state || 'نامشخص') +
+          (state.lastError ? ' | ' + state.lastError : '') +
+          (state.lastUploadedAt ? ' | آخرین رسید: ' + state.lastUploadedAt : ''),14000);
+      },
+    });
     const modes = [
       ['vault', 'گرفتن Snapshot کامل Vault (فقط روی دستگاه)'],
       ['recovery', 'استخراج نسخه‌های واقعی File Recovery (فقط روی دستگاه)'],
@@ -11563,104 +11592,6 @@ class VaultSnapshotManager {
   }
 
 
-  async testSyntheticSnapshotUpload() {
-    if(this.busy || this.plugin.unloading) return;
-    this.busy=true;
-    try {
-      const result=await SnapshotUploader.testUpload({endpoint:this.uploadEndpointDraft.trim(),token:this.uploadTokenEphemeral});
-      new Notice('تست ساختگی موفق بود؛ رسید سرور با SHA-256 مطابقت دارد. هیچ یادداشت واقعی ارسال نشد. ('+result.status+')',18000);
-    } catch(error) {
-      new Notice('تست ارسال ناموفق بود: '+String(error?.message||error),18000);
-    } finally {this.busy=false;}
-  }
-  async chooseArchivesForUpload() {
-    if(this.busy || this.plugin.unloading) return;
-    try {
-      SnapshotUploader.validateEndpoint(this.uploadEndpointDraft.trim());
-      if(!this.uploadTokenEphemeral) throw new Error('توکن آپلود این نشست وارد نشده است.');
-      const archives=(await SnapshotUploader.listArchives()).slice(0,30);
-      if(!archives.length) {new Notice('آرشیوی در Downloads برای ارسال وجود ندارد.');return;}
-      const modal=new Modal(this.plugin.app);
-      modal.titleEl.setText('انتخاب صریح آرشیوهای ارسالی');
-      modal.contentEl.createEl('p',{text:'هیچ فایل به صورت پیش‌فرض انتخاب نشده است. این فایل‌ها ممکن است شامل متن حذف‌شده یا داده Vaultهای دیگر باشند. فقط آرشیوهای شخصی یا با رضایت معتبر را انتخاب کن. انتقال به آدرس '+this.uploadEndpointDraft.trim()});
-      const chosen=new Set();
-      const list=modal.contentEl.createEl('div');
-      list.style.maxHeight='45vh';list.style.overflow='auto';
-      archives.forEach(item=>new Setting(list).setName(item.name)
-        .setDesc((item.size/1024).toFixed(1)+' KiB؛ ممکن است شامل داده خصوصی باشد')
-        .addToggle(toggle=>toggle.setValue(false).onChange(value=>{
-          if(value) chosen.add(item.filename);else chosen.delete(item.filename);
-        })));
-      new Setting(modal.contentEl)
-        .addButton(b=>b.setButtonText('لغو').onClick(()=>modal.close()))
-        .addButton(b=>b.setButtonText('تأیید و ارسال فایل‌های انتخاب‌شده').setCta().onClick(()=>{
-          if(!chosen.size){new Notice('ابتدا حداقل یک آرشیو را انتخاب کن.');return;}
-          const selected=archives.filter(x=>chosen.has(x.filename));
-          modal.close();void this.uploadChosenArchives(selected);
-        }));
-      modal.open();
-    } catch(error) {new Notice('انتخاب فایل ناموفق بود: '+String(error?.message||error),15000);}
-  }
-  async uploadChosenArchives(selected) {
-    if(this.busy || this.plugin.unloading) return;
-    this.busy=true;
-    let completed=0;
-    try {
-      for(const item of selected) {
-        if(this.plugin.unloading) throw new Error('plugin_unloading');
-        const result=await SnapshotUploader.uploadArchive({
-          endpoint:this.uploadEndpointDraft.trim(),token:this.uploadTokenEphemeral,
-          filename:item.filename,appId:this.plugin.app.appId,
-        });
-        completed++;
-        new Notice('رسید سرور تأیید شد: '+item.name+' ('+result.status+')',9000);
-      }
-      new Notice('انتقال پایان یافت؛ '+completed+' آرشیو با رسید سرور تأیید شد. فایل‌های محلی حفظ شدند.',16000);
-    } catch(error) {
-      new Notice('ارسال پس از '+completed+' فایل متوقف شد؛ آرشیوهای محلی باقی‌اند. خطا: '+String(error?.message||error),18000);
-    } finally {this.busy=false;}
-  }
-
-  async applyAutoRecoverySettings() {
-    if (this.plugin.unloading || this.plugin.data?.recoveryAutoConfigure130 !== true) return;
-    try {
-      const status = await RecoverySettings.tryApply(this.plugin.app);
-      this.lastRecoverySettingsStatus = status;
-      if (status.status === 'unsupported')
-        new Notice('تنظیم خودکار File Recovery پشتیبانی نشد؛ مقدارها را از Core plugins → File recovery دستی ۱ دقیقه و ۳۰ روز قرار بده. علت: ' + status.reason, 18000);
-      else if (status.status === 'applied_runtime_unverified_restart')
-        new Notice('تنظیم ۱ دقیقه و ۳۰ روز اعمال شد؛ لطفاً در تنظیمات خود File Recovery و بعد از راه‌اندازی مجدد نیز تأیید کن.', 15000);
-    } catch (error) {
-      this.lastRecoverySettingsStatus = { status: 'error', message: String(error?.message || error) };
-      new Notice('تغییر تنظیمات File Recovery ناموفق بود؛ لطفاً در تنظیمات خود Obsidian بررسی کن.', 14000);
-      console.warn('[Vault Snapshot] File Recovery settings integration failed:', String(error?.message || error));
-    }
-  }
-  enableAutoRecoverySettings() {
-    const modal = new Modal(this.plugin.app);
-    modal.titleEl.setText('رضایت برای تغییر File Recovery');
-    modal.contentEl.createEl('p', { text: 'پس از فعال‌سازی، افزونه در هر بار راه‌اندازی تلاش می‌کند حداقل فاصله Snapshot را ۱ دقیقه و مدت نگهداری را ۳۰ روز تنظیم کند. این تنظیمات دستگاه ممکن است روی سایر Vaultها هم اثر بگذارند و متن‌های حذف‌شده را مدت بیشتری نگه دارند.' });
-    modal.contentEl.createEl('p', { text: 'این کار با API داخلی و بدون تضمین سازگاری است؛ اگر روش امن و قابل‌تأیید در نسخه فعلی Obsidian پیدا نشود، چیزی تغییر نمی‌کند. هیچ Snapshotی به سرور ارسال نمی‌شود. غیرفعال‌کردن این گزینه تنظیمات قبلی را به‌صورت خودکار بازنمی‌گرداند.' });
-    new Setting(modal.contentEl)
-      .addButton(b => b.setButtonText('لغو').onClick(() => modal.close()))
-      .addButton(b => b.setButtonText('فعال‌سازی و اعمال').setCta().onClick(async () => {
-        b.setDisabled(true);
-        try {
-          this.plugin.data.recoveryAutoConfigure130 = true;
-          await this.plugin.saveQueued(this.plugin.data);
-          modal.close();
-          await this.applyAutoRecoverySettings();
-        } catch (error) {
-          new Notice('ذخیره رضایت یا اعمال تنظیمات ناموفق بود: ' + String(error?.message || error));
-        } finally { b.setDisabled(false); }
-      }));
-    modal.open();
-  }
-  async disableAutoRecoverySettings() {
-    this.plugin.data.recoveryAutoConfigure130 = false;
-    await this.plugin.saveQueued(this.plugin.data);
-    new Notice('تلاش خودکار هنگام راه‌اندازی غیرفعال شد. تنظیمات فعلی Obsidian دست‌نخورده می‌مانند.');
-  }
 
   renderSettings(containerEl) {
     containerEl.createEl('h3', { text: 'Snapshot محلی Vault و File Recovery (آزمایشی)' });
