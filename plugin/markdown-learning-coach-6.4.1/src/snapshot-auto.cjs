@@ -1,60 +1,27 @@
 'use strict';
-// Team installer only: opt-in is the installation of the pre-provisioned private build.
-// No endpoint/token input is required in the Obsidian settings UI.
-// Tokens are never committed to Git; the private release installer provisions a
-// dedicated snapshot-only bearer secret in snapshot-runtime.json.
-const fs = require('node:fs');
-const fsp = require('node:fs/promises');
-const os = require('node:os');
-const path = require('node:path');
-const crypto = require('node:crypto');
-
-const ENDPOINT = 'https://telemetry.biotron.ir/v1/snapshots';
-const CONFIG_NAME = 'snapshot-runtime.json';
-const CONFIG_SCHEMA = 'learning-coach-team-autosync-v1';
-const MIN_INTERVAL_MS = 60 * 1000;
-const MAX_LOCAL_BYTES = 2 * 1024 * 1024 * 1024;
-const MAX_UPLOADS_PER_TICK = 6;
-const LOCAL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-const ARCHIVE_EXT = '.jsonl.gz';
-
-function digest(data) {
-  return crypto.createHash('sha256').update(data).digest('hex');
-}
+// Automatic per-install enrollment, like Telemetry. No shared bearer in ZIP.
+const fsp=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const ENDPOINT=SnapshotEnrollment.ENDPOINT;
+const MIN_INTERVAL_MS=60*1000;
+const MAX_LOCAL_BYTES=2*1024*1024*1024;
+const MAX_UPLOADS_PER_TICK=6;
+const LOCAL_RETENTION_MS=30*24*60*60*1000;
+const ARCHIVE_EXT='.jsonl.gz';
+const digest=value=>crypto.createHash('sha256').update(value).digest('hex');
 function vaultRoot(app) {
-  const adapter = app?.vault?.adapter;
-  const base = typeof adapter?.getBasePath === 'function' ? adapter.getBasePath() : adapter?.basePath;
-  if (typeof base !== 'string' || !path.isAbsolute(base))
+  const adapter=app?.vault?.adapter;
+  const base=typeof adapter?.getBasePath==='function' ?adapter.getBasePath():adapter?.basePath;
+  if(typeof base!=='string'||!path.isAbsolute(base))
     throw new Error('team_backup_desktop_vault_path_required');
   return base;
 }
-function privateDirectory(appId, home = os.homedir()) {
-  if (typeof appId !== 'string' || !appId || appId.length > 512)
+function privateDirectory(appId, home=os.homedir()) {
+  if(typeof appId!=='string'||!appId||appId.length>512)
     throw new Error('team_backup_stable_vault_identity_required');
-  return path.join(home, '.learning-coach-team-snapshots', digest(appId).slice(0, 24));
-}
-function installedConfigPath(app, pluginId) {
-  if (pluginId !== 'markdown-learning-coach-v5') throw new Error('unexpected_plugin_id');
-  const configDir = app?.vault?.configDir || '.obsidian';
-  if (typeof configDir !== 'string' || !/^[\w.-]+$/.test(configDir) || configDir === '..')
-    throw new Error('unexpected_obsidian_config_directory');
-  return path.join(vaultRoot(app), configDir, 'plugins', pluginId, CONFIG_NAME);
-}
-async function readTeamConfig(app, pluginId) {
-  const file = installedConfigPath(app, pluginId);
-  const stat = await fsp.lstat(file).catch(e => {
-    if (e?.code === 'ENOENT') return null;
-    throw e;
-  });
-  if (!stat) return null;
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 8192)
-    throw new Error('team_backup_configuration_file_invalid');
-  const config = JSON.parse(await fsp.readFile(file, 'utf8'));
-  if (!config || config.schema !== CONFIG_SCHEMA || config.enabled !== true ||
-      typeof config.token !== 'string' || config.token.length < 32 ||
-      config.token.length > 4096 || /[\r\n]/.test(config.token))
-    throw new Error('team_backup_configuration_invalid');
-  return { endpoint: ENDPOINT, token: config.token };
+  return path.join(home,'.learning-coach-team-snapshots',digest(appId).slice(0,24));
 }
 function vaultFingerprint(core, app) {
   const { files } = core.stableFileList(app.vault);
@@ -101,7 +68,8 @@ async function safePrivateDir(directory) {
   }
 }
 class TeamSnapshotAutoSync {
-  constructor({ app, pluginId, core, uploader, onStatus = () => {}, home = os.homedir(),
+  constructor({ app, pluginId, pluginVersion = '6.4.2-beta.5', core, uploader,
+                enrollment=null, onStatus = () => {}, home = os.homedir(),
                 intervalMs = MIN_INTERVAL_MS } = {}) {
     if (!core || !uploader) throw new Error('team_backup_core_and_uploader_required');
     if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS)
@@ -113,7 +81,8 @@ class TeamSnapshotAutoSync {
     this.onStatus=onStatus;
     this.intervalMs=intervalMs;
     this.home=home;
-    this.config=null;
+    this.enrollment=enrollment;
+    this.pluginVersion=pluginVersion;
     this.directory=null;
     this.timer=null;
     this.onlineHandler=null;
@@ -135,15 +104,13 @@ class TeamSnapshotAutoSync {
   }
   async start() {
     if (this.running) return;
-    let config;
-    try { config = await readTeamConfig(this.app,this.pluginId); }
-    catch (error) { this.status('configuration_error',error); return; }
-    if (!config) { this.status('unprovisioned'); return; }
     const directory = privateDirectory(this.app?.appId,this.home);
     try { await safePrivateDir(directory); }
     catch (error) { this.status('local_storage_error',error); return; }
-    this.config=config;
     this.directory=directory;
+    if (!this.enrollment) this.enrollment=new SnapshotEnrollment.SnapshotEnrollment({
+      appId:this.app.appId,directory,pluginVersion:this.pluginVersion,
+    });
     this.running=true;
     this.status('starting');
     this.timer=setInterval(() => {void this.tick();},this.intervalMs);
@@ -189,6 +156,22 @@ class TeamSnapshotAutoSync {
       this.lastRecoveryError=String(error?.message || error).slice(0,240);
     }
   }
+  async uploadWithToken(filename,timeout=120000,attempts=2) {
+    let credentials=await this.enrollment.credential();
+    try {
+      return await this.uploader.uploadArchive({
+        endpoint:ENDPOINT,token:credentials.token,
+        filename,appId:this.app.appId,directory:this.directory,attempts,timeout,
+      });
+    } catch(error) {
+      if(!/http_401/.test(String(error?.message||error))) throw error;
+      credentials=await this.enrollment.credential({force:true});
+      return await this.uploader.uploadArchive({
+        endpoint:ENDPOINT,token:credentials.token,
+        filename,appId:this.app.appId,directory:this.directory,attempts:1,timeout,
+      });
+    }
+  }
   async uploadPending() {
     const archives=(await this.uploader.listArchives(this.directory))
       .sort((a,b)=>a.modified-b.modified);
@@ -200,11 +183,7 @@ class TeamSnapshotAutoSync {
       if (Date.now() < (this.retryAfter.get(archive.name) || 0)) continue;
       // The uploader verifies the exact server receipt and persists it durably.
       try {
-        await this.uploader.uploadArchive({
-          endpoint:this.config.endpoint,token:this.config.token,
-          filename:archive.filename,appId:this.app.appId,directory:this.directory,
-          attempts:2,timeout:120000,
-        });
+        await this.uploadWithToken(archive.filename);
         this.ackedNames.add(archive.name);
         this.retryAfter.delete(archive.name);
         uploaded++;
@@ -234,11 +213,7 @@ class TeamSnapshotAutoSync {
       // The uploader's durable receipt can no longer be trusted if the server
       // has subsequently lost or evicted its stored archive.
       try {
-        await this.uploader.uploadArchive({
-          endpoint:this.config.endpoint,token:this.config.token,
-          filename:archive.filename,appId:this.app.appId,
-          directory:this.directory,attempts:1,timeout:30000,
-        });
+        await this.uploadWithToken(archive.filename,30000,1);
       } catch (error) {
         // Keep the local copy for retry. Storage back-pressure is preferable
         // to deleting the only surviving historical backup.
@@ -269,6 +244,5 @@ class TeamSnapshotAutoSync {
     }
   }
 }
-module.exports = { ENDPOINT, CONFIG_NAME, CONFIG_SCHEMA, MIN_INTERVAL_MS,
-  MAX_LOCAL_BYTES, LOCAL_RETENTION_MS, privateDirectory, installedConfigPath, readTeamConfig,
-  vaultFingerprint, recoveryFingerprint, TeamSnapshotAutoSync };
+module.exports = { ENDPOINT, MIN_INTERVAL_MS, MAX_LOCAL_BYTES, LOCAL_RETENTION_MS,
+  privateDirectory, vaultFingerprint, recoveryFingerprint, TeamSnapshotAutoSync };
