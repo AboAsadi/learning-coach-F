@@ -46,6 +46,7 @@ async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=fal
   };
   const states=[];
   const enrollmentCalls=[];
+  const statusReports=[];
   const enrollment={
     async credential({force=false}={}){
       enrollmentCalls.push(force);
@@ -55,9 +56,16 @@ async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=fal
   };
   const agent=new A.TeamSnapshotAutoSync({app,pluginId:'markdown-learning-coach-v5',
     pluginVersion:'6.4.2-beta.6',core,uploader,enrollment,
+    statusReporter:async (metadata, token)=>{
+      assert.equal(token,'T'.repeat(64));
+      assert.equal(metadata.last_ack_utc===null || typeof metadata.last_ack_utc==='string',true);
+      assert.equal(JSON.stringify(metadata).includes('notes/note.md'),false);
+      statusReports.push(metadata);
+      return true;
+    },
     home:root,onStatus:s=>states.push(s),intervalMs:A.MIN_INTERVAL_MS});
   const cleanup=async()=>{agent.stop();await fs.rm(root,{recursive:true,force:true});};
-  return {app,agent,captures,uploads,states,files,enrollmentCalls,cleanup,root};
+  return {app,agent,captures,uploads,states,files,enrollmentCalls,statusReports,cleanup,root};
 }
 async function until(predicate,timeout=2000) {
   const start=Date.now();
@@ -170,5 +178,20 @@ test('401 triggers independent token re-enrollment before retrying archive',asyn
     assert.ok(denied>=1);
     assert.ok(f.enrollmentCalls.includes(true));
     assert.equal(f.uploads.length,2);
+  }finally{await f.cleanup();}
+});
+
+test('status heartbeat sends only queue counts and never file content',async()=>{
+  const f=await fixture();
+  try{
+    await f.agent.start();
+    await until(()=>f.statusReports.length===1);
+    const report=f.statusReports[0];
+    assert.equal(report.state,'ok');
+    assert.equal(report.pending_count,0);
+    assert.ok(report.last_ack_utc);
+    assert.deepEqual(Object.keys(report).sort(),['last_ack_utc','pending_count','state']);
+    await f.agent.tick();
+    assert.equal(f.statusReports.length,1,'bounded heartbeat every five minutes');
   }finally{await f.cleanup();}
 });
