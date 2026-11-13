@@ -39,6 +39,21 @@ class VaultSnapshotManager {
     this.autoBackup=new TeamSnapshotAuto.TeamSnapshotAutoSync({
       app:plugin.app, pluginId:plugin.manifest.id, pluginVersion:plugin.manifest.version,
       core:VaultSnapshotCore,uploader:SnapshotUploader,
+      // Resolve lazily: Telemetry initializes later during plugin.onload().
+      // Snapshot never re-enrolls or replaces the Telemetry installation ID.
+      telemetryProvider:async ({withToken=false}={})=>{
+        const telemetry=plugin.telemetry || plugin.researchRecorder?.telemetry;
+        if (!telemetry?.settings) throw new Error('telemetry_identity_not_ready');
+        let token=null;
+        if (withToken) token=await telemetry.ensureUploadCredential();
+        const st=telemetry.settings;
+        return {
+          install_id:String(st.deviceId || ''),
+          client_id:String(st.uploadClientId || ''),
+          participant_id:String(st.participantId || ''),
+          token,
+        };
+      },
       onStatus:value=>{
         this.autoState=value;
         this.refreshAutoStatusBar();
@@ -71,12 +86,17 @@ class VaultSnapshotManager {
     this.autoStatusBar=this.plugin.addStatusBarItem?.() || null;
     this.refreshAutoStatusBar();
     this.plugin.addCommand({id:'team-autobackup-status',
-      name:'مشاهده وضعیت پشتیبان‌گیری خودکار Vault و File Recovery',
+      name:'وضعیت مشترک Telemetry و Snapshot',
       callback:()=>{
         const state=this.autoState || {};
-        new Notice('پشتیبان‌گیری: ' + String(state.state || 'نامشخص') +
-          (state.lastError ? ' | ' + state.lastError : '') +
-          (state.lastUploadedAt ? ' | آخرین رسید: ' + state.lastUploadedAt : ''),14000);
+        const tm=this.plugin.telemetry;
+        const tstatus=tm?.isLogging ? 'فعال' :
+          tm?.settings?.uploadToken ? 'ثبت‌شده، غیرفعال' : 'هنوز ثبت‌نام نشده';
+        const shared=String(tm?.settings?.uploadClientId || 'ثبت‌نام نشده');
+        new Notice('Telemetry: '+tstatus+' | Snapshot: '+String(state.state || 'نامشخص')+
+          ' | شناسه مشترک: '+shared+
+          (state.lastError ? ' | خطا: ' + state.lastError : '') +
+          (state.lastUploadedAt ? ' | آخرین رسید: ' + state.lastUploadedAt : ''),16000);
       },
     });
     const modes = [
@@ -210,7 +230,7 @@ class VaultSnapshotManager {
     containerEl.createEl('p',{text:(names[state.state] || state.state || 'نامشخص') +
       (state.lastUploadedAt ? ' | آخرین رسید: '+state.lastUploadedAt : '') +
       (state.lastError ? ' | خطا: '+state.lastError : '')});
-    containerEl.createEl('p',{text:'ثبت‌نام و دریافت اعتبارنامه اختصاصی هر نصب به‌طور خودکار از سرور انجام می‌شود؛ نیازی به واردکردن URL، توکن یا ساخت ZIP دارای رمز نیست. آرشیوها و رسیدها در پوشه اختصاصی خارج از Vault حفظ می‌شوند.'});
+    containerEl.createEl('p',{text:'Telemetry و Snapshot از یک شناسه دستگاه و یک client_id مشترک استفاده می‌کنند. سرورها دو توکن مستقل و دو مسیر پردازش جدا دارند. هیچ URL یا توکنی وارد نمی‌شود. صف آرشیو خارج از Vault نگهداری می‌شود.'});
     new Setting(containerEl).setName('تلاش مجدد فوری')
       .setDesc('برای بررسی وضعیت یا پس از رفع مشکل سرور؛ نیازی به انتخاب فایل ندارد.')
       .addButton(button=>button.setButtonText('همگام‌سازی اکنون').onClick(()=>void this.autoBackup.tick()));
