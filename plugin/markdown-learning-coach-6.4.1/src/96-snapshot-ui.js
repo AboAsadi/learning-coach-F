@@ -1,5 +1,5 @@
 // ---- 96-snapshot-ui.js ----
-// Manual-only local snapshots. Uses the separately tested VaultSnapshotCore module.
+// Local and unattended team snapshots. Uses the independently tested core and queue.
 class VaultSnapshotConsentModal extends Modal {
   constructor(app, mode, execute) {
     super(app);
@@ -275,6 +275,7 @@ class VaultSnapshotManager {
       ok:'ثبت و ارسال خودکار فعال است',
       partial_recovery_unavailable:'Vault فعال است اما File Recovery در این نسخه/دستگاه قابل خواندن نیست',
       retry_pending:'ارسال یا آرشیوگیری ناموفق است؛ داده‌های محلی نگهداری می‌شوند و دوباره تلاش می‌شود',
+      local_quota_paused:'فضای صف محلی به سقف امن رسید؛ ثبت جدید متوقف است ولی ارسال آرشیوهای قبلی ادامه دارد',
       stopped:'متوقف',
     };
     containerEl.createEl('p',{text:(names[state.state] || state.state || 'نامشخص') +
