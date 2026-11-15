@@ -1,0 +1,7 @@
+{
+  "release_kind": "beta",
+  "expected_current_version": "6.4.2-beta.5",
+  "expected_source_sha": "cbceceb54400aaf589718f848050253611fcaabe",
+  "release_purpose": "Private prerelease of latest working tree with Telemetry-linked Snapshot pilot; live full-Vault E2E still pending.",
+  "requested_date": "2026-11-15"
+}
