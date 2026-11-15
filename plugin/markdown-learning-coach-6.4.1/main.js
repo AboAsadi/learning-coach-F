@@ -10940,6 +10940,10 @@ function privateDirectory(appId, home=os.homedir()) {
 function vaultFingerprint(core, app) {
   const { files } = core.stableFileList(app.vault);
   const sha = crypto.createHash('sha256');
+  // Empty-folder creation, deletion and rename must also create a new snapshot.
+  // The native file list already excludes PDFs, images and other attachments.
+  const folders = typeof core.stableFolders === 'function' ? core.stableFolders(app.vault) : [];
+  for (const folder of folders) sha.update(JSON.stringify(['folder', folder]) + '\n');
   for (const file of files) {
     const stat = file.stat || {};
     if (!Number.isFinite(stat.mtime) || !Number.isFinite(stat.size))
@@ -11209,6 +11213,9 @@ const LIMITS = Object.freeze({ maxFiles: 25000, maxFileBytes: 512 * 1024 ** 2,
   maxVaultBytes: 2 * 1024 ** 3, maxRecoveryRows: 100000,
   maxRecoveryTextBytes: 512 * 1024 ** 2 });
 const CONTENT_TYPES = new Set(['vault', 'recovery', 'both', 'recovery-all', 'recovery-incremental']);
+// Only first-class Obsidian documents enter normal Vault/team snapshots.
+// Media attachments remain untouched in the Vault; their folder topology and links survive.
+const isObsidianNativePath = value => typeof value === 'string' && /\.(?:md|canvas|base)$/i.test(value);
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const safePath = value => typeof value === 'string' && value !== '' &&
   !value.startsWith('/') && !value.includes('\\') &&
@@ -11259,7 +11266,7 @@ function stableFileList(vault) {
   const files = [];
   let plannedBytes = 0;
   for (const file of raw) {
-    if (!safePath(file?.path)) continue; // Obsidian hidden config and dotfiles excluded.
+    if (!safePath(file?.path) || !isObsidianNativePath(file.path)) continue; // Hidden files and binary attachments excluded.
     if (seen.has(file.path)) throw new Error('duplicate_vault_file_path');
     seen.add(file.path);
     const size = file.stat?.size;
@@ -11287,7 +11294,7 @@ function inspectVault(app) {
   const {files, plannedBytes} = stableFileList(app.vault);
   const folders = stableFolders(app.vault);
   return { files: files.length, folders: folders.length, planned_bytes: plannedBytes,
-    scope: 'obsidian_visible_files_excluding_hidden_dotpaths' };
+    scope: 'obsidian_native_md_canvas_base_and_visible_folders' };
 }
 
 function requestToPromise(req) {
@@ -11323,11 +11330,17 @@ async function readCoreRecovery(app) {
 
 function inspectRecoveryRows(rows, vaultBasePath, options = {}) {
   if (!Array.isArray(rows)) throw new Error('recovery_rows_must_be_array');
-  let included = 0, foreign = 0, unsupported = 0, ambiguous = 0, bytes = 0;
+  let included = 0, foreign = 0, unsupported = 0, ambiguous = 0, bytes = 0, ignoredNonNative = 0;
   let minTs = null, maxTs = null;
   const selected = [];
   const paths = new Set();
   for (const row of rows) {
+    // Scoped recovery is a history of Obsidian documents, not attachment payloads.
+    // Explicit local recovery-all/incremental forensics remain intentionally unfiltered.
+    if (typeof row?.path === 'string' && !isObsidianNativePath(row.path)) {
+      ignoredNonNative++;
+      continue;
+    }
     if (!row || typeof row !== 'object' || Array.isArray(row) ||
       typeof row.path !== 'string' || !Number.isFinite(row.ts) ||
       typeof row.data !== 'string') {
@@ -11351,7 +11364,8 @@ function inspectRecoveryRows(rows, vaultBasePath, options = {}) {
     selected.push({ row, relativePath: rel });
   }
   return { selected, stats: {
-    total_records: rows.length, included, excluded_outside_vault_or_hidden: foreign,
+    total_records: rows.length, included, ignored_non_native_records: ignoredNonNative,
+    excluded_outside_vault_or_hidden: foreign,
     unsupported, ambiguous_unscoped_relative_paths: ambiguous,
     distinct_paths: paths.size, text_bytes: bytes,
     first_timestamp: minTs, last_timestamp: maxTs,
@@ -11464,7 +11478,7 @@ function graphSnapshotRecords(app) {
   for (const [kind, graph] of [['resolved', resolved], ['unresolved', unresolved]]) {
     if (!graph || typeof graph !== 'object') continue;
     for (const [source, targets] of Object.entries(graph)) {
-      if (!safePath(source) || !targets || typeof targets !== 'object') continue;
+      if (!safePath(source) || !isObsidianNativePath(source) || !targets || typeof targets !== 'object') continue;
       for (const [target, count] of Object.entries(targets)) {
         if (!Number.isFinite(count) || count <= 0) continue;
         records.push({ kind, source, target, count });
@@ -11489,7 +11503,7 @@ function makeExportLines(app, mode, config, summary) {
       vault_app_id: String(app.appId || ''),
       scope: mode === 'recovery-all' || mode === 'recovery-incremental'
         ? 'ALL locally accessible File Recovery stores including outside current Vault (explicit opt-in)'
-        : 'Vault API visible files (not hidden/.obsidian); File Recovery scoped by absolute path',
+        : 'Obsidian native .md/.canvas/.base files and visible folders (not hidden/.obsidian); File Recovery scoped to native document paths',
       format: 'gzip_compressed_jsonl',
       restrictions: LIMITS,
       obsidian_version: typeof app.getVersion === 'function' ? app.getVersion() : (app.version || null),
@@ -11679,7 +11693,7 @@ async function captureLocal(app, mode, options = {}) {
 }
 
 module.exports = {
-  SCHEMA, LIMITS, safePath, recoveryRelativePath, stableFileList, stableFolders,
+  SCHEMA, LIMITS, safePath, isObsidianNativePath, recoveryRelativePath, stableFileList, stableFolders,
   inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, diagnoseRecoveryPaths, selectAllRecoveryRows, perVaultRecoveryDatabaseConfirmed,
   readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics, RecoveryIncremental,
 };
@@ -11697,7 +11711,7 @@ class VaultSnapshotConsentModal extends Modal {
     const root = this.contentEl;
     this.titleEl.setText('خروجی محلی نسخه‌های Vault و File Recovery');
     const descriptions = {
-      vault: 'همه فایل‌های قابل مشاهده در Vault، شامل متن، PDF و تصویر با بایت اصلی و تاریخ‌های فایل در خروجی محلی قرار می‌گیرند.',
+      vault: 'فایل‌های بومی Obsidian با پسوند .md و .canvas و .base و ساختار همه پوشه‌های قابل‌مشاهده ذخیره می‌شوند؛ PDF، عکس، فیلم و پیوست‌های دیگر وارد آرشیو نمی‌شوند.',
       recovery: 'تمام نسخه‌های قابل دسترس File Recovery برای مسیر همین Vault، حتی متن‌های حذف‌شده و نسخه‌های مربوط به فایل‌های حذف‌شده، استخراج می‌شوند.',
       both: 'هر دو مجموعه، یعنی فایل‌های کنونی Vault و تاریخچه File Recovery، در یک آرشیو محلی ذخیره می‌شوند.',
       'recovery-incremental': 'فقط رکوردهای جدید یا تغییرکرده در همه Storeهای File Recovery آرشیو می‌شوند. دفتر ثبت محلی جداگانه و فقط پس از موفقیت خروجی به‌روزرسانی می‌شود؛ نسخه‌های قبلی پاک نمی‌شوند. حالت اول کل دیتابیس موجود را آرشیو می‌کند.',
@@ -11787,7 +11801,7 @@ class VaultSnapshotManager {
       },
     });
     const modes = [
-      ['vault', 'گرفتن Snapshot کامل Vault (فقط روی دستگاه)'],
+      ['vault', 'گرفتن Snapshot فایل‌های بومی Obsidian و پوشه‌ها (فقط روی دستگاه)'],
       ['recovery', 'استخراج نسخه‌های واقعی File Recovery (فقط روی دستگاه)'],
       ['both', 'خروجی مشترک Vault و File Recovery (فقط روی دستگاه)'],
     ];
@@ -11883,7 +11897,7 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('فهرست نسخه‌های File Recovery')
       .setDesc('بررسی تعداد نسخه‌های قابل انتساب به مسیر فعلی Vault؛ ممکن است API خصوصی Obsidian در نسخه‌های جدید تغییر کند.')
       .addButton(button => button.setButtonText('بررسی').onClick(() => this.inspect('recovery')));
-    new Setting(containerEl).setName('گرفتن Snapshot کامل فایل‌های Vault')
+    new Setting(containerEl).setName('گرفتن Snapshot یادداشت‌ها، کنواس‌ها و ساختار پوشه‌های Vault')
       .setDesc('فایل‌های Markdown، Canvas و پیوست‌ها به صورت بایت‌به‌بایت؛ پیکربندی مخفی .obsidian مستثناست.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('vault')));
     new Setting(containerEl).setName('تشخیص مسیر هفتۀ File Recovery')

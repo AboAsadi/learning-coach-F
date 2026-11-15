@@ -11,6 +11,8 @@ const S = require('../src/snapshot-core.cjs');
 function makeVault({ mutate = false, files = null } = {}) {
   const contents = new Map([
     ['School/شیمی.md', Buffer.from('سلام\r\n# اتم\n', 'utf8')],
+    ['Boards/roadmap.canvas', Buffer.from('{"nodes":[],"edges":[]}', 'utf8')],
+    ['Views/tasks.base', Buffer.from('filters:\n  and: []\n', 'utf8')],
     ['Assets/exam.pdf', Buffer.from([0, 255, 100, 0, 0, 77])],
     ['.obsidian/plugins/private.json', Buffer.from('SECRET')],
   ]);
@@ -18,7 +20,7 @@ function makeVault({ mutate = false, files = null } = {}) {
   let checks = 0;
   return {
     getFiles() { return allFiles; },
-    getAllFolders() { return [{path:'School'}, {path:'Assets'}, {path:'.obsidian'}]; },
+    getAllFolders() { return [{path:'School'}, {path:'Boards'}, {path:'Views'}, {path:'Assets'}, {path:'.obsidian'}]; },
     adapter: {
       basePath: '/home/demo/My Knowledge',
       async stat(p) {
@@ -67,8 +69,9 @@ const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 
 test('metadata inventory counts visible vault files and folders only', () => {
   assert.deepEqual(S.inspectVault(appWith()),{
-    files:2,folders:2,planned_bytes:Buffer.byteLength('سلام\r\n# اتم\n')+6,
-    scope:'obsidian_visible_files_excluding_hidden_dotpaths'});
+    files:3,folders:4,planned_bytes:Buffer.byteLength('سلام\r\n# اتم\n')+
+      Buffer.byteLength('{"nodes":[],"edges":[]}')+Buffer.byteLength('filters:\n  and: []\n'),
+    scope:'obsidian_native_md_canvas_base_and_visible_folders'});
 });
 test('rejects unsafe paths and path prefix collisions; windows and POSIX', () => {
   assert.equal(S.recoveryRelativePath('/vault/notebook.md','/vault'), 'notebook.md');
@@ -111,13 +114,13 @@ test('recovery non-serializable and invalid records are not silently dropped', a
     assert.deepEqual(await fs.readdir(dir),[]);
   } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
-test('vault bytes and File Recovery contents preserve CRLF, Unicode, PDF, duplicates and hashes', async () => {
+test('Vault archives contain native Obsidian text and canvas, excluding PDF bytes, with valid hashes', async () => {
   const dir=await tempDir();
   try {
     const app=appWith();
     const result=await S.captureLocal(app,'both',{directory:dir});
-    assert.equal(result.counts.files,2);
-    assert.equal(result.counts.folders,2);
+    assert.equal(result.counts.files,3);
+    assert.equal(result.counts.folders,4);
     assert.equal(result.counts.recovery_snapshots,3);
     assert.equal(result.counts.graph_edges,1);
     assert.equal(result.excluded_recovery_records,1);
@@ -127,8 +130,12 @@ test('vault bytes and File Recovery contents preserve CRLF, Unicode, PDF, duplic
     const md=rows.find(x=>x.type==='file'&&x.path.endsWith('شیمی.md'));
     assert.equal(Buffer.from(md.base64,'base64').toString('utf8'),'سلام\r\n# اتم\n');
     assert.equal(md.sha256,sha(Buffer.from(md.base64,'base64')));
-    const pdf=rows.find(x=>x.type==='file'&&x.path.endsWith('.pdf'));
-    assert.deepEqual([...Buffer.from(pdf.base64,'base64')],[0,255,100,0,0,77]);
+    const canvas=rows.find(x=>x.type==='file'&&x.path.endsWith('.canvas'));
+    const base=rows.find(x=>x.type==='file'&&x.path.endsWith('.base'));
+    assert.equal(Buffer.from(canvas.base64,'base64').toString('utf8'),'{"nodes":[],"edges":[]}');
+    assert.equal(Buffer.from(base.base64,'base64').toString('utf8'),'filters:\n  and: []\n');
+    assert.equal(rows.some(x=>x.type==='file'&&x.path.endsWith('.pdf')),false);
+    assert.ok(rows.some(x=>x.type==='folder'&&x.path==='Assets'),'attachment-only folders survive');
     assert.equal(rows.filter(x=>x.type==='file_recovery_snapshot').length,3);
     assert.equal(rows.find(x=>x.type==='file_recovery_snapshot').original.data,'سلام\r\nحتی متن حذف‌شده');
     assert.ok(rows.some(x=>x.type==='file_recovery_snapshot'&&x.relative_path==='removed.md'));
@@ -145,7 +152,7 @@ test('vault-only archive succeeds without File Recovery plugin', async () => {
     const app={vault:makeVault()};
     const result=await S.captureLocal(app,'vault',{directory:dir});
     assert.equal(result.counts.recovery_snapshots,0);
-    assert.equal(result.counts.files,2);
+    assert.equal(result.counts.files,3);
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
 });
 test('recovery-only export does not read any vault file contents', async () => {
@@ -168,11 +175,62 @@ test('file modified during export aborts and cleans temporary archive', async ()
 test('oversized file fails before creating any output', async () => {
   const dir=await tempDir();
   try {
-    const file={path:'huge.pdf',stat:{size:S.LIMITS.maxFileBytes+1}};
+    const file={path:'huge.md',stat:{size:S.LIMITS.maxFileBytes+1}};
     const vault=makeVault({files:[file]});
     await assert.rejects(()=>S.captureLocal({vault},'vault',{directory:dir}),/per_file_limit/);
     assert.deepEqual(await fs.readdir(dir),[]);
   } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+
+test('large binary attachments are neither read nor counted; native documents still capture', async () => {
+  const dir=await tempDir();
+  try {
+    const md=Buffer.byteLength('سلام\r\n# اتم\n');
+    const vault=makeVault({files:[
+      {path:'Assets/huge.pdf',stat:{size:S.LIMITS.maxFileBytes+1,mtime:100}},
+      {path:'School/شیمی.md',stat:{size:md,mtime:100}},
+    ]});
+    const original=vault.readBinary;
+    vault.readBinary=async file=>{
+      if(file.path.endsWith('.pdf')) throw new Error('PDF must never be read');
+      return original(file);
+    };
+    const result=await S.captureLocal({vault},'vault',{directory:dir});
+    const rows=await unpack(result.file);
+    assert.equal(result.counts.files,1);
+    assert.equal(rows.some(x=>x.type==='file'&&x.path.endsWith('.pdf')),false);
+    assert.ok(rows.some(x=>x.type==='folder'&&x.path==='Assets'));
+    const {verifySnapshotArchive}=await import('../tools/verify-snapshot.mjs');
+    assert.equal((await verifySnapshotArchive(result.file)).valid,true);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('scoped recovery ignores attachment history but preserves deleted native notes', async () => {
+  const dir=await tempDir();
+  try {
+    const rows=[...originalRecoveryRows,
+      {path:'/home/demo/My Knowledge/Assets/deleted.pdf',ts:1790000000014,data:'binary placeholder',id:5},
+      {path:'/home/demo/My Knowledge/Boards/deleted.canvas',ts:1790000000015,data:'{"nodes":[]}',id:6},
+    ];
+    const inspected=S.inspectRecoveryRows(rows,'/home/demo/My Knowledge');
+    assert.equal(inspected.stats.ignored_non_native_records,1);
+    assert.equal(inspected.stats.included,4);
+    const archive=await S.captureLocal(appWith(rows),'recovery',{directory:dir});
+    const output=await unpack(archive.file);
+    assert.equal(archive.counts.recovery_snapshots,4);
+    assert.equal(output.some(x=>x.type==='file_recovery_snapshot' && x.relative_path?.endsWith('.pdf')),false);
+    assert.equal(output.some(x=>x.type==='file_recovery_snapshot' && x.relative_path==='Boards/deleted.canvas'),true);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('native file extension predicate accepts Obsidian documents only', () => {
+  assert.equal(S.isObsidianNativePath('x.md'),true);
+  assert.equal(S.isObsidianNativePath('Board/one.CANVAS'),true);
+  assert.equal(S.isObsidianNativePath('Views/list.base'),true);
+  for (const path of ['assets/photo.png','film.mp4','manual.pdf','archive.zip','file.md.backup']) {
+    assert.equal(S.isObsidianNativePath(path),false);
+  }
 });
 
 test('relative File Recovery paths require proof that its DB belongs to this vault', async () => {

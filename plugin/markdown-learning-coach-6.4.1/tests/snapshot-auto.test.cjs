@@ -18,9 +18,11 @@ async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=fal
   const files=[{path:'notes/note.md',stat:{size:100,mtime:1000,ctime:500}}];
   const captures=[];
   const uploads=[];
+  const folders=['notes'];
   let counter=0;
   const core={
     stableFileList:()=>({files}),
+    stableFolders:()=>[...folders].sort(),
     readCoreRecovery:async()=>recovery?[{path:path.join(vault,'notes','note.md'),ts:1000,data:'safe sample'}]:Promise.reject(new Error('recovery_database_unavailable')),
     inspectRecoveryRows:(rows)=>({selected:rows.map(row=>({row})),stats:{unsupported:0,ambiguous_unscoped_relative_paths:0}}),
     perVaultRecoveryDatabaseConfirmed:async()=>false,
@@ -65,7 +67,7 @@ async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=fal
     },
     home:root,onStatus:s=>states.push(s),intervalMs:A.MIN_INTERVAL_MS});
   const cleanup=async()=>{agent.stop();await fs.rm(root,{recursive:true,force:true});};
-  return {app,agent,captures,uploads,states,files,enrollmentCalls,statusReports,cleanup,root};
+  return {app,agent,captures,uploads,states,files,folders,enrollmentCalls,statusReports,cleanup,root};
 }
 async function until(predicate,timeout=2000) {
   const start=Date.now();
@@ -103,6 +105,35 @@ test('team snapshot backup captures vault and scoped recovery automatically then
     assert.notEqual(f.agent.directory,f.app.vault.adapter.basePath);
   }finally{await f.cleanup();}
 });
+
+test('creating an empty folder triggers a new automatic Vault snapshot',async()=>{
+  const f=await fixture();
+  try {
+    await f.agent.start();
+    await until(()=>f.agent.state==='ok');
+    assert.deepEqual(f.captures,['vault','recovery']);
+    f.folders.push('notes/empty');
+    await f.agent.tick();
+    assert.deepEqual(f.captures,['vault','recovery','vault']);
+    assert.equal(f.uploads.length,3);
+  } finally {await f.cleanup();}
+});
+
+test('automatic fingerprint ignores attachment changes but tracks native documents',()=>{
+  const core=require('../src/snapshot-core.cjs');
+  const files=[
+    {path:'Notes/test.md',stat:{size:10,mtime:1}},
+    {path:'assets/film.mp4',stat:{size:900000000,mtime:1}},
+  ];
+  const folders=['Notes','assets'];
+  const app={vault:{getFiles:()=>files,getAllFolders:()=>folders.map(path=>({path}))}};
+  const initial=A.vaultFingerprint(core,app);
+  files[1].stat.mtime=999;
+  assert.equal(A.vaultFingerprint(core,app),initial);
+  files[0].stat.mtime=2;
+  assert.notEqual(A.vaultFingerprint(core,app),initial);
+});
+
 test('unavailable File Recovery does not block unattended Vault backup',async()=>{
   const f=await fixture({recovery:false});
   try{
