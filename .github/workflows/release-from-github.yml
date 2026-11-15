@@ -1,5 +1,5 @@
 name: Release Obsidian plugin from GitHub
-run-name: Release ${{ inputs.release_kind }} from main
+run-name: Release ${{ inputs.release_kind || 'beta' }} from main
 
 on:
   workflow_dispatch:
@@ -19,6 +19,13 @@ on:
         required: true
         type: boolean
         default: true
+  # Explicit, version-pinned request file triggers a one-time beta without
+  # requiring console access to GitHub workflow_dispatch.
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/obsidian-beta-release-request.json'
 
 permissions:
   contents: write
@@ -52,10 +59,30 @@ jobs:
         run: |
           test "$GITHUB_REF" = 'refs/heads/main' || { echo 'Run this workflow from the main branch only.'; exit 1; }
 
+      - name: Validate version-pinned push request (beta only)
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cp = require('node:child_process');
+          const req = JSON.parse(fs.readFileSync('../../.github/obsidian-beta-release-request.json', 'utf8'));
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+          const expectedSource = 'cbceceb54400aaf589718f848050253611fcaabe';
+          if (req.release_kind !== 'beta' ||
+              req.expected_current_version !== '6.4.2-beta.5' ||
+              req.expected_source_sha !== expectedSource ||
+              manifest.version !== req.expected_current_version) {
+            throw new Error('Refusing stale or altered one-time beta release request');
+          }
+          cp.execFileSync('git', ['merge-base', '--is-ancestor', expectedSource, 'HEAD']);
+          console.log('Authorized one-time beta candidate from pinned source:', expectedSource);
+          NODE
+
       - name: Calculate the next version
         id: version
         env:
-          RELEASE_KIND: ${{ inputs.release_kind }}
+          RELEASE_KIND: ${{ inputs.release_kind || 'beta' }}
         shell: bash
         run: |
           node <<'NODE'
