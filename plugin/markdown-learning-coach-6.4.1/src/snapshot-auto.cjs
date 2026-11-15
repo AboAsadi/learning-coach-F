@@ -27,6 +27,10 @@ function privateDirectory(appId, home=os.homedir()) {
 function vaultFingerprint(core, app) {
   const { files } = core.stableFileList(app.vault);
   const sha = crypto.createHash('sha256');
+  // Empty-folder creation, deletion and rename must also create a new snapshot.
+  // The native file list already excludes PDFs, images and other attachments.
+  const folders = typeof core.stableFolders === 'function' ? core.stableFolders(app.vault) : [];
+  for (const folder of folders) sha.update(JSON.stringify(['folder', folder]) + '\n');
   for (const file of files) {
     const stat = file.stat || {};
     if (!Number.isFinite(stat.mtime) || !Number.isFinite(stat.size))
