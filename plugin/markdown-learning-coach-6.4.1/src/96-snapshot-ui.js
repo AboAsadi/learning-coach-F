@@ -10,7 +10,7 @@ class VaultSnapshotConsentModal extends Modal {
     const root = this.contentEl;
     this.titleEl.setText('خروجی محلی نسخه‌های Vault و File Recovery');
     const descriptions = {
-      vault: 'همه فایل‌های قابل مشاهده در Vault، شامل متن، PDF و تصویر با بایت اصلی و تاریخ‌های فایل در خروجی محلی قرار می‌گیرند.',
+      vault: 'فایل‌های بومی Obsidian با پسوند .md و .canvas و .base و ساختار همه پوشه‌های قابل‌مشاهده ذخیره می‌شوند؛ PDF، عکس، فیلم و پیوست‌های دیگر وارد آرشیو نمی‌شوند.',
       recovery: 'تمام نسخه‌های قابل دسترس File Recovery برای مسیر همین Vault، حتی متن‌های حذف‌شده و نسخه‌های مربوط به فایل‌های حذف‌شده، استخراج می‌شوند.',
       both: 'هر دو مجموعه، یعنی فایل‌های کنونی Vault و تاریخچه File Recovery، در یک آرشیو محلی ذخیره می‌شوند.',
       'recovery-incremental': 'فقط رکوردهای جدید یا تغییرکرده در همه Storeهای File Recovery آرشیو می‌شوند. دفتر ثبت محلی جداگانه و فقط پس از موفقیت خروجی به‌روزرسانی می‌شود؛ نسخه‌های قبلی پاک نمی‌شوند. حالت اول کل دیتابیس موجود را آرشیو می‌کند.',
@@ -100,7 +100,7 @@ class VaultSnapshotManager {
       },
     });
     const modes = [
-      ['vault', 'گرفتن Snapshot کامل Vault (فقط روی دستگاه)'],
+      ['vault', 'گرفتن Snapshot فایل‌های بومی Obsidian و پوشه‌ها (فقط روی دستگاه)'],
       ['recovery', 'استخراج نسخه‌های واقعی File Recovery (فقط روی دستگاه)'],
       ['both', 'خروجی مشترک Vault و File Recovery (فقط روی دستگاه)'],
     ];
@@ -196,7 +196,7 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('فهرست نسخه‌های File Recovery')
       .setDesc('بررسی تعداد نسخه‌های قابل انتساب به مسیر فعلی Vault؛ ممکن است API خصوصی Obsidian در نسخه‌های جدید تغییر کند.')
       .addButton(button => button.setButtonText('بررسی').onClick(() => this.inspect('recovery')));
-    new Setting(containerEl).setName('گرفتن Snapshot کامل فایل‌های Vault')
+    new Setting(containerEl).setName('گرفتن Snapshot یادداشت‌ها، کنواس‌ها و ساختار پوشه‌های Vault')
       .setDesc('فایل‌های Markdown، Canvas و پیوست‌ها به صورت بایت‌به‌بایت؛ پیکربندی مخفی .obsidian مستثناست.')
       .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('vault')));
     new Setting(containerEl).setName('تشخیص مسیر هفتۀ File Recovery')
