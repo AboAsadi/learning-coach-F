@@ -11027,6 +11027,7 @@ class TeamSnapshotAutoSync {
     this.ackedNames=new Set();
     this.retryAfter=new Map();
     this.localQuotaPaused=false;
+    this.lastVaultError=null;
     this.lastError=null;
     this.lastUploadedAt=null;
     this.state='inactive';
@@ -11075,13 +11076,21 @@ class TeamSnapshotAutoSync {
     this.localQuotaPaused=false;
     // A full Vault archive is produced when the Vault opens (and on explicit
     // manual request), never on the one-minute Recovery timer.
+    this.lastVaultError=null;
     if (vaultNow || this.vaultInitialCapturePending) {
-      const currentVault=vaultFingerprint(this.core,this.app);
-      if (currentVault !== this.vaultLast) {
-        await this.core.captureLocal(this.app,'vault',{directory:this.directory});
-        this.vaultLast=currentVault;
+      try {
+        const currentVault=vaultFingerprint(this.core,this.app);
+        if (currentVault !== this.vaultLast) {
+          await this.core.captureLocal(this.app,'vault',{directory:this.directory});
+          this.vaultLast=currentVault;
+        }
+        this.vaultInitialCapturePending=false;
+      } catch (error) {
+        // A failed current-Vault capture must not block Recovery deltas or
+        // retrying already queued uploads. Retry the Vault on a later tick.
+        this.vaultInitialCapturePending=true;
+        this.lastVaultError=String(error?.message || error).slice(0,240);
       }
-      this.vaultInitialCapturePending=false;
     }
     // File Recovery may not yet be ready after startup. Vault capture is independent.
     this.lastRecoveryError=null;
@@ -11218,7 +11227,8 @@ class TeamSnapshotAutoSync {
       try { await this.uploadPending(); }
       catch (error) { uploadError=error; }
       await this.pruneConfirmedArchives();
-      if (uploadError) this.status('retry_pending',uploadError);
+      if (uploadError || this.lastVaultError)
+        this.status('retry_pending',uploadError || new Error('vault_capture_pending:'+this.lastVaultError));
       else if (this.localQuotaPaused) this.status('local_quota_paused',new Error('Private 2GiB archive cap reached; confirmed uploads continue, pending files retained.'));
       else this.status(this.lastRecoveryError ? 'partial_recovery_unavailable' : 'ok');
     } catch (error) {
