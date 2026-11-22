@@ -17,7 +17,7 @@ function indexLocation(directory, appId, { scoped = false } = {}) {
 }
 async function readIndex(filename, appId, { scoped = false } = {}) {
   const archiveName = scoped
-    ? /^learning-coach-recovery-[A-Za-z0-9-]+\.jsonl\.gz$/
+    ? /^learning-coach-scoped-recovery-[A-Za-z0-9-]+\.jsonl\.gz$/
     : /^learning-coach-recovery-incremental-[A-Za-z0-9-]+\.jsonl\.gz$/;
   let raw;
   try { raw = await fs.readFile(filename, 'utf8'); }
