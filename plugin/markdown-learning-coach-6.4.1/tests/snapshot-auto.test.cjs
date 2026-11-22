@@ -20,15 +20,21 @@ async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=fal
   const uploads=[];
   const folders=['notes'];
   let counter=0;
+  let recoveryArchived=false;
   const core={
     stableFileList:()=>({files}),
     stableFolders:()=>[...folders].sort(),
     readCoreRecovery:async()=>recovery?[{path:path.join(vault,'notes','note.md'),ts:1000,data:'safe sample'}]:Promise.reject(new Error('recovery_database_unavailable')),
     inspectRecoveryRows:(rows)=>({selected:rows.map(row=>({row})),stats:{unsupported:0,ambiguous_unscoped_relative_paths:0}}),
     perVaultRecoveryDatabaseConfirmed:async()=>false,
-    captureLocal:async (_app,mode,{directory})=>{
+    captureLocal:async (_app,mode,{directory,incremental=false})=>{
+      if (mode==='recovery' && incremental) {
+        if (!recovery) throw new Error('recovery_database_unavailable');
+        if (recoveryArchived) return {mode,file:null,already_captured:true};
+        recoveryArchived=true;
+      }
       captures.push(mode);
-      const name='learning-coach-'+mode+'-1970-01-01T00-00-00-'+String(++counter).padStart(12,'0')+'.jsonl.gz';
+      const name='learning-coach-'+(mode==='recovery'&&incremental?'scoped-recovery':mode)+'-1970-01-01T00-00-00-'+String(++counter).padStart(12,'0')+'.jsonl.gz';
       await fs.writeFile(path.join(directory,name),Buffer.from('synthetic'));
       return {file:path.join(directory,name),mode};
     },
@@ -98,9 +104,13 @@ test('team snapshot backup captures vault and scoped recovery automatically then
     assert.equal(f.captures.length,2);
     assert.equal(f.uploads.length,2);
     f.files[0].stat.mtime=2000;
-    await f.agent.tick();
+    await f.agent.tick(); // periodic Recovery tick never takes a full Vault
+    assert.deepEqual(f.captures,['vault','recovery']);
+    await f.agent.tick({vaultNow:true}); // explicit user action
     assert.deepEqual(f.captures,['vault','recovery','vault']);
     assert.equal(f.uploads.length,3);
+    const vaults=(await fs.readdir(f.agent.directory)).filter(x=>x.startsWith('learning-coach-vault-'));
+    assert.equal(vaults.length,1,'superseded local Vault removed only after receipt');
     assert.equal((await fs.stat(f.agent.directory)).isDirectory(),true);
     assert.notEqual(f.agent.directory,f.app.vault.adapter.basePath);
   }finally{await f.cleanup();}
@@ -114,6 +124,8 @@ test('creating an empty folder triggers a new automatic Vault snapshot',async()=
     assert.deepEqual(f.captures,['vault','recovery']);
     f.folders.push('notes/empty');
     await f.agent.tick();
+    assert.deepEqual(f.captures,['vault','recovery'],'periodic check never takes a second Vault');
+    await f.agent.tick({vaultNow:true});
     assert.deepEqual(f.captures,['vault','recovery','vault']);
     assert.equal(f.uploads.length,3);
   } finally {await f.cleanup();}
@@ -163,14 +175,17 @@ test('30-day local retention removes only server-confirmed archives',async()=>{
     const dir=f.agent.directory;
     const files=(await fs.readdir(dir)).filter(x=>x.endsWith('.jsonl.gz'));
     assert.equal(files.length,2);
+    const vault=files.find(x=>x.startsWith('learning-coach-vault-'));
+    const recovery=files.find(x=>x.startsWith('learning-coach-scoped-recovery-'));
+    assert.ok(vault && recovery);
     const old=(Date.now()-A.LOCAL_RETENTION_MS-60_000)/1000;
-    await fs.utimes(path.join(dir,files[0]),old,old);
+    await fs.utimes(path.join(dir,vault),old,old);
+    await fs.utimes(path.join(dir,recovery),old,old);
     const removed=await f.agent.pruneConfirmedArchives();
     assert.equal(removed,1);
     assert.equal(f.uploads.length,3,'remote copy must be confirmed again before pruning');
     const kept=(await fs.readdir(dir)).filter(x=>x.endsWith('.jsonl.gz'));
-    assert.equal(kept.length,1);
-    assert.ok(!kept.includes(files[0]));
+    assert.deepEqual(kept,[recovery],'scoped Recovery batches remain locally for dedupe');
   }finally{await f.cleanup();}
 });
 
