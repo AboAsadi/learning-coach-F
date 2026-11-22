@@ -11,7 +11,7 @@ const https = require('node:https');
 const zlib = require('node:zlib');
 
 const RECEIPT_SCHEMA = 'learning-coach-snapshot-upload-receipts-v1';
-const ARCHIVE_RE = /^learning-coach-(vault|both|recovery|recovery-all|recovery-incremental)-[A-Za-z0-9-]+\.jsonl\.gz$/;
+const ARCHIVE_RE = /^learning-coach-(vault|both|recovery|recovery-all|recovery-incremental|scoped-recovery)-[A-Za-z0-9-]+\.jsonl\.gz$/;
 const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 16 * 1024;
 const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
