@@ -95,13 +95,15 @@ function requestJson(url, method, token, headers={}, bodyStream=null, timeout=60
 }
 function retryable(error) { return !(error && error.permanent); }
 function permanent(message) {const e=new Error(message); e.permanent=true;return e;}
-async function uploadArchive({endpoint, token, filename, appId, directory, timeout=120000, attempts=3}) {
+async function uploadArchive({endpoint, token, filename, appId, directory, timeout=120000, attempts=3, latestVault=false}) {
   const url=validateEndpoint(endpoint);
   requireToken(token);
   if (!Number.isInteger(attempts) || attempts<1 || attempts>5) throw new Error('invalid_attempts');
   const folder=directory || path.join(os.homedir(),'Downloads');
   if (path.resolve(filename)!==path.join(path.resolve(folder),path.basename(filename)) || !ARCHIVE_RE.test(path.basename(filename)))
     throw new Error('archive_must_be_in_downloads');
+  if (latestVault && !path.basename(filename).startsWith('learning-coach-vault-'))
+    throw new Error('latest_policy_requires_vault_archive');
   const stat=await fsp.lstat(filename);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size<=0 || stat.size>MAX_UPLOAD_BYTES) throw new Error('invalid_archive_file');
   const h=await fileDigest(filename);
@@ -121,7 +123,9 @@ async function uploadArchive({endpoint, token, filename, appId, directory, timeo
     try {
       result=await requestJson(url,'POST',token,{ 'Content-Type':'application/gzip',
         'Content-Length':String(stat.size), 'X-Archive-SHA256':h,
-        'Idempotency-Key':h },fs.createReadStream(filename),timeout);
+        'Idempotency-Key':h,
+        ...(latestVault ? {'X-Archive-Policy':'vault-latest-v1'} : {})
+      },fs.createReadStream(filename),timeout);
       if (result.status===401 || result.status===403 || result.status===404 || result.status===413 || result.status===422)
         throw permanent('snapshot_upload_rejected_http_'+result.status);
       if (result.status===409) throw permanent('snapshot_hash_conflict');
