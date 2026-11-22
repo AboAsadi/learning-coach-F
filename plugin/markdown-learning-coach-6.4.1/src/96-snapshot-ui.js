@@ -254,7 +254,7 @@ class VaultSnapshotManager {
         button.setButtonText('در حال همگام‌سازی...');
         new Notice('بررسی تغییرات Vault و صف Snapshot آغاز شد...',5000);
         try {
-          await this.autoBackup.tick();
+          await this.autoBackup.tick({vaultNow:true});
           refreshStatusLine();
           const latest=this.autoState || {};
           const label=names[latest.state] || latest.state || 'نامشخص';
