@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/scoped-bundle-commit.yml
       - plugin/markdown-learning-coach-6.4.1/src/**
+      - plugin/markdown-learning-coach-6.4.1/tests/**
 
 permissions:
   contents: write
