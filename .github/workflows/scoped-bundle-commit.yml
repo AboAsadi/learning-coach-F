@@ -5,6 +5,7 @@ on:
       - feature/startup-vault-scoped-incremental-recovery
     paths:
       - .github/workflows/scoped-bundle-commit.yml
+      - plugin/markdown-learning-coach-6.4.1/src/**
 
 permissions:
   contents: write
