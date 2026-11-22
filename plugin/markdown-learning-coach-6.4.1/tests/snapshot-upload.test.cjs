@@ -93,3 +93,20 @@ test('local archive discovery excludes hidden, symlink and unrelated files',asyn
     assert.equal(list.length,1);assert.equal(list[0].filename,good);
   }finally{await fs.rm(dir,{force:true,recursive:true});}
 });
+
+
+test('latest-only Vault upload fails closed when legacy receiver ignores policy',async()=>{
+  const r=await rig();
+  const dir=path.join(r.root,'Downloads');
+  await fs.mkdir(dir);
+  try {
+    const filename=await fakeArchive(dir);
+    await assert.rejects(()=>U.uploadArchive({
+      endpoint:r.endpoint,token:TOKEN,filename,appId:'vault-A',directory:dir,
+      latestVault:true,attempts:1
+    }),/latest_policy_not_supported/);
+    const ledger=await U.readReceipts(U.receiptFile(dir,'vault-A'),'vault-A');
+    assert.equal(ledger.receipts.length,0,'no false receipt for outdated server');
+    assert.equal((await fs.stat(filename)).isFile(),true,'local copy survives');
+  } finally {await r.close();}
+});
