@@ -480,7 +480,7 @@ async function captureLocal(app, mode, options = {}) {
   const directory = options.directory || path.join(os.homedir(), 'Downloads');
   const stat = await fsPromises.stat(directory).catch(() => null);
   if (!stat?.isDirectory()) throw new Error('export_directory_missing');
-  const filename = 'learning-coach-' + mode + '-' + new Date().toISOString().replace(/[:.]/g, '-') +
+  const filename = 'learning-coach-' + (scopedIncremental ? 'scoped-recovery' : mode) + '-' + new Date().toISOString().replace(/[:.]/g, '-') +
     '-' + crypto.randomBytes(6).toString('hex') + '.jsonl.gz';
   const output = path.join(directory, filename);
   const temp = output + '.partial';
