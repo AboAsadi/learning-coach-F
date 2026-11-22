@@ -11869,6 +11869,13 @@ class VaultSnapshotManager {
           (state.lastUploadedAt ? ' | آخرین رسید: ' + state.lastUploadedAt : ''),16000);
       },
     });
+    // The settings page stays uncluttered. Keep manual retry available
+    // from Obsidian's Command Palette instead of rendering a settings button.
+    this.plugin.addCommand({
+      id:'team-autobackup-sync-now',
+      name:'همگام‌سازی اکنون (Vault و Recovery)',
+      callback:()=>void this.syncNow(),
+    });
     const modes = [
       ['vault', 'گرفتن Snapshot فایل‌های بومی Obsidian و پوشه‌ها (فقط روی دستگاه)'],
       ['recovery', 'استخراج نسخه‌های واقعی File Recovery (فقط روی دستگاه)'],
@@ -11882,6 +11889,39 @@ class VaultSnapshotManager {
     for (const [mode, name] of modes) {
       this.plugin.addCommand({ id: 'capture-local-' + mode, name,
         callback: () => this.confirm(mode) });
+    }
+  }
+  async syncNow() {
+    if (!this.autoBackup.running) {
+      new Notice('پشتیبان‌گیری خودکار آماده نیست. وضعیت را با دستور «وضعیت مشترک Telemetry و Snapshot» بررسی کن.', 8000);
+      return;
+    }
+    if (this.autoBackup.busy) {
+      new Notice('پشتیبان‌گیری یا ارسال قبلاً در حال اجراست؛ پس از پایان دوباره وضعیت را بررسی کن.', 7000);
+      return;
+    }
+    new Notice('بررسی تغییرات Vault و صف Snapshot آغاز شد...', 5000);
+    try {
+      await this.autoBackup.tick({vaultNow:true});
+      const latest=this.autoState || {};
+      const names={
+        starting:'در حال راه‌اندازی',
+        ok:'ثبت و ارسال خودکار فعال است',
+        partial_recovery_unavailable:'Vault فعال است اما File Recovery در دسترس نیست',
+        retry_pending:'ارسال یا آرشیوگیری ناموفق است؛ دوباره تلاش می‌شود',
+        local_quota_paused:'فضای صف محلی به سقف رسیده است',
+        local_storage_error:'پوشهٔ پشتیبان محلی در دسترس نیست',
+        stopped:'متوقف',
+      };
+      const label=names[latest.state] || latest.state || 'نامشخص';
+      const receipt=latest.lastUploadedAt
+        ? ' | آخرین رسید تأییدشده: '+latest.lastUploadedAt
+        : ' | هنوز رسید آپلود ثبت نشده است';
+      // An OK cycle may have found no new data. Never imply fresh upload.
+      new Notice('نتیجه بررسی Snapshot: '+label+receipt, 12000);
+    } catch (error) {
+      console.error('[Vault Snapshot] Manual sync failed:',error);
+      new Notice('اجرای دستی Snapshot با خطا مواجه شد. از دستور «وضعیت مشترک Telemetry و Snapshot» خطا را بررسی کن.',10000);
     }
   }
   confirm(mode) {
@@ -11957,92 +11997,11 @@ class VaultSnapshotManager {
 
 
 
-  renderSettings(containerEl) {
-    containerEl.createEl('h3', { text: 'Snapshot محلی Vault و File Recovery (آزمایشی)' });
-    containerEl.createEl('p', { text: 'تمام عملیات این بخش دستی و فقط‌خواندنی هستند. خروجی پس از تأیید جداگانه، فقط در Downloads ذخیره می‌شود و به سامانه پژوهشی ارسال نمی‌شود.' });
-    new Setting(containerEl).setName('فهرست فایل‌های Vault')
-      .setDesc('فقط شمارش فایل‌ها، پوشه‌ها و اندازه؛ بدون خواندن محتوا.')
-      .addButton(button => button.setButtonText('بررسی').onClick(() => this.inspect('vault')));
-    new Setting(containerEl).setName('فهرست نسخه‌های File Recovery')
-      .setDesc('بررسی تعداد نسخه‌های قابل انتساب به مسیر فعلی Vault؛ ممکن است API خصوصی Obsidian در نسخه‌های جدید تغییر کند.')
-      .addButton(button => button.setButtonText('بررسی').onClick(() => this.inspect('recovery')));
-    new Setting(containerEl).setName('گرفتن Snapshot یادداشت‌ها، کنواس‌ها و ساختار پوشه‌های Vault')
-      .setDesc('فایل‌های Markdown، Canvas و پیوست‌ها به صورت بایت‌به‌بایت؛ پیکربندی مخفی .obsidian مستثناست.')
-      .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('vault')));
-    new Setting(containerEl).setName('تشخیص مسیر هفتۀ File Recovery')
-      .setDesc('نمایش مسیر اصلی و دلیل قرارنگرفتن رکوردها در Vault فعلی، فقط روی همین دستگاه. هیچ فایل خروجی ساخته نمی‌شود.')
-      .addButton(button => button.setButtonText('نمایش مسیرها').onClick(() => this.diagnoseRecovery()));
-    new Setting(containerEl).setName('استخراج کامل File Recovery موجود')
-      .setDesc('تمام رکوردهای قابل انتساب به مسیر فعلی Vault، حتی مربوط به یادداشت‌های حذف‌شده، با زمان و متن اصلی.')
-      .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('recovery')));
-    new Setting(containerEl).setName('آرشیو افزایشی File Recovery (بدون بازجمع‌آوری)')
-      .setDesc('تمام Storeها را فقط‌خواندنی بررسی و فقط رکوردهای جدید/تغییرکرده را ذخیره می‌کند. شناسه‌های SHA-256 در دفتر ثبت محلی کنار خروجی‌ها نگهداری می‌شوند؛ داده به سرور ارسال نمی‌شود.')
-      .addButton(button => button.setButtonText('جمع‌آوری افزایشی').onClick(() => this.confirm('recovery-incremental')));
-    containerEl.createEl('p',{text:'پشتیبان‌گیری خودکار تیمی: نسخهٔ کامل Vault در شروع بازشدن آن گرفته می‌شود و با «همگام‌سازی اکنون» دوباره قابل ارسال است؛ هر ۶۰ ثانیه فقط رکوردهای تازهٔ File Recovery همان Vault بررسی می‌شوند و صف ارسال مجدداً تلاش می‌کند. این افزونه تنظیمات Core File Recovery آبسیدین را تغییر نمی‌دهد.'});
-    new Setting(containerEl).setName('آرشیو خام کامل دیتابیس File Recovery دستگاه (تمام Storeها)')
-      .setDesc('شامل تمام Storeها و کلیدهای اصلی IndexedDB، ساختار و نسخه دیتابیس، تنظیمات در صورت دسترس و همه متن‌های قابل بازیابی؛ ممکن است داده دیگر Vaultها نیز در آن باشد. فقط خروجی محلی.')
-      .addButton(button => button.setButtonText('بازبینی و خروجی کل دستگاه').onClick(() => this.confirm('recovery-all')));
-    new Setting(containerEl).setName('آرشیو ترکیبی Vault + File Recovery')
-      .setDesc('یک فایل فشرده شامل هر دو منبع، با هش‌گذاری و وضعیت قابل‌بررسی.')
-      .addButton(button => button.setButtonText('بازبینی و خروجی').onClick(() => this.confirm('both')));
-    containerEl.createEl('h3',{text:'پشتیبان‌گیری خودکار تیمی'});
-    const state=this.autoState || {};
-    const names={
-      inactive:'آماده‌سازی نشده',starting:'در حال راه‌اندازی',
-      enrollment_retry:'ثبت‌نام خودکار دستگاه هنوز انجام نشده؛ پس از اتصال دوباره تلاش می‌شود',
-      local_storage_error:'پوشه پشتیبان محلی در دسترس نیست',
-      ok:'ثبت و ارسال خودکار فعال است',
-      partial_recovery_unavailable:'Vault فعال است اما File Recovery در این نسخه/دستگاه قابل خواندن نیست',
-      retry_pending:'ارسال یا آرشیوگیری ناموفق است؛ داده‌های محلی نگهداری می‌شوند و دوباره تلاش می‌شود',
-      local_quota_paused:'فضای صف محلی به سقف امن رسید؛ ثبت جدید متوقف است ولی ارسال آرشیوهای قبلی ادامه دارد',
-      stopped:'متوقف',
-    };
-    const statusLine=containerEl.createEl('p');
-    const refreshStatusLine=()=>{
-      const latest=this.autoState || {};
-      statusLine.setText((names[latest.state] || latest.state || 'نامشخص') +
-        (latest.lastUploadedAt ? ' | آخرین رسید: '+latest.lastUploadedAt : '') +
-        (latest.lastError ? ' | خطا: '+latest.lastError : ''));
-    };
-    refreshStatusLine();
-    containerEl.createEl('p',{text:'Telemetry و Snapshot از یک شناسه دستگاه و یک client_id مشترک استفاده می‌کنند. سرورها دو توکن مستقل و دو مسیر پردازش جدا دارند. هیچ URL یا توکنی وارد نمی‌شود. صف آرشیو خارج از Vault نگهداری می‌شود.'});
-    new Setting(containerEl).setName('تلاش مجدد فوری')
-      .setDesc('نسخهٔ فعلی Vault را در صورت تغییر ثبت و صف Recovery را دوباره ارسال می‌کند؛ نیازی به انتخاب فایل ندارد.')
-      .addButton(button=>button.setButtonText('همگام‌سازی اکنون').onClick(async ()=>{
-        // The underlying tick silently returns when stopped or busy. Give the
-        // operator explicit feedback instead of implying a sync was performed.
-        if (!this.autoBackup.running) {
-          refreshStatusLine();
-          new Notice('پشتیبان‌گیری خودکار آماده نیست. وضعیت را در همین بخش یا از دستور «وضعیت مشترک Telemetry و Snapshot» بررسی کن.',8000);
-          return;
-        }
-        if (this.autoBackup.busy) {
-          new Notice('پشتیبان‌گیری یا ارسال قبلاً در حال اجراست؛ پس از پایان دوباره وضعیت را بررسی کن.',7000);
-          return;
-        }
-        button.setDisabled(true);
-        button.setButtonText('در حال همگام‌سازی...');
-        new Notice('بررسی تغییرات Vault و صف Snapshot آغاز شد...',5000);
-        try {
-          await this.autoBackup.tick({vaultNow:true});
-          refreshStatusLine();
-          const latest=this.autoState || {};
-          const label=names[latest.state] || latest.state || 'نامشخص';
-          const receipt=latest.lastUploadedAt
-            ? ' | آخرین رسید تأییدشده: '+latest.lastUploadedAt
-            : ' | هنوز رسید آپلود ثبت نشده است';
-          // "ok" includes the no-change path; never claim an archive uploaded.
-          new Notice('نتیجه بررسی Snapshot: '+label+receipt,12000);
-        } catch (error) {
-          console.error('[Vault Snapshot] Manual sync failed:',error);
-          refreshStatusLine();
-          new Notice('اجرای دستی Snapshot با خطا مواجه شد. وضعیت و خطای درج‌شده در همین بخش را بررسی کن.',10000);
-        } finally {
-          button.setButtonText('همگام‌سازی اکنون');
-          button.setDisabled(false);
-        }
-      }));
-    containerEl.createEl('p', { text: 'محدودیت: فقط فایل‌های قابل رؤیت در Vault API و نسخه‌هایی که File Recovery هنوز در این دستگاه نگه داشته است. این خروجی، بکاپ همه تنظیمات مخفی یا تاریخچه حذف‌شده Obsidian نیست.' });
+  // Settings intentionally stays clean. Local forensic tools and manual
+  // sync are still available via Command Palette; automated backup remains
+  // active through startAutomatic() and the LC Backup status bar.
+  renderSettings(_containerEl) {
+    // No Snapshot settings panels.
   }
 }
 // ---- 99-export.js ----
