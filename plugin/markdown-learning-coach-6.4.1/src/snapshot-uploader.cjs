@@ -109,7 +109,7 @@ async function uploadArchive({endpoint, token, filename, appId, directory, timeo
   const h=await fileDigest(filename);
   const ledgerName=receiptFile(folder,appId);
   const ledger=await readReceipts(ledgerName,appId);
-  if (ledger.receipts.some(r=>r.sha256===h && r.endpoint===url.origin+url.pathname && r.bytes===stat.size)) {
+  if (!latestVault && ledger.receipts.some(r=>r.sha256===h && r.endpoint===url.origin+url.pathname && r.bytes===stat.size)) {
     // A local receipt is not authoritative forever: confirm the remote archive still exists.
     const check=new URL('/v1/snapshots/'+h,url.origin);
     const remote=await requestJson(check,'GET',token,{},null,timeout);
@@ -130,6 +130,8 @@ async function uploadArchive({endpoint, token, filename, appId, directory, timeo
         throw permanent('snapshot_upload_rejected_http_'+result.status);
       if (result.status===409) throw permanent('snapshot_hash_conflict');
       if (![200,201].includes(result.status)) throw new Error('snapshot_server_http_'+result.status);
+      if (latestVault && result.data?.latest_vault !== true)
+        throw permanent('snapshot_server_latest_policy_not_supported');
       if (result.data?.stored!==true || result.data?.sha256!==h || result.data?.bytes!==stat.size)
         throw new Error('snapshot_ack_mismatch');
       // Verify local file did not change while being streamed.
