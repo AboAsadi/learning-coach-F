@@ -11,20 +11,24 @@ const MAX_TRACKED = 2000000;
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 const safeID = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
 
-function indexLocation(directory, appId) {
+function indexLocation(directory, appId, { scoped = false } = {}) {
   if (typeof appId !== 'string' || !appId || appId.length > 512) throw new Error('missing_stable_vault_app_id');
-  return path.join(directory, '.learning-coach-recovery-index-' + sha256(appId).slice(0,20) + '.json');
+  return path.join(directory, (scoped ? '.learning-coach-scoped-recovery-index-' : '.learning-coach-recovery-index-') + sha256(appId).slice(0,20) + '.json');
 }
-async function readIndex(filename, appId) {
+async function readIndex(filename, appId, { scoped = false } = {}) {
+  const archiveName = scoped
+    ? /^learning-coach-recovery-[A-Za-z0-9-]+\.jsonl\.gz$/
+    : /^learning-coach-recovery-incremental-[A-Za-z0-9-]+\.jsonl\.gz$/;
   let raw;
   try { raw = await fs.readFile(filename, 'utf8'); }
   catch (error) {
     if (error.code === 'ENOENT') {
       // Lost index must never silently cause duplicate collection of earlier batches.
       const orphaned = (await fs.readdir(path.dirname(filename))).some(name =>
-        /^learning-coach-recovery-incremental-.*\.jsonl\.gz$/.test(name));
+        archiveName.test(name));
       if (orphaned) throw new Error('incremental_index_missing_but_archives_exist_refusing_reset');
-      return { schema: SCHEMA, app_id_hash: sha256(appId), ids: [], archives: [] };
+      return { schema: SCHEMA, app_id_hash: sha256(appId),
+        ...(scoped ? {scope:'current_vault_native_recovery'} : {}), ids: [], archives: [] };
     }
     throw error;
   }
@@ -32,11 +36,12 @@ async function readIndex(filename, appId) {
   let value;
   try { value = JSON.parse(raw); } catch { throw new Error('incremental_index_corrupt_refusing_reset'); }
   if (!value || value.schema !== SCHEMA || value.app_id_hash !== sha256(appId) ||
+      (scoped && value.scope !== 'current_vault_native_recovery') ||
       !Array.isArray(value.ids) || !Array.isArray(value.archives) || value.ids.length > MAX_TRACKED ||
       !value.ids.every(safeID) || new Set(value.ids).size !== value.ids.length)
     throw new Error('incremental_index_incompatible_refusing_reset');
   if (value.archives.length > MAX_TRACKED || !value.archives.every(a =>
-      a && typeof a.file_name === 'string' && /^learning-coach-recovery-incremental-.*\.jsonl\.gz$/.test(a.file_name) &&
+      a && typeof a.file_name === 'string' && archiveName.test(a.file_name) &&
       a.file_name === path.basename(a.file_name) && safeID(a.sha256) &&
       Number.isSafeInteger(a.bytes) && a.bytes >= 0 && Number.isSafeInteger(a.added) && a.added > 0))
     throw new Error('incremental_index_archives_invalid');
