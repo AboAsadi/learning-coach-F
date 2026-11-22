@@ -10358,20 +10358,24 @@ const MAX_TRACKED = 2000000;
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 const safeID = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
 
-function indexLocation(directory, appId) {
+function indexLocation(directory, appId, { scoped = false } = {}) {
   if (typeof appId !== 'string' || !appId || appId.length > 512) throw new Error('missing_stable_vault_app_id');
-  return path.join(directory, '.learning-coach-recovery-index-' + sha256(appId).slice(0,20) + '.json');
+  return path.join(directory, (scoped ? '.learning-coach-scoped-recovery-index-' : '.learning-coach-recovery-index-') + sha256(appId).slice(0,20) + '.json');
 }
-async function readIndex(filename, appId) {
+async function readIndex(filename, appId, { scoped = false } = {}) {
+  const archiveName = scoped
+    ? /^learning-coach-scoped-recovery-[A-Za-z0-9-]+\.jsonl\.gz$/
+    : /^learning-coach-recovery-incremental-[A-Za-z0-9-]+\.jsonl\.gz$/;
   let raw;
   try { raw = await fs.readFile(filename, 'utf8'); }
   catch (error) {
     if (error.code === 'ENOENT') {
       // Lost index must never silently cause duplicate collection of earlier batches.
       const orphaned = (await fs.readdir(path.dirname(filename))).some(name =>
-        /^learning-coach-recovery-incremental-.*\.jsonl\.gz$/.test(name));
+        archiveName.test(name));
       if (orphaned) throw new Error('incremental_index_missing_but_archives_exist_refusing_reset');
-      return { schema: SCHEMA, app_id_hash: sha256(appId), ids: [], archives: [] };
+      return { schema: SCHEMA, app_id_hash: sha256(appId),
+        ...(scoped ? {scope:'current_vault_native_recovery'} : {}), ids: [], archives: [] };
     }
     throw error;
   }
@@ -10379,11 +10383,12 @@ async function readIndex(filename, appId) {
   let value;
   try { value = JSON.parse(raw); } catch { throw new Error('incremental_index_corrupt_refusing_reset'); }
   if (!value || value.schema !== SCHEMA || value.app_id_hash !== sha256(appId) ||
+      (scoped && value.scope !== 'current_vault_native_recovery') ||
       !Array.isArray(value.ids) || !Array.isArray(value.archives) || value.ids.length > MAX_TRACKED ||
       !value.ids.every(safeID) || new Set(value.ids).size !== value.ids.length)
     throw new Error('incremental_index_incompatible_refusing_reset');
   if (value.archives.length > MAX_TRACKED || !value.archives.every(a =>
-      a && typeof a.file_name === 'string' && /^learning-coach-recovery-incremental-.*\.jsonl\.gz$/.test(a.file_name) &&
+      a && typeof a.file_name === 'string' && archiveName.test(a.file_name) &&
       a.file_name === path.basename(a.file_name) && safeID(a.sha256) &&
       Number.isSafeInteger(a.bytes) && a.bytes >= 0 && Number.isSafeInteger(a.added) && a.added > 0))
     throw new Error('incremental_index_archives_invalid');
@@ -10515,7 +10520,7 @@ const https = require('node:https');
 const zlib = require('node:zlib');
 
 const RECEIPT_SCHEMA = 'learning-coach-snapshot-upload-receipts-v1';
-const ARCHIVE_RE = /^learning-coach-(vault|both|recovery|recovery-all|recovery-incremental)-[A-Za-z0-9-]+\.jsonl\.gz$/;
+const ARCHIVE_RE = /^learning-coach-(vault|both|recovery|recovery-all|recovery-incremental|scoped-recovery)-[A-Za-z0-9-]+\.jsonl\.gz$/;
 const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 16 * 1024;
 const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -10599,19 +10604,21 @@ function requestJson(url, method, token, headers={}, bodyStream=null, timeout=60
 }
 function retryable(error) { return !(error && error.permanent); }
 function permanent(message) {const e=new Error(message); e.permanent=true;return e;}
-async function uploadArchive({endpoint, token, filename, appId, directory, timeout=120000, attempts=3}) {
+async function uploadArchive({endpoint, token, filename, appId, directory, timeout=120000, attempts=3, latestVault=false}) {
   const url=validateEndpoint(endpoint);
   requireToken(token);
   if (!Number.isInteger(attempts) || attempts<1 || attempts>5) throw new Error('invalid_attempts');
   const folder=directory || path.join(os.homedir(),'Downloads');
   if (path.resolve(filename)!==path.join(path.resolve(folder),path.basename(filename)) || !ARCHIVE_RE.test(path.basename(filename)))
     throw new Error('archive_must_be_in_downloads');
+  if (latestVault && !path.basename(filename).startsWith('learning-coach-vault-'))
+    throw new Error('latest_policy_requires_vault_archive');
   const stat=await fsp.lstat(filename);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size<=0 || stat.size>MAX_UPLOAD_BYTES) throw new Error('invalid_archive_file');
   const h=await fileDigest(filename);
   const ledgerName=receiptFile(folder,appId);
   const ledger=await readReceipts(ledgerName,appId);
-  if (ledger.receipts.some(r=>r.sha256===h && r.endpoint===url.origin+url.pathname && r.bytes===stat.size)) {
+  if (!latestVault && ledger.receipts.some(r=>r.sha256===h && r.endpoint===url.origin+url.pathname && r.bytes===stat.size)) {
     // A local receipt is not authoritative forever: confirm the remote archive still exists.
     const check=new URL('/v1/snapshots/'+h,url.origin);
     const remote=await requestJson(check,'GET',token,{},null,timeout);
@@ -10625,11 +10632,15 @@ async function uploadArchive({endpoint, token, filename, appId, directory, timeo
     try {
       result=await requestJson(url,'POST',token,{ 'Content-Type':'application/gzip',
         'Content-Length':String(stat.size), 'X-Archive-SHA256':h,
-        'Idempotency-Key':h },fs.createReadStream(filename),timeout);
+        'Idempotency-Key':h,
+        ...(latestVault ? {'X-Archive-Policy':'vault-latest-v1'} : {})
+      },fs.createReadStream(filename),timeout);
       if (result.status===401 || result.status===403 || result.status===404 || result.status===413 || result.status===422)
         throw permanent('snapshot_upload_rejected_http_'+result.status);
       if (result.status===409) throw permanent('snapshot_hash_conflict');
       if (![200,201].includes(result.status)) throw new Error('snapshot_server_http_'+result.status);
+      if (latestVault && result.data?.latest_vault !== true)
+        throw permanent('snapshot_server_latest_policy_not_supported');
       if (result.data?.stored!==true || result.data?.sha256!==h || result.data?.bytes!==stat.size)
         throw new Error('snapshot_ack_mismatch');
       // Verify local file did not change while being streamed.
@@ -11012,7 +11023,7 @@ class TeamSnapshotAutoSync {
     this.running=false;
     this.busy=false;
     this.vaultLast=null;
-    this.recoveryLast=null;
+    this.vaultInitialCapturePending=true;
     this.ackedNames=new Set();
     this.retryAfter=new Map();
     this.localQuotaPaused=false;
@@ -11043,7 +11054,7 @@ class TeamSnapshotAutoSync {
       this.onlineHandler = () => { void this.tick(); };
       window.addEventListener('online',this.onlineHandler);
     }
-    void this.tick();
+    void this.tick({vaultNow:true});
   }
   stop() {
     this.running=false;
@@ -11055,37 +11066,45 @@ class TeamSnapshotAutoSync {
     // Never remove local archives, receipts, or in-progress backups on shutdown.
     this.status('stopped');
   }
-  async captureChanged() {
+  async captureChanged({vaultNow=false}={}) {
     const used = await directoryUsed(this.directory);
     if (used > MAX_LOCAL_BYTES) {
       this.localQuotaPaused=true;
       return; // Sending existing archives must continue even if no new capture fits.
     }
     this.localQuotaPaused=false;
-    const currentVault=vaultFingerprint(this.core,this.app);
-    if (currentVault !== this.vaultLast) {
-      await this.core.captureLocal(this.app,'vault',{directory:this.directory});
-      this.vaultLast=currentVault;
+    // A full Vault archive is produced when the Vault opens (and on explicit
+    // manual request), never on the one-minute Recovery timer.
+    if (vaultNow || this.vaultInitialCapturePending) {
+      const currentVault=vaultFingerprint(this.core,this.app);
+      if (currentVault !== this.vaultLast) {
+        await this.core.captureLocal(this.app,'vault',{directory:this.directory});
+        this.vaultLast=currentVault;
+      }
+      this.vaultInitialCapturePending=false;
     }
     // File Recovery may not yet be ready after startup. Vault capture is independent.
     this.lastRecoveryError=null;
     try {
-      const currentRecovery = await recoveryFingerprint(this.core,this.app);
-      if (currentRecovery.count && currentRecovery.fingerprint !== this.recoveryLast) {
-        await this.core.captureLocal(this.app,'recovery',{directory:this.directory});
-        this.recoveryLast=currentRecovery.fingerprint;
-      }
+      // Scan the current Vault's native-document File Recovery only. Persist
+      // deduplication identities locally and archive just newly seen records.
+      // Never use the unscoped recovery-incremental forensic export for upload.
+      await this.core.captureLocal(this.app,'recovery',{
+        directory:this.directory,incremental:true,
+      });
     } catch (error) {
       // Do not silently report a complete backup when the source is unavailable.
       this.lastRecoveryError=String(error?.message || error).slice(0,240);
     }
   }
   async uploadWithToken(filename,timeout=120000,attempts=2) {
+    const latestVault=path.basename(filename).startsWith('learning-coach-vault-');
     let credentials=await this.enrollment.credential();
     try {
       return await this.uploader.uploadArchive({
         endpoint:ENDPOINT,token:credentials.token,
         filename,appId:this.app.appId,directory:this.directory,attempts,timeout,
+        latestVault,
       });
     } catch(error) {
       if(!/http_401/.test(String(error?.message||error))) throw error;
@@ -11093,6 +11112,7 @@ class TeamSnapshotAutoSync {
       return await this.uploader.uploadArchive({
         endpoint:ENDPOINT,token:credentials.token,
         filename,appId:this.app.appId,directory:this.directory,attempts:1,timeout,
+        latestVault,
       });
     }
   }
@@ -11101,7 +11121,15 @@ class TeamSnapshotAutoSync {
       .sort((a,b)=>a.modified-b.modified);
     let uploaded=0;
     const errors=[];
-    for (const archive of archives) {
+    // Never allow an older queued full Vault image to replace a newer one.
+    const newestVault=archives.filter(a=>a.name.startsWith('learning-coach-vault-'))
+      .sort((a,b)=>b.modified-a.modified || b.name.localeCompare(a.name))[0];
+    const queue=[
+      ...(newestVault ? [newestVault] : []),
+      ...archives.filter(a=>!a.name.startsWith('learning-coach-vault-')),
+    ];
+    // Prioritize the one current Vault, then append-only Recovery deltas.
+    for (const archive of queue) {
       if (!this.running || uploaded >= MAX_UPLOADS_PER_TICK) break;
       if (this.ackedNames.has(archive.name)) continue;
       if (Date.now() < (this.retryAfter.get(archive.name) || 0)) continue;
@@ -11112,6 +11140,17 @@ class TeamSnapshotAutoSync {
         this.retryAfter.delete(archive.name);
         uploaded++;
         this.lastUploadedAt=new Date().toISOString();
+        if (archive.name === newestVault?.name) {
+          // Old full Vault archives are deleted ONLY after a verified receipt
+          // for the current version. Recovery history is never coalesced.
+          for (const old of archives) {
+            if (!old.name.startsWith('learning-coach-vault-') ||
+                old.name === archive.name) continue;
+            await fsp.unlink(old.filename);
+            this.ackedNames.delete(old.name);
+            this.retryAfter.delete(old.name);
+          }
+        }
       } catch (error) {
         const errorText=String(error?.message || error).slice(0,100);
         const permanent=/rejected_http_(401|403|413|422)|snapshot_hash_conflict/.test(errorText);
@@ -11130,6 +11169,9 @@ class TeamSnapshotAutoSync {
     let removed=0;
     for (const archive of archives) {
       if (!this.ackedNames.has(archive.name)) continue;
+      // The scoped incremental index requires its append-only source batches:
+      // never prune these automatically or the dedupe ledger would fail closed.
+      if (archive.name.startsWith('learning-coach-scoped-recovery-')) continue;
       const stat=await fsp.lstat(archive.filename);
       if (!stat.isFile() || stat.isSymbolicLink() ||
           now - stat.mtimeMs < LOCAL_RETENTION_MS) continue;
@@ -11167,11 +11209,11 @@ class TeamSnapshotAutoSync {
     },creds.token);
     this.lastStatusReportAt=now;
   }
-  async tick() {
+  async tick({vaultNow=false}={}) {
     if (!this.running || this.busy) return;
     this.busy=true;
     try {
-      await this.captureChanged();
+      await this.captureChanged({vaultNow});
       let uploadError=null;
       try { await this.uploadPending(); }
       catch (error) { uploadError=error; }
@@ -11585,11 +11627,14 @@ function makeExportLines(app, mode, config, summary) {
 async function captureLocal(app, mode, options = {}) {
   if (!CONTENT_TYPES.has(mode)) throw new Error('invalid_snapshot_mode');
   // Lock a complete incremental run from scan until durable index commit.
-  if (mode === 'recovery-incremental' && !options.__lockOwned) {
+  const scopedIncremental = mode === 'recovery' && options.incremental === true;
+  const incrementalRequested = mode === 'recovery-incremental' || scopedIncremental;
+  if (incrementalRequested && !options.__lockOwned) {
     const directory = options.directory || path.join(os.homedir(), 'Downloads');
     const existing = await fsPromises.stat(directory).catch(() => null);
     if (!existing?.isDirectory()) throw new Error('export_directory_missing');
-    const filename = RecoveryIncremental.indexLocation(directory, app?.appId);
+    const filename = RecoveryIncremental.indexLocation(directory, app?.appId,
+      { scoped: scopedIncremental });
     return RecoveryIncremental.withLock(filename, () => captureLocal(app, mode,
       { ...options, __lockOwned: true, __ledgerFile: filename }));
   }
@@ -11606,8 +11651,21 @@ async function captureLocal(app, mode, options = {}) {
     const includeOtherStores = mode === 'recovery-all' || mode === 'recovery-incremental';
     const database = await RecoveryForensics.scanDatabase(app, { includeOtherStores });
     let incremental = null;
-    if (mode === 'recovery-incremental') {
-      const ledger = await RecoveryIncremental.readIndex(options.__ledgerFile, app.appId);
+    if (scopedIncremental) {
+      // Automatic uploads must be limited to native documents in this Vault.
+      // The separate local-only forensic incremental mode remains unscoped.
+      const rows = database.backupRows.map(entry => entry.value);
+      const selected = inspectRecoveryRows(rows, basePathForVault(app),
+        { allowRelative: await perVaultRecoveryDatabaseConfirmed(app) });
+      if (selected.stats.unsupported || selected.stats.ambiguous_unscoped_relative_paths)
+        throw new Error('automatic_scoped_recovery_records_unverifiable');
+      const allowed = new Set(selected.selected.map(entry => entry.row));
+      database.backupRows = database.backupRows.filter(entry => allowed.has(entry.value));
+      database.otherRows = [];
+    }
+    if (incrementalRequested) {
+      const ledger = await RecoveryIncremental.readIndex(options.__ledgerFile,
+        app.appId, { scoped: scopedIncremental });
       const plan = await RecoveryIncremental.plan(database, ledger);
       incremental = { ledger, pending: plan.pending, scanned: plan.inspected,
         skipped: plan.alreadyArchived, added: plan.pending.length };
@@ -11652,14 +11710,15 @@ async function captureLocal(app, mode, options = {}) {
         skipped_archived_records: incremental.skipped,
         new_records: incremental.added,
         identity: 'sha256(database_name,store,structured_primary_key,sha256(structured_value))',
-        index_schema: RecoveryIncremental.SCHEMA, full_database_scanned: true } : null,
+        scope: scopedIncremental ? 'current_vault_native_recovery' : 'all_recovery_stores_local_only',
+        index_schema: RecoveryIncremental.SCHEMA, full_database_scanned: !scopedIncremental } : null,
       settings: RecoveryForensics.inspectRecoverySettings(app) };
     if (incremental) config.incrementalPlan = incremental;
   }
   const directory = options.directory || path.join(os.homedir(), 'Downloads');
   const stat = await fsPromises.stat(directory).catch(() => null);
   if (!stat?.isDirectory()) throw new Error('export_directory_missing');
-  const filename = 'learning-coach-' + mode + '-' + new Date().toISOString().replace(/[:.]/g, '-') +
+  const filename = 'learning-coach-' + (scopedIncremental ? 'scoped-recovery' : mode) + '-' + new Date().toISOString().replace(/[:.]/g, '-') +
     '-' + crypto.randomBytes(6).toString('hex') + '.jsonl.gz';
   const output = path.join(directory, filename);
   const temp = output + '.partial';
@@ -11928,13 +11987,51 @@ class VaultSnapshotManager {
       local_quota_paused:'فضای صف محلی به سقف امن رسید؛ ثبت جدید متوقف است ولی ارسال آرشیوهای قبلی ادامه دارد',
       stopped:'متوقف',
     };
-    containerEl.createEl('p',{text:(names[state.state] || state.state || 'نامشخص') +
-      (state.lastUploadedAt ? ' | آخرین رسید: '+state.lastUploadedAt : '') +
-      (state.lastError ? ' | خطا: '+state.lastError : '')});
+    const statusLine=containerEl.createEl('p');
+    const refreshStatusLine=()=>{
+      const latest=this.autoState || {};
+      statusLine.setText((names[latest.state] || latest.state || 'نامشخص') +
+        (latest.lastUploadedAt ? ' | آخرین رسید: '+latest.lastUploadedAt : '') +
+        (latest.lastError ? ' | خطا: '+latest.lastError : ''));
+    };
+    refreshStatusLine();
     containerEl.createEl('p',{text:'Telemetry و Snapshot از یک شناسه دستگاه و یک client_id مشترک استفاده می‌کنند. سرورها دو توکن مستقل و دو مسیر پردازش جدا دارند. هیچ URL یا توکنی وارد نمی‌شود. صف آرشیو خارج از Vault نگهداری می‌شود.'});
     new Setting(containerEl).setName('تلاش مجدد فوری')
       .setDesc('برای بررسی وضعیت یا پس از رفع مشکل سرور؛ نیازی به انتخاب فایل ندارد.')
-      .addButton(button=>button.setButtonText('همگام‌سازی اکنون').onClick(()=>void this.autoBackup.tick()));
+      .addButton(button=>button.setButtonText('همگام‌سازی اکنون').onClick(async ()=>{
+        // The underlying tick silently returns when stopped or busy. Give the
+        // operator explicit feedback instead of implying a sync was performed.
+        if (!this.autoBackup.running) {
+          refreshStatusLine();
+          new Notice('پشتیبان‌گیری خودکار آماده نیست. وضعیت را در همین بخش یا از دستور «وضعیت مشترک Telemetry و Snapshot» بررسی کن.',8000);
+          return;
+        }
+        if (this.autoBackup.busy) {
+          new Notice('پشتیبان‌گیری یا ارسال قبلاً در حال اجراست؛ پس از پایان دوباره وضعیت را بررسی کن.',7000);
+          return;
+        }
+        button.setDisabled(true);
+        button.setButtonText('در حال همگام‌سازی...');
+        new Notice('بررسی تغییرات Vault و صف Snapshot آغاز شد...',5000);
+        try {
+          await this.autoBackup.tick({vaultNow:true});
+          refreshStatusLine();
+          const latest=this.autoState || {};
+          const label=names[latest.state] || latest.state || 'نامشخص';
+          const receipt=latest.lastUploadedAt
+            ? ' | آخرین رسید تأییدشده: '+latest.lastUploadedAt
+            : ' | هنوز رسید آپلود ثبت نشده است';
+          // "ok" includes the no-change path; never claim an archive uploaded.
+          new Notice('نتیجه بررسی Snapshot: '+label+receipt,12000);
+        } catch (error) {
+          console.error('[Vault Snapshot] Manual sync failed:',error);
+          refreshStatusLine();
+          new Notice('اجرای دستی Snapshot با خطا مواجه شد. وضعیت و خطای درج‌شده در همین بخش را بررسی کن.',10000);
+        } finally {
+          button.setButtonText('همگام‌سازی اکنون');
+          button.setDisabled(false);
+        }
+      }));
     containerEl.createEl('p', { text: 'محدودیت: فقط فایل‌های قابل رؤیت در Vault API و نسخه‌هایی که File Recovery هنوز در این دستگاه نگه داشته است. این خروجی، بکاپ همه تنظیمات مخفی یا تاریخچه حذف‌شده Obsidian نیست.' });
   }
 }
