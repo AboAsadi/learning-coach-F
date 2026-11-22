@@ -208,7 +208,7 @@ class VaultSnapshotManager {
     new Setting(containerEl).setName('آرشیو افزایشی File Recovery (بدون بازجمع‌آوری)')
       .setDesc('تمام Storeها را فقط‌خواندنی بررسی و فقط رکوردهای جدید/تغییرکرده را ذخیره می‌کند. شناسه‌های SHA-256 در دفتر ثبت محلی کنار خروجی‌ها نگهداری می‌شوند؛ داده به سرور ارسال نمی‌شود.')
       .addButton(button => button.setButtonText('جمع‌آوری افزایشی').onClick(() => this.confirm('recovery-incremental')));
-    containerEl.createEl('p',{text:'پشتیبان‌گیری خودکار تیمی با دوره حداقل ۱ دقیقه، مستقل از تنظیمات داخلی File Recovery اجرا می‌شود. خود Obsidian ممکن است همچنان تاریخچه اصلی را طبق تنظیمات Core plugins نگه دارد؛ این افزونه به API خصوصی برای تغییر مدت نگهداری دست نمی‌زند.'});
+    containerEl.createEl('p',{text:'پشتیبان‌گیری خودکار تیمی: نسخهٔ کامل Vault در شروع بازشدن آن گرفته می‌شود و با «همگام‌سازی اکنون» دوباره قابل ارسال است؛ هر ۶۰ ثانیه فقط رکوردهای تازهٔ File Recovery همان Vault بررسی می‌شوند و صف ارسال مجدداً تلاش می‌کند. این افزونه تنظیمات Core File Recovery آبسیدین را تغییر نمی‌دهد.'});
     new Setting(containerEl).setName('آرشیو خام کامل دیتابیس File Recovery دستگاه (تمام Storeها)')
       .setDesc('شامل تمام Storeها و کلیدهای اصلی IndexedDB، ساختار و نسخه دیتابیس، تنظیمات در صورت دسترس و همه متن‌های قابل بازیابی؛ ممکن است داده دیگر Vaultها نیز در آن باشد. فقط خروجی محلی.')
       .addButton(button => button.setButtonText('بازبینی و خروجی کل دستگاه').onClick(() => this.confirm('recovery-all')));
@@ -237,7 +237,7 @@ class VaultSnapshotManager {
     refreshStatusLine();
     containerEl.createEl('p',{text:'Telemetry و Snapshot از یک شناسه دستگاه و یک client_id مشترک استفاده می‌کنند. سرورها دو توکن مستقل و دو مسیر پردازش جدا دارند. هیچ URL یا توکنی وارد نمی‌شود. صف آرشیو خارج از Vault نگهداری می‌شود.'});
     new Setting(containerEl).setName('تلاش مجدد فوری')
-      .setDesc('برای بررسی وضعیت یا پس از رفع مشکل سرور؛ نیازی به انتخاب فایل ندارد.')
+      .setDesc('نسخهٔ فعلی Vault را در صورت تغییر ثبت و صف Recovery را دوباره ارسال می‌کند؛ نیازی به انتخاب فایل ندارد.')
       .addButton(button=>button.setButtonText('همگام‌سازی اکنون').onClick(async ()=>{
         // The underlying tick silently returns when stopped or busy. Give the
         // operator explicit feedback instead of implying a sync was performed.
