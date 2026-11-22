@@ -309,3 +309,37 @@ test('full-device mode retains unclassified backup records instead of silently d
     assert.equal((await (await import('../tools/verify-snapshot.mjs')).verifySnapshotArchive(result.file)).valid,true);
   } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
+
+
+test('automated scoped Recovery captures only new native-document history for this Vault',async()=>{
+  const dir=await tempDir();
+  const records=[...originalRecoveryRows];
+  const app=appWith(records);
+  try {
+    const first=await S.captureLocal(app,'recovery',{directory:dir,incremental:true});
+    assert.equal(first.new_records,3);
+    assert.equal(first.counts.recovery_snapshots,3);
+    assert.match(path.basename(first.file),/^learning-coach-scoped-recovery-/);
+    const firstRows=await unpack(first.file);
+    assert.equal(firstRows[0].mode,'recovery');
+    assert.equal(firstRows[0].recovery_incremental.scope,'current_vault_native_recovery');
+    assert.ok(!JSON.stringify(firstRows).includes('DO NOT EXPORT'));
+    assert.equal((await S.captureLocal(app,'recovery',{directory:dir,incremental:true})).already_captured,true);
+    records.push({path:'/home/demo/My Knowledge/deleted-again.md',
+      ts:1790000001010,data:'new-scoped-history',id:5});
+    records.push({path:'/home/other/private.md',
+      ts:1790000001011,data:'DO NOT EXPORT NEW',id:6});
+    const second=await S.captureLocal(app,'recovery',{directory:dir,incremental:true});
+    assert.equal(second.new_records,1);
+    assert.equal(second.counts.recovery_snapshots,1);
+    const delta=await unpack(second.file);
+    assert.ok(!JSON.stringify(delta).includes('DO NOT EXPORT NEW'));
+    assert.equal(delta.find(x=>x.type==='file_recovery_snapshot').relative_path,'deleted-again.md');
+    const verifier=await import('../tools/verify-snapshot.mjs');
+    assert.equal((await verifier.verifySnapshotArchive(first.file)).valid,true);
+    assert.equal((await verifier.verifySnapshotArchive(second.file)).valid,true);
+    await fs.unlink(first.file);
+    await assert.rejects(()=>S.captureLocal(app,'recovery',{directory:dir,incremental:true}),
+      /previous_incremental_archive_missing_or_modified/);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
