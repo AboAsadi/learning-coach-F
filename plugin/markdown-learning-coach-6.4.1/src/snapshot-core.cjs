@@ -389,11 +389,14 @@ function makeExportLines(app, mode, config, summary) {
 async function captureLocal(app, mode, options = {}) {
   if (!CONTENT_TYPES.has(mode)) throw new Error('invalid_snapshot_mode');
   // Lock a complete incremental run from scan until durable index commit.
-  if (mode === 'recovery-incremental' && !options.__lockOwned) {
+  const scopedIncremental = mode === 'recovery' && options.incremental === true;
+  const incrementalRequested = mode === 'recovery-incremental' || scopedIncremental;
+  if (incrementalRequested && !options.__lockOwned) {
     const directory = options.directory || path.join(os.homedir(), 'Downloads');
     const existing = await fsPromises.stat(directory).catch(() => null);
     if (!existing?.isDirectory()) throw new Error('export_directory_missing');
-    const filename = RecoveryIncremental.indexLocation(directory, app?.appId);
+    const filename = RecoveryIncremental.indexLocation(directory, app?.appId,
+      { scoped: scopedIncremental });
     return RecoveryIncremental.withLock(filename, () => captureLocal(app, mode,
       { ...options, __lockOwned: true, __ledgerFile: filename }));
   }
@@ -410,8 +413,21 @@ async function captureLocal(app, mode, options = {}) {
     const includeOtherStores = mode === 'recovery-all' || mode === 'recovery-incremental';
     const database = await RecoveryForensics.scanDatabase(app, { includeOtherStores });
     let incremental = null;
-    if (mode === 'recovery-incremental') {
-      const ledger = await RecoveryIncremental.readIndex(options.__ledgerFile, app.appId);
+    if (scopedIncremental) {
+      // Automatic uploads must be limited to native documents in this Vault.
+      // The separate local-only forensic incremental mode remains unscoped.
+      const rows = database.backupRows.map(entry => entry.value);
+      const selected = inspectRecoveryRows(rows, basePathForVault(app),
+        { allowRelative: await perVaultRecoveryDatabaseConfirmed(app) });
+      if (selected.stats.unsupported || selected.stats.ambiguous_unscoped_relative_paths)
+        throw new Error('automatic_scoped_recovery_records_unverifiable');
+      const allowed = new Set(selected.selected.map(entry => entry.row));
+      database.backupRows = database.backupRows.filter(entry => allowed.has(entry.value));
+      database.otherRows = [];
+    }
+    if (incrementalRequested) {
+      const ledger = await RecoveryIncremental.readIndex(options.__ledgerFile,
+        app.appId, { scoped: scopedIncremental });
       const plan = await RecoveryIncremental.plan(database, ledger);
       incremental = { ledger, pending: plan.pending, scanned: plan.inspected,
         skipped: plan.alreadyArchived, added: plan.pending.length };
@@ -456,7 +472,8 @@ async function captureLocal(app, mode, options = {}) {
         skipped_archived_records: incremental.skipped,
         new_records: incremental.added,
         identity: 'sha256(database_name,store,structured_primary_key,sha256(structured_value))',
-        index_schema: RecoveryIncremental.SCHEMA, full_database_scanned: true } : null,
+        scope: scopedIncremental ? 'current_vault_native_recovery' : 'all_recovery_stores_local_only',
+        index_schema: RecoveryIncremental.SCHEMA, full_database_scanned: !scopedIncremental } : null,
       settings: RecoveryForensics.inspectRecoverySettings(app) };
     if (incremental) config.incrementalPlan = incremental;
   }
