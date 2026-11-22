@@ -199,10 +199,13 @@ class TeamSnapshotAutoSync {
     const errors=[];
     // Never allow an older queued full Vault image to replace a newer one.
     const newestVault=archives.filter(a=>a.name.startsWith('learning-coach-vault-'))
-      .sort((a,b)=>b.modified-a.modified)[0];
-    for (const archive of archives) {
-      if (archive.name.startsWith('learning-coach-vault-') &&
-          archive.name !== newestVault?.name) continue;
+      .sort((a,b)=>b.modified-a.modified || b.name.localeCompare(a.name))[0];
+    const queue=[
+      ...(newestVault ? [newestVault] : []),
+      ...archives.filter(a=>!a.name.startsWith('learning-coach-vault-')),
+    ];
+    // Prioritize the one current Vault, then append-only Recovery deltas.
+    for (const archive of queue) {
       if (!this.running || uploaded >= MAX_UPLOADS_PER_TICK) break;
       if (this.ackedNames.has(archive.name)) continue;
       if (Date.now() < (this.retryAfter.get(archive.name) || 0)) continue;
