@@ -5,6 +5,7 @@ const os=require('node:os');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const SnapshotEnrollment=require('./snapshot-enrollment.cjs');
+const SnapshotQueue=require('./snapshot-queue.cjs');
 const ENDPOINT=SnapshotEnrollment.ENDPOINT;
 const MIN_INTERVAL_MS=60*1000;
 const MAX_LOCAL_BYTES=2*1024*1024*1024;
@@ -78,7 +79,7 @@ class TeamSnapshotAutoSync {
                 enrollment=null, telemetryProvider=null,
                 statusReporter=SnapshotEnrollment.postOperationalStatus,
                 onStatus = () => {}, home = os.homedir(),
-                intervalMs = MIN_INTERVAL_MS } = {}) {
+                intervalMs = MIN_INTERVAL_MS, queueFactory=SnapshotQueue.open } = {}) {
     if (!core || !uploader) throw new Error('team_backup_core_and_uploader_required');
     if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS)
       throw new Error('team_backup_interval_too_short');
@@ -108,6 +109,9 @@ class TeamSnapshotAutoSync {
     this.lastError=null;
     this.lastUploadedAt=null;
     this.state='inactive';
+    this.queueFactory=queueFactory;
+    this.queueStore=null;
+    this.queueClient=null;
   }
   status(state, error = null) {
     this.state=state;
@@ -185,10 +189,10 @@ class TeamSnapshotAutoSync {
       this.lastRecoveryError=String(error?.message || error).slice(0,240);
     }
   }
-  async uploadWithToken(filename,timeout=120000,attempts=2) {
+  async uploadWithToken(filename,timeout=120000,attempts=2,initialCredentials=null) {
     const latestVault=path.basename(filename).startsWith('learning-coach-vault-');
     const scoped=path.basename(filename).startsWith('learning-coach-scoped-recovery-');
-    const send=(credentials,n)=>{
+    const send=async(credentials,n)=>{
       const upload=receiptStore=>this.uploader.uploadArchive({
         endpoint:ENDPOINT,token:credentials.token,
         filename,appId:this.app.appId,directory:this.directory,attempts:n,timeout,
@@ -196,10 +200,11 @@ class TeamSnapshotAutoSync {
       });
       // A migrated ledger will refuse to upload an uncommitted or corrupt
       // Recovery archive. Legacy JSON installations keep their old protocol.
-      return scoped&&this.core.withRecoveryReceiptStore?
-        this.core.withRecoveryReceiptStore(this.app.appId,this.directory,filename,credentials.client_id,upload):upload(null);
+      const receipt=await (scoped&&this.core.withRecoveryReceiptStore?
+        this.core.withRecoveryReceiptStore(this.app.appId,this.directory,filename,credentials.client_id,upload):upload(null));
+      return {...receipt,client_id:credentials.client_id};
     };
-    let credentials=await this.enrollment.credential();
+    let credentials=initialCredentials||await this.enrollment.credential();
     try {return await send(credentials,attempts);}
     catch(error) {
       if(!/http_401/.test(String(error?.message||error))) throw error;
@@ -209,7 +214,15 @@ class TeamSnapshotAutoSync {
   }
   async uploadPending() {
     const archives=(await this.uploader.listArchives(this.directory))
-      .sort((a,b)=>a.modified-b.modified);
+      .filter(a=>SnapshotQueue.NAME.test(a.name)).sort((a,b)=>a.modified-b.modified);
+    let credentials=null;
+    if(this.queueStore){
+      await this.queueStore.reconcile(archives);
+      this.ackedNames.clear();
+      credentials=await this.enrollment.credential();
+      this.queueClient=credentials.client_id;
+      for(const a of archives)if(this.queueStore.confirmed(a.name,this.queueClient,ENDPOINT))this.ackedNames.add(a.name);
+    }
     let uploaded=0;
     const errors=[];
     // Never allow an older queued full Vault image to replace a newer one.
@@ -223,10 +236,15 @@ class TeamSnapshotAutoSync {
     for (const archive of queue) {
       if (!this.running || uploaded >= MAX_UPLOADS_PER_TICK) break;
       if (this.ackedNames.has(archive.name)) continue;
-      if (Date.now() < (this.retryAfter.get(archive.name) || 0)) continue;
+      const retryAt=this.queueStore?this.queueStore.get(archive.name)?.retry_at:this.retryAfter.get(archive.name);
+      if (Date.now() < (retryAt || 0)) continue;
       // The uploader verifies the exact server receipt and persists it durably.
       try {
-        await this.uploadWithToken(archive.filename);
+        const receipt=await this.uploadWithToken(archive.filename,120000,2,credentials);
+        if(this.queueStore){
+          if(receipt.client_id!==this.queueClient){this.ackedNames.clear();this.queueClient=receipt.client_id;credentials=null;}
+          await this.queueStore.ack(archive.name,receipt,ENDPOINT);
+        }
         this.ackedNames.add(archive.name);
         this.retryAfter.delete(archive.name);
         uploaded++;
@@ -237,7 +255,10 @@ class TeamSnapshotAutoSync {
           for (const old of archives) {
             if (!old.name.startsWith('learning-coach-vault-') ||
                 old.name === archive.name) continue;
+            // Persist retirement only after deletion; a crash is conservatively
+            // visible as a missing row, never as an acknowledged new archive.
             await fsp.unlink(old.filename);
+            this.queueStore?.removed(old.name);
             this.ackedNames.delete(old.name);
             this.retryAfter.delete(old.name);
           }
@@ -245,7 +266,9 @@ class TeamSnapshotAutoSync {
       } catch (error) {
         const errorText=String(error?.message || error).slice(0,100);
         const permanent=/rejected_http_(401|403|413|422)|snapshot_hash_conflict/.test(errorText);
-        this.retryAfter.set(archive.name,Date.now()+(permanent?15*60*1000:2*60*1000));
+        const retryAt=Date.now()+(permanent?15*60*1000:2*60*1000);
+        if(this.queueStore)this.queueStore.fail(archive.name,retryAt);
+        else this.retryAfter.set(archive.name,retryAt);
         errors.push(archive.name.split('-')[2] + ': ' + errorText);
         if (errors.length >= MAX_UPLOADS_PER_TICK) break;
       }
@@ -277,6 +300,7 @@ class TeamSnapshotAutoSync {
         continue;
       }
       await fsp.unlink(archive.filename);
+      this.queueStore?.removed(archive.name);
       this.ackedNames.delete(archive.name);
       removed++;
     }
@@ -289,7 +313,7 @@ class TeamSnapshotAutoSync {
     // Server only receives counts/state, never file names, paths, contents,
     // vault details, exceptions, or Telemetry credentials.
     const all=await this.uploader.listArchives(this.directory);
-    const pending_count=all.filter(a=>!this.ackedNames.has(a.name)).length;
+    const pending_count=this.queueStore?this.queueStore.pendingCount(this.queueClient,ENDPOINT):all.filter(a=>SnapshotQueue.NAME.test(a.name)&&!this.ackedNames.has(a.name)).length;
     const state=String(this.state||'retry_pending');
     if(!['starting','ok','partial_recovery_unavailable','retry_pending',
          'local_quota_paused','local_storage_error'].includes(state)) return;
@@ -304,23 +328,25 @@ class TeamSnapshotAutoSync {
     if (!this.running || this.busy) return;
     this.busy=true;
     try {
+      this.queueStore=await this.queueFactory(this.directory,this.app.appId);
       await this.captureChanged({vaultNow});
       let uploadError=null;
       try { await this.uploadPending(); }
       catch (error) { uploadError=error; }
       await this.pruneConfirmedArchives();
-      if (uploadError || this.lastVaultError)
-        this.status('retry_pending',uploadError || new Error('vault_capture_pending:'+this.lastVaultError));
+      const pending=this.queueStore?.pendingCount(this.queueClient,ENDPOINT)||0;
+      if (uploadError || this.lastVaultError || pending)
+        this.status('retry_pending',uploadError || new Error(this.lastVaultError?'vault_capture_pending:'+this.lastVaultError:'snapshot_queue_pending:'+pending));
       else if (this.localQuotaPaused) this.status('local_quota_paused',new Error('Private 2GiB archive cap reached; confirmed uploads continue, pending files retained.'));
       else this.status(this.lastRecoveryError ? 'partial_recovery_unavailable' : 'ok',
         this.lastRecoveryError ? new Error(this.lastRecoveryError) : null);
     } catch (error) {
       this.status('retry_pending',error);
     } finally {
-      this.busy=false;
-      // Status reporting is independent; errors must never break backups.
+      // Keep the queue connection and busy guard until status completes.
       try {await this.reportOperationalStatus();}
       catch (_) { /* Best-effort heartbeat; next tick retries. */ }
+      finally {try{this.queueStore?.close();}finally{this.queueStore=null;this.busy=false;}}
     }
   }
 }
