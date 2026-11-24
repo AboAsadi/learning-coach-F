@@ -28,15 +28,18 @@ class Queue {
     }
     O.tx(this.db,()=>{
       // Mark missing files for diagnosis; never treat absence as confirmation.
-      this.db.exec('UPDATE queue SET present=0 WHERE present=1');
+      const current=new Map(this.db.prepare('SELECT * FROM queue WHERE present=1').all().map(r=>[r.name,r]));
+      const names=new Set(rows.map(r=>r.name));
+      const missing=this.db.prepare('UPDATE queue SET present=0 WHERE name=?');
+      for(const name of current.keys())if(!names.has(name))missing.run(name);
       const get=this.db.prepare('SELECT * FROM queue WHERE name=?');
       const add=this.db.prepare('INSERT INTO queue(name,kind,bytes,mtime,ctime) VALUES (?,?,?,?,?)');
       const unchanged=this.db.prepare('UPDATE queue SET present=1 WHERE name=?');
       const changed=this.db.prepare("UPDATE queue SET bytes=?,mtime=?,ctime=?,present=1,sha256=NULL,client_id=NULL,endpoint=NULL,confirmed_at=NULL,retry_at=0,failures=0,status='pending' WHERE name=?");
       for(const r of rows){
-        const old=get.get(r.name);
+        const old=current.get(r.name)||get.get(r.name);
         if(!old)add.run(r.name,r.kind,r.bytes,r.mtime,r.ctime);
-        else if(old.bytes===r.bytes&&old.mtime===r.mtime&&old.ctime===r.ctime)unchanged.run(r.name);
+        else if(old.bytes===r.bytes&&old.mtime===r.mtime&&old.ctime===r.ctime&&old.status!=='retired'){if(!old.present)unchanged.run(r.name);}
         else changed.run(r.bytes,r.mtime,r.ctime,r.name);
       }
     });
