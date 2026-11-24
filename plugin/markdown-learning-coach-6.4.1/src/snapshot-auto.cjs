@@ -58,7 +58,8 @@ async function recoveryFingerprint(core, app) {
 async function directoryUsed(folder) {
   let total = 0;
   for (const entry of await fsp.readdir(folder, { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith(ARCHIVE_EXT)) continue;
+    // Include incomplete/interrupted archives and private metadata in the cap.
+    if (!entry.isFile()) continue;
     const stat = await fsp.lstat(path.join(folder, entry.name));
     if (!stat.isSymbolicLink()) total += stat.size;
   }
@@ -306,7 +307,8 @@ class TeamSnapshotAutoSync {
       if (uploadError || this.lastVaultError)
         this.status('retry_pending',uploadError || new Error('vault_capture_pending:'+this.lastVaultError));
       else if (this.localQuotaPaused) this.status('local_quota_paused',new Error('Private 2GiB archive cap reached; confirmed uploads continue, pending files retained.'));
-      else this.status(this.lastRecoveryError ? 'partial_recovery_unavailable' : 'ok');
+      else this.status(this.lastRecoveryError ? 'partial_recovery_unavailable' : 'ok',
+        this.lastRecoveryError ? new Error(this.lastRecoveryError) : null);
     } catch (error) {
       this.status('retry_pending',error);
     } finally {
