@@ -42,7 +42,9 @@ async function readMarker(index) {
   // Legacy v1 can be large; inspect its short canonical prefix instead of
   // loading the whole ledger each minute. Unrecognized JSON is checked by v1.
   if(st.size>4096)return null;
-  const raw=await Legacy.readPrivateJson(index,4096);
+  let raw;
+  try {raw=await Legacy.readPrivateJson(index,4096);}
+  catch(error) {if(error instanceof SyntaxError)return null;throw error;}
   return raw?.schema===MARKER?raw:null;
 }
 async function hasSqliteState(index) {
@@ -70,6 +72,7 @@ CREATE TABLE recovery_records(
   archive_name TEXT NOT NULL REFERENCES archives(name)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX records_by_archive ON recovery_records(archive_name);
+CREATE INDEX archives_by_verification ON archives(verified_at,name);
 CREATE TABLE pending_batches(
   singleton INTEGER PRIMARY KEY CHECK(singleton=1), archive_name TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL
@@ -152,8 +155,11 @@ async function migrate(index,appId,DatabaseSync) {
   const receipts=await legacyReceipts(index,appId);
   const backup=index+'.legacy-v1-'+source.digest+'.json';
   if(!await exists(backup))await Legacy.atomicJson(backup,{ledger,gap});
-  else if(hash(JSON.stringify(Object.values(await Legacy.readPrivateJson(backup,300*1024**2))))!==source.digest)
-    throw Error('recovery_sqlite_legacy_backup_mismatch');
+  else {
+    const saved=await Legacy.readPrivateJson(backup,300*1024**2);
+    if(hash(JSON.stringify([saved.ledger,saved.gap]))!==source.digest)
+      throw Error('recovery_sqlite_legacy_backup_mismatch');
+  }
   const dest=dbName(index), temp=dest+'.migration-'+crypto.randomBytes(12).toString('hex');
   const fh=await fs.open(temp,'wx',0o600);await fh.close();
   let db;
@@ -347,6 +353,8 @@ async function open(index,appId,{enable=true}={}){
     await migrate(index,appId,DatabaseSync);
   }
   for(const suffix of ['-wal','-shm','-journal'])await exists(dest+suffix);
+  // A disappeared main file is never intentionally recreated.
+  if(!await exists(dest))throw markerError();
   const db=new DatabaseSync(dest);
   try {
     init(db);validate(db,appId);
