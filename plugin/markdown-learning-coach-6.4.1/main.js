@@ -4259,6 +4259,409 @@ function getAdaptiveCaretGuide(lesson, text, result) {
   return result?.next || lesson?.hint || 'نمونه را دوباره نگاه کن و همان الگو را با محتوای خودت بساز.';
 }
 
+const OperationalSqlite = (() => { const module = { exports: {} };
+'use strict';
+// Shared local metadata primitives. No capture, network, or credential access.
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const sha=v=>crypto.createHash('sha256').update(v).digest('hex');
+const clone=v=>JSON.parse(JSON.stringify(v));
+let checked=false,engine=null;
+function runtime(){
+  if(!checked){
+    checked=true;
+    try{
+      const {DatabaseSync}=require('node:sqlite');
+      const db=new DatabaseSync(':memory:');
+      try{db.prepare('SELECT 1').get();engine=DatabaseSync;}finally{db.close();}
+    }catch(_){engine=null;}
+  }
+  return engine;
+}
+async function exists(file){
+  try{const st=await fs.lstat(file);if(!st.isFile()||st.isSymbolicLink())throw Error('operational_sqlite_unsafe_path');return true;}
+  catch(e){if(e.code==='ENOENT')return false;throw e;}
+}
+async function syncDir(dir){
+  if(process.platform==='win32')return;
+  const h=await fs.open(dir,'r');try{await h.sync();}finally{await h.close();}
+}
+async function atomicWrite(file,bytes){
+  const tmp=file+'.'+crypto.randomBytes(12).toString('hex')+'.partial';
+  let h;
+  try{
+    h=await fs.open(tmp,'wx',0o600);await h.writeFile(bytes);await h.sync();await h.close();h=null;
+    await fs.rename(tmp,file);await syncDir(path.dirname(file));
+  }finally{if(h)await h.close().catch(()=>{});await fs.unlink(tmp).catch(()=>{});}
+}
+function tx(db,work){
+  db.exec('BEGIN IMMEDIATE');
+  try{const v=work();db.exec('COMMIT');return v;}
+  catch(e){try{db.exec('ROLLBACK');}catch(_){}throw e;}
+}
+function configure(db){db.exec('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=50; PRAGMA synchronous=FULL;');}
+function wal(db){if(db.prepare('PRAGMA journal_mode=WAL').get().journal_mode!=='wal')throw Error('operational_sqlite_wal_unavailable');}
+const chains=new Map();
+function serial(key,work){
+  const before=chains.get(key)||Promise.resolve();
+  const current=before.catch(()=>{}).then(work);
+  chains.set(key,current);
+  return current.finally(()=>{if(chains.get(key)===current)chains.delete(key);});
+}
+// Create a fully initialized database off to the side. A crash before
+// publication leaves the legacy source unchanged. Never overwrite a DB.
+async function publish(file,ddl,initialize){
+  const Engine=runtime();
+  const tmp=file+'.migration-'+crypto.randomBytes(12).toString('hex');
+  const h=await fs.open(tmp,'wx',0o600);await h.close();
+  let db;
+  try{
+    db=new Engine(tmp);configure(db);db.exec('PRAGMA journal_mode=DELETE');
+    tx(db,()=>{db.exec(ddl);initialize(db);});
+    if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').all().length)
+      throw Error('operational_sqlite_initial_integrity_failed');
+    db.close();db=null;
+    const fd=await fs.open(tmp,'r+');try{await fd.sync();}finally{await fd.close();}
+    try{await fs.link(tmp,file);}catch(e){if(e.code!=='EEXIST')throw e;}
+    await syncDir(path.dirname(file));
+  }finally{if(db)db.close();await fs.unlink(tmp).catch(()=>{});await fs.unlink(tmp+'-journal').catch(()=>{});}
+}
+async function openExisting(file){
+  if(!await exists(file))throw Error('operational_sqlite_database_missing');
+  for(const suffix of ['-wal','-shm','-journal'])await exists(file+suffix);
+  const Engine=runtime();
+  if(!Engine)throw Error('operational_sqlite_runtime_required');
+  const db=new Engine(file);
+  try{configure(db);wal(db);return db;}catch(e){db.close();throw e;}
+}
+async function hasSidecars(file){for(const suffix of ['-wal','-shm','-journal'])if(await exists(file+suffix))return true;return false;}
+module.exports={runtime,sha,clone,exists,atomicWrite,syncDir,tx,serial,publish,openExisting,hasSidecars};
+
+return module.exports; })();
+const TelemetryStateStore = (() => { const module = { exports: {} };
+'use strict';
+// Transport metadata only. Raw events, canonical JSONL, WAL payload, chunks,
+// bundle files and all network contracts are unchanged.
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const O=OperationalSqlite;
+const MARK='LC-SQLITE-TRANSPORT-V1\n';
+const HASH=/^[a-f0-9]{64}$/;
+const ID=/^[A-Za-z0-9._-]{1,200}$/;
+const STREAMS=['forensic','research','episodes','checkpoints','errors'];
+const MAX_BYTES=32*1024*1024;
+const DDL=[
+'CREATE TABLE identity(key TEXT PRIMARY KEY,value TEXT NOT NULL) STRICT;',
+'CREATE TABLE session_state(singleton INTEGER PRIMARY KEY CHECK(singleton=1),revision INTEGER NOT NULL,body TEXT NOT NULL) STRICT;',
+'CREATE TABLE chunks(id TEXT PRIMARY KEY,sha256 TEXT NOT NULL,bytes INTEGER NOT NULL,first_q INTEGER,last_q INTEGER,acked INTEGER NOT NULL CHECK(acked IN (0,1)),body TEXT NOT NULL) STRICT;',
+'CREATE INDEX chunks_pending ON chunks(acked,id);',
+'CREATE TABLE journal_intents(digest TEXT PRIMARY KEY,created_at TEXT NOT NULL,completed_at TEXT) STRICT;',
+'CREATE UNIQUE INDEX single_pending_intent ON journal_intents((1)) WHERE completed_at IS NULL;',
+'CREATE TABLE stream_batches(digest TEXT NOT NULL REFERENCES journal_intents(digest),stream TEXT NOT NULL,records INTEGER NOT NULL,first_q INTEGER NOT NULL,last_q INTEGER NOT NULL,first_sq INTEGER NOT NULL,last_sq INTEGER NOT NULL,PRIMARY KEY(digest,stream)) STRICT;',
+'CREATE INDEX stream_batch_sequence ON stream_batches(stream,last_sq);',
+'PRAGMA user_version=1;'
+].join('\n');
+const baselines=new WeakMap();
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const dbFile=file=>path.join(path.dirname(file),'state.sqlite3');
+function validateIdentity(id,vault){
+  if(typeof id!=='string'||!ID.test(id)||id==='.'||id==='..'||typeof vault!=='string'||!vault||vault.length>512)
+    throw Error('telemetry_sqlite_invalid_identity');
+}
+function validate(state,id){
+  if(!state||typeof state!=='object'||state.session_id!==id||
+    state.schema_version!=='4.0.0'||typeof state.participant_id!=='string'||!state.participant_id||
+    !Array.isArray(state.chunks)||state.chunks.length>100000)
+    throw Error('telemetry_sqlite_invalid_state');
+  const seen=new Set();
+  for(const c of state.chunks){
+    if(!c||!(/^\d{8}$/.test(c.id))||seen.has(c.id)||!HASH.test(c.sha256||'')||
+       !Number.isSafeInteger(c.bytes)||c.bytes<=0||typeof c.acked!=='boolean'||
+       (c.first_q!==null&&!Number.isSafeInteger(c.first_q))||
+       (c.last_q!==null&&!Number.isSafeInteger(c.last_q))||
+       (c.first_q!==null&&c.last_q!==null&&c.first_q>c.last_q))
+      throw Error('telemetry_sqlite_invalid_chunk');
+    seen.add(c.id);
+  }
+  if(!Number.isSafeInteger(state.next_chunk_id)||state.next_chunk_id<1||
+     state.chunks.some(c=>Number(c.id)>=state.next_chunk_id))throw Error('telemetry_sqlite_invalid_next_chunk_id');
+  if(Buffer.byteLength(JSON.stringify(state))>MAX_BYTES)throw Error('telemetry_sqlite_state_too_large');
+}
+function setChunk(db,c){
+  db.prepare('INSERT INTO chunks VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET sha256=excluded.sha256,bytes=excluded.bytes,first_q=excluded.first_q,last_q=excluded.last_q,acked=excluded.acked,body=excluded.body')
+    .run(c.id,c.sha256,c.bytes,c.first_q,c.last_q,c.acked?1:0,JSON.stringify(c));
+}
+function body(state){const {chunks,...rest}=state;return JSON.stringify(rest);}
+function readState(db,id){
+  const row=db.prepare('SELECT revision,body FROM session_state WHERE singleton=1').get();
+  if(!row)throw Error('telemetry_sqlite_missing_state');
+  const state=JSON.parse(row.body);
+  state.chunks=db.prepare('SELECT body FROM chunks ORDER BY id').all().map(x=>JSON.parse(x.body));
+  validate(state,id);return {state,revision:row.revision};
+}
+async function readLegacy(file){
+  if(!await O.exists(file))return null;
+  const st=await fs.stat(file);
+  if(st.size>MAX_BYTES)throw Error('telemetry_sqlite_legacy_state_too_large');
+  return await fs.readFile(file,'utf8');
+}
+const sourceHash=raw=>O.sha(raw===null?'absent:state.json':'present:'+raw);
+async function open(file,id,vault,defaults,{create=true}={}){
+  validateIdentity(id,vault);
+  const dbPath=dbFile(file);
+  const present=await O.exists(dbPath);
+  const raw=await readLegacy(file);
+  const marked=typeof raw==='string'&&raw.startsWith(MARK);
+  const existing=present||marked||await O.hasSidecars(dbPath);
+  if(!O.runtime()){if(existing)throw Error('telemetry_sqlite_runtime_required_after_migration');return null;}
+  if(!existing&&!create)return null;
+  if(!present){
+    if(existing)throw Error('telemetry_sqlite_database_missing');
+    const legacy=raw===null?defaults:JSON.parse(raw);
+    validate(legacy,id);
+    if(raw!==null){
+      const backup=file+'.legacy-'+sourceHash(raw);
+      if(!await O.exists(backup))await O.atomicWrite(backup,raw);
+      else if(await fs.readFile(backup,'utf8')!==raw)throw Error('telemetry_sqlite_legacy_backup_mismatch');
+    }
+    await fs.mkdir(path.dirname(file),{recursive:true,mode:0o700});
+    await O.publish(dbPath,DDL,db=>{
+      const put=db.prepare('INSERT INTO identity VALUES (?,?)');
+      for(const [k,v] of Object.entries({vault_hash:O.sha(vault),session_id:id,source_hash:sourceHash(raw)}))put.run(k,v);
+      db.prepare('INSERT INTO session_state VALUES (1,0,?)').run(body(legacy));
+      for(const c of legacy.chunks)setChunk(db,c);
+    });
+  }
+  const db=await O.openExisting(dbPath);
+  try{
+    const meta=k=>db.prepare('SELECT value FROM identity WHERE key=?').get(k)?.value;
+    if(db.prepare('PRAGMA user_version').get().user_version!==1||meta('vault_hash')!==O.sha(vault)||meta('session_id')!==id||!HASH.test(meta('source_hash')||''))
+      throw Error('telemetry_sqlite_identity_mismatch');
+    const marker=MARK+O.sha(vault+'\0'+id+'\0'+meta('source_hash'))+'\n';
+    if(marked){if(raw!==marker)throw Error('telemetry_sqlite_marker_mismatch');}
+    else{
+      const row=db.prepare('SELECT revision FROM session_state WHERE singleton=1').get();
+      // A published DB with an unchanged source may finish interrupted
+      // migration. Never accept an old file restored after new writes.
+      if(row?.revision!==0||sourceHash(raw)!==meta('source_hash'))throw Error('telemetry_sqlite_legacy_state_changed');
+      await O.atomicWrite(file,marker);
+    }
+    return db;
+  }catch(e){db.close();throw e;}
+}
+async function withDb(file,id,vault,defaults,work,options){
+  return O.serial(file,async()=>{
+    const db=await open(file,id,vault,defaults,options);
+    if(!db)return null;
+    try{return await work(db);}finally{db.close();}
+  });
+}
+function remember(state){baselines.set(state,O.clone(state));return state;}
+async function read(file,defaults,vault){
+  return withDb(file,defaults.session_id,vault,defaults,db=>remember(readState(db,defaults.session_id).state));
+}
+// Three-way merge prevents a stale async ACK writer from erasing newly sealed
+// chunks or vice versa. Conflicting edits to the same field fail closed.
+function merge(base,proposed,current,field){
+  if(eq(proposed,base))return current;
+  if(eq(current,base)||eq(current,proposed))return proposed;
+  const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  if(obj(base)&&obj(proposed)&&obj(current)){
+    const out={};
+    for(const k of new Set([...Object.keys(base),...Object.keys(proposed),...Object.keys(current)])){
+      if(['__proto__','constructor','prototype'].includes(k))throw Error('telemetry_sqlite_unsafe_field');
+      const v=merge(base[k],proposed[k],current[k],field+'.'+k);
+      if(v!==undefined)out[k]=v;
+    }
+    return out;
+  }
+  throw Error('telemetry_sqlite_concurrent_state_conflict:'+field);
+}
+function combine(base,proposed,current){
+  const without=s=>{const {chunks,updated_at_utc,...rest}=s;return rest;};
+  const result=merge(without(base),without(proposed),without(current),'session');
+  const by=s=>new Map(s.chunks.map(c=>[c.id,c]));
+  const b=by(base),p=by(proposed),c=by(current);
+  result.chunks=[];
+  for(const id of new Set([...b.keys(),...p.keys(),...c.keys()])){
+    // Chunks are immutable except their acknowledged status and future
+    // additive metadata. A stale writer cannot delete an existing chunk.
+    if(b.has(id)&&!p.has(id))throw Error('telemetry_sqlite_chunk_removal_refused');
+    const v=merge(b.get(id),p.get(id),c.get(id),'chunk:'+id);
+    if(v){
+      const old=c.get(id);
+      if(old&&(old.sha256!==v.sha256||old.bytes!==v.bytes||old.first_q!==v.first_q||old.last_q!==v.last_q))
+        throw Error('telemetry_sqlite_chunk_identity_conflict');
+      result.chunks.push(v);
+    }
+  }
+  result.chunks.sort((a,b)=>Number(a.id)-Number(b.id));
+  result.updated_at_utc=new Date().toISOString();
+  return result;
+}
+async function write(file,state,vault){
+  return withDb(file,state.session_id,vault,state,db=>{
+    validate(state,state.session_id);
+    const base=baselines.get(state);
+    if(!base)throw Error('telemetry_sqlite_write_without_read');
+    const updated=O.tx(db,()=>{
+      const {state:current,revision}=readState(db,state.session_id);
+      const next=combine(base,state,current);
+      validate(next,state.session_id);
+      const old=new Map(current.chunks.map(c=>[c.id,c]));
+      for(const c of next.chunks)if(!eq(c,old.get(c.id)))setChunk(db,c);
+      db.prepare('UPDATE session_state SET body=?,revision=? WHERE singleton=1').run(body(next),revision+1);
+      return next;
+    });
+    for(const k of Object.keys(state))if(!Object.prototype.hasOwnProperty.call(updated,k))delete state[k];
+    Object.assign(state,updated);remember(state);return true;
+  });
+}
+function journalMeta(journal,id){
+  if(!journal||journal.version!==1||journal.session_id!==id||!journal.groups||Array.isArray(journal.groups))
+    throw Error('telemetry_sqlite_invalid_journal');
+  const rows=[];
+  for(const [stream,records] of Object.entries(journal.groups)){
+    if(!STREAMS.includes(stream)||!Array.isArray(records)||!records.length)throw Error('telemetry_sqlite_invalid_journal_stream');
+    let prevQ=0,prevSq=0;
+    for(const r of records){
+      if(!Number.isSafeInteger(r.q)||!Number.isSafeInteger(r.sq)||r.q<=prevQ||r.sq<=prevSq)
+        throw Error('telemetry_sqlite_invalid_journal_sequence');
+      prevQ=r.q;prevSq=r.sq;
+    }
+    rows.push([stream,records.length,records[0].q,prevQ,records[0].sq,prevSq]);
+  }
+  return {digest:O.sha(JSON.stringify(journal)),rows};
+}
+async function beginJournal(file,defaults,vault,journal){
+  return withDb(file,defaults.session_id,vault,defaults,db=>O.tx(db,()=>{
+    const m=journalMeta(journal,defaults.session_id);
+    const active=db.prepare('SELECT digest FROM journal_intents WHERE completed_at IS NULL').get();
+    if(active&&active.digest!==m.digest)throw Error('telemetry_sqlite_journal_conflict');
+    const existing=db.prepare('SELECT digest FROM journal_intents WHERE digest=?').get(m.digest);
+    if(!existing){
+      db.prepare('INSERT INTO journal_intents VALUES (?,?,NULL)').run(m.digest,new Date().toISOString());
+      const put=db.prepare('INSERT INTO stream_batches VALUES (?,?,?,?,?,?,?)');
+      for(const row of m.rows)put.run(m.digest,...row);
+    }
+    return m.digest;
+  }));
+}
+async function finishJournal(file,defaults,vault,journal){
+  const m=journalMeta(journal,defaults.session_id);
+  return withDb(file,defaults.session_id,vault,defaults,db=>O.tx(db,()=>{
+    if(!db.prepare('SELECT digest FROM journal_intents WHERE digest=?').get(m.digest))throw Error('telemetry_sqlite_missing_journal_intent');
+    db.prepare('UPDATE journal_intents SET completed_at=coalesce(completed_at,?) WHERE digest=?').run(new Date().toISOString(),m.digest);
+    return true;
+  }));
+}
+async function assertNoPending(file,defaults,vault){
+  return withDb(file,defaults.session_id,vault,defaults,db=>{
+    if(db.prepare('SELECT digest FROM journal_intents WHERE completed_at IS NULL').get())
+      throw Error('telemetry_sqlite_pending_journal_payload_missing');
+    return true;
+  },{create:false});
+}
+module.exports={read,write,beginJournal,finishJournal,assertNoPending,dbFile,MARK,combine,journalMeta};
+
+return module.exports; })();
+const SnapshotQueue = (() => { const module = { exports: {} };
+'use strict';
+// Derived queue metadata; the archive files and validated server receipts
+// remain authoritative. No note text, token or unscoped forensic file enters.
+const path=require('node:path');
+const fs=require('node:fs/promises');
+const O=OperationalSqlite;
+const NAME=/^learning-coach-(vault|scoped-recovery)-[A-Za-z0-9-]+\.jsonl\.gz$/;
+const HASH=/^[a-f0-9]{64}$/;
+const CHECK_MS=24*60*60*1000;
+const DDL=[
+'CREATE TABLE identity(key TEXT PRIMARY KEY,value TEXT NOT NULL) STRICT;',
+'CREATE TABLE queue(name TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN (\'vault\',\'scoped-recovery\')),bytes INTEGER NOT NULL,mtime REAL NOT NULL,ctime REAL NOT NULL,present INTEGER NOT NULL DEFAULT 1,sha256 TEXT,client_id TEXT,endpoint TEXT,confirmed_at INTEGER,retry_at INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT \'pending\') STRICT;',
+'CREATE INDEX queue_ready ON queue(present,status,retry_at,kind);',
+'PRAGMA user_version=1;'
+].join('\n');
+class Queue {
+  constructor(db,folder){this.db=db;this.folder=folder;}
+  close(){this.db.close();}
+  async reconcile(archives){
+    const rows=[];
+    for(const a of archives){
+      const m=NAME.exec(a.name);if(!m)continue;
+      const file=path.join(this.folder,a.name);
+      if(path.resolve(a.filename)!==path.resolve(file))throw Error('snapshot_queue_path_mismatch');
+      const s=await fs.lstat(file);
+      if(!s.isFile()||s.isSymbolicLink()||s.size<=0)throw Error('snapshot_queue_invalid_file');
+      rows.push({name:a.name,kind:m[1],bytes:s.size,mtime:s.mtimeMs,ctime:s.ctimeMs});
+    }
+    O.tx(this.db,()=>{
+      // Mark missing files for diagnosis; never treat absence as confirmation.
+      const current=new Map(this.db.prepare('SELECT * FROM queue WHERE present=1').all().map(r=>[r.name,r]));
+      const names=new Set(rows.map(r=>r.name));
+      const missing=this.db.prepare('UPDATE queue SET present=0 WHERE name=?');
+      for(const name of current.keys())if(!names.has(name))missing.run(name);
+      const get=this.db.prepare('SELECT * FROM queue WHERE name=?');
+      const add=this.db.prepare('INSERT INTO queue(name,kind,bytes,mtime,ctime) VALUES (?,?,?,?,?)');
+      const unchanged=this.db.prepare('UPDATE queue SET present=1 WHERE name=?');
+      const changed=this.db.prepare("UPDATE queue SET bytes=?,mtime=?,ctime=?,present=1,sha256=NULL,client_id=NULL,endpoint=NULL,confirmed_at=NULL,retry_at=0,failures=0,status='pending' WHERE name=?");
+      for(const r of rows){
+        const old=current.get(r.name)||get.get(r.name);
+        if(!old)add.run(r.name,r.kind,r.bytes,r.mtime,r.ctime);
+        else if(old.bytes===r.bytes&&old.mtime===r.mtime&&old.ctime===r.ctime&&old.status!=='retired'){if(!old.present)unchanged.run(r.name);}
+        else changed.run(r.bytes,r.mtime,r.ctime,r.name);
+      }
+    });
+  }
+  get(name){return this.db.prepare('SELECT * FROM queue WHERE name=? AND present=1').get(name);}
+  confirmed(name,client,endpoint,now=Date.now()){
+    const r=this.get(name);
+    return !!(r&&r.status==='confirmed'&&r.client_id===client&&r.endpoint===endpoint&&HASH.test(r.sha256||'')&&
+      Number.isSafeInteger(r.confirmed_at)&&r.confirmed_at<=now&&now-r.confirmed_at<CHECK_MS);
+  }
+  async ack(name,receipt,endpoint,now=Date.now()){
+    const r=this.get(name);
+    if(!r||!receipt||!HASH.test(receipt.sha256||'')||receipt.bytes!==r.bytes||
+       typeof receipt.client_id!=='string'||!receipt.client_id||receipt.client_id.length>512||
+       !['uploaded','duplicate_on_server','already_acknowledged_and_confirmed'].includes(receipt.status))
+      throw Error('snapshot_queue_receipt_invalid');
+    const s=await fs.lstat(path.join(this.folder,name));
+    if(!s.isFile()||s.isSymbolicLink()||s.size!==r.bytes||s.mtimeMs!==r.mtime||s.ctimeMs!==r.ctime)
+      throw Error('snapshot_queue_file_changed');
+    this.db.prepare("UPDATE queue SET status='confirmed',sha256=?,client_id=?,endpoint=?,confirmed_at=?,retry_at=0,failures=0 WHERE name=?")
+      .run(receipt.sha256,receipt.client_id,endpoint,now,name);
+  }
+  fail(name,retryAt){
+    this.db.prepare("UPDATE queue SET status='retry',retry_at=?,failures=failures+1 WHERE name=? AND present=1").run(retryAt,name);
+  }
+  removed(name){this.db.prepare("UPDATE queue SET present=0,status='retired' WHERE name=?").run(name);}
+  pendingCount(client,endpoint,now=Date.now()){
+    // Acknowledgments are recent, exact local metadata and client scoped.
+    // Missing non-retired items count as unresolved; their files are never deleted here.
+    return this.db.prepare("SELECT count(*) AS n FROM queue WHERE status<>'retired' AND (present=0 OR status<>'confirmed' OR client_id IS NOT ? OR endpoint IS NOT ? OR confirmed_at>? OR confirmed_at<=?)").get(client||null,endpoint,now,now-CHECK_MS).n;
+  }
+}
+async function open(folder,appId){
+  const file=path.join(folder,'.snapshot-queue.sqlite3'),marker=file+'.initialized';
+  const identity=O.sha(appId),present=await O.exists(file),marked=await O.exists(marker);
+  const existing=present||marked||await O.hasSidecars(file);
+  if(!O.runtime()){if(existing)throw Error('snapshot_queue_sqlite_runtime_required');return null;}
+  if(!present){
+    if(existing)throw Error('snapshot_queue_sqlite_missing');
+    await O.publish(file,DDL,db=>db.prepare('INSERT INTO identity VALUES (?,?)').run('vault',identity));
+  }
+  const db=await O.openExisting(file);
+  try{
+    if(db.prepare('PRAGMA user_version').get().user_version!==1||
+      db.prepare("SELECT value FROM identity WHERE key='vault'").get()?.value!==identity)throw Error('snapshot_queue_identity_mismatch');
+    if(marked&&await fs.readFile(marker,'utf8')!==identity+'\n')throw Error('snapshot_queue_marker_mismatch');
+    if(!marked)await O.atomicWrite(marker,identity+'\n');
+    return new Queue(db,folder);
+  }catch(e){db.close();throw e;}
+}
+module.exports={open,NAME,CHECK_MS};
+
+return module.exports; })();
 // ---- 90-telemetry-05-telemetry-subsystem.js ----
 // ============================================================================
 // Integrated PKM telemetry subsystem (derived from PKM Telemetry Logger 2.1.0)
@@ -7692,36 +8095,41 @@ V4Telemetry.prototype.v4AtomicWriteJson = async function (relativePath, value) {
   await V4_fs.promises.rename(temp, full);
 };
 
+V4Telemetry.prototype.v4DefaultState = function (sessionId, participantId = this.settings.participantId) {
+  return {
+    schema_version: V4_STATE_SCHEMA,
+    transport_version: V4_TRANSPORT_VERSION,
+    participant_id: participantId,
+    session_id: sessionId,
+    status: 'open',
+    session_closed: false,
+    next_chunk_id: 1,
+    chunks: [],
+    bundle: null,
+    metadata: null,
+    attempt_count: 0,
+    failure_count: 0,
+    next_retry_at_ms: 0,
+    blocked_reason: null,
+    last_attempt_utc: null,
+    uploaded_at_utc: null,
+    last_error: null,
+  };
+};
+
 V4Telemetry.prototype.v4ReadState = async function (sessionId, participantId = this.settings.participantId) {
   const full = this.v4FullPath(this.v4StatePath(sessionId));
-  try {
-    return JSON.parse(await V4_fs.promises.readFile(full, 'utf8'));
-  } catch (error) {
-    if (error?.code !== 'ENOENT') throw error;
-    return {
-      schema_version: V4_STATE_SCHEMA,
-      transport_version: V4_TRANSPORT_VERSION,
-      participant_id: participantId,
-      session_id: sessionId,
-      status: 'open',
-      session_closed: false,
-      next_chunk_id: 1,
-      chunks: [],
-      bundle: null,
-      metadata: null,
-      attempt_count: 0,
-      failure_count: 0,
-      next_retry_at_ms: 0,
-      blocked_reason: null,
-      last_attempt_utc: null,
-      uploaded_at_utc: null,
-      last_error: null,
-    };
-  }
+  const defaults=this.v4DefaultState(sessionId,participantId);
+  const state=await TelemetryStateStore.read(full,defaults,this.app.appId);
+  if(state!==null)return state;
+  try {return JSON.parse(await V4_fs.promises.readFile(full,'utf8'));}
+  catch(error){if(error?.code!=='ENOENT')throw error;return defaults;}
 };
 
 V4Telemetry.prototype.v4WriteState = async function (state) {
   state.updated_at_utc = new Date().toISOString();
+  const full=this.v4FullPath(this.v4StatePath(state.session_id));
+  if(await TelemetryStateStore.write(full,state,this.app.appId))return;
   await this.v4AtomicWriteJson(this.v4StatePath(state.session_id), state);
 };
 
@@ -8961,7 +9369,9 @@ V4Telemetry.prototype.v4ProcessAllPending = async function ({ force = false, ret
   let uploaded = 0;
   for (const sessionId of ids) {
     if (this.unloaded || !this.host.hasTelemetryConsent?.()) break;
-    let state = await this.v4ReadState(sessionId);
+    let state;
+    try {state=await this.v4ReadState(sessionId);}
+    catch(error){console.error('[Telemetry v4] Session metadata unavailable; retained for review.',sessionId,error);continue;}
     if (await this.host.isSessionUploadBlocked?.(sessionId, state)) continue;
     if (state.status === 'blocked' && !retryBlocked) continue;
     if (state.status === 'uploaded') {
@@ -9195,11 +9605,7 @@ R_Telemetry.prototype.rJournal = function (id = this.sessionId) {
 };
 R_Telemetry.prototype.rAtomicJson = async function (filename, value) {
   await R_fs.promises.mkdir(R_path.dirname(filename), { recursive: true });
-  const tmp = `${filename}.${process.pid}.${R_crypto.randomBytes(5).toString('hex')}.tmp`;
-  try {
-    await R_fs.promises.writeFile(tmp, JSON.stringify(value));
-    await R_fs.promises.rename(tmp, filename);
-  } finally { await R_fs.promises.unlink(tmp).catch(() => {}); }
+  await OperationalSqlite.atomicWrite(filename,JSON.stringify(value));
 };
 
 // Reconcile a torn last line after hard power loss, then return the latest committed
@@ -9235,6 +9641,7 @@ R_Telemetry.prototype.rLastSequence = async function (filename) {
         const newlineByte = data.lastIndexOf(10);
         const trimTo = size - span + newlineByte + 1;
         await handle.truncate(trimTo);
+        await handle.sync();
         if (valid) q = Number(JSON.parse(valid).sq);
         this.tornTailCount = (this.tornTailCount || 0) + 1;
       }
@@ -9255,21 +9662,32 @@ R_Telemetry.prototype.rAppendOnce = async function (stream, records, sessionId) 
   // Never confuse gaps with duplicate committed records.
   const content = pending.map(r => JSON.stringify(r)).join('\n') + '\n';
   await R_fs.promises.mkdir(R_path.dirname(filename), { recursive: true });
-  await R_fs.promises.appendFile(filename, content, 'utf8');
+  const h=await R_fs.promises.open(filename,'a',0o600);
+  try {await h.writeFile(content,'utf8');await h.sync();}finally{await h.close();}
+  await OperationalSqlite.syncDir(R_path.dirname(filename));
   return content;
 };
 
+R_Telemetry.prototype.rJournalIndexArgs = function(sessionId){
+  return [this.v4FullPath(this.v4StatePath(sessionId)),this.v4DefaultState(sessionId),this.app.appId];
+};
 R_Telemetry.prototype.rReplayJournal = async function (sessionId) {
   const filename = this.rJournal(sessionId);
   let journal;
   try { journal = JSON.parse(await R_fs.promises.readFile(filename, 'utf8')); }
-  catch (error) { if (error?.code === 'ENOENT') return false; throw error; }
+  catch (error) {
+    if(error?.code==='ENOENT') {await TelemetryStateStore.assertNoPending(...this.rJournalIndexArgs(sessionId));return false;}
+    throw error;
+  }
   if (journal.session_id !== sessionId || !journal.groups || journal.version !== 1) throw new Error('Invalid WAL identity/schema');
+  await TelemetryStateStore.beginJournal(...this.rJournalIndexArgs(sessionId),journal);
   for (const [stream, records] of Object.entries(journal.groups)) {
     if (!['forensic','research','episodes','checkpoints','errors'].includes(stream) || !Array.isArray(records)) throw new Error('Invalid WAL stream');
     await this.rAppendOnce(stream, records, sessionId);
   }
+  await TelemetryStateStore.finishJournal(...this.rJournalIndexArgs(sessionId),journal);
   await R_fs.promises.unlink(filename);
+  await OperationalSqlite.syncDir(R_path.dirname(filename));
   // v4 canonical forensic recovery makes up any crash window between local append
   // and spool append. The journal is never treated as network acknowledgement.
   return true;
@@ -9303,7 +9721,12 @@ R_Telemetry.prototype.rReplayAllJournals = async function () {
       await this.rRepairInterruptedTails(names);
       this.rTailsRecovered = true;
     }
-    for (const name of names.filter(n => /^wal-[A-Za-z0-9._-]+\.json$/.test(n))) {
+    const journals=names.filter(n => /^wal-[A-Za-z0-9._-]+\.json$/.test(n));
+    for(const id of await this.v4ListSessionIds()){
+      if(this.isLogging&&id===this.sessionId)continue;
+      if(!journals.includes('wal-'+id+'.json'))await TelemetryStateStore.assertNoPending(...this.rJournalIndexArgs(id));
+    }
+    for (const name of journals) {
       const id = name.slice(4, -5);
       if (this.isLogging && id === this.sessionId) continue; // active flush owns its journal
       await this.rReplayJournal(id);
@@ -9477,13 +9900,17 @@ R_Telemetry.prototype.flush = async function () {
       const estimate = batch.reduce((sum,item)=>sum+(item.bytes || Buffer.byteLength(JSON.stringify(item.record)+'\n')),0);
       await this.rDiskBudget(estimate * 4 + 4096); // transient canonical + WAL + spool headroom
       // Atomic journal first. Replayed after crash, reconciled by stream sequence.
-      await this.rAtomicJson(this.rJournal(),{version:1,session_id:this.sessionId,groups});
+      const journal={version:1,session_id:this.sessionId,groups};
+      await this.rAtomicJson(this.rJournal(),journal);
+      await TelemetryStateStore.beginJournal(...this.rJournalIndexArgs(this.sessionId),journal);
       let forensic = '';
       for (const [stream,records] of Object.entries(groups)) {
         const added = await this.rAppendOnce(stream,records,this.sessionId);
         if (stream === 'forensic') forensic = added;
       }
+      await TelemetryStateStore.finishJournal(...this.rJournalIndexArgs(this.sessionId),journal);
       await R_fs.promises.unlink(this.rJournal());
+      await OperationalSqlite.syncDir(R_path.dirname(this.rJournal()));
       this.lastKnownLocalBytes += estimate * 2; // canonical + staged transport (conservative until next scan)
       this.flushFailureCount = 0;
       // The canonical stream is authoritative; v4 recovery heals staging gaps.
@@ -10734,7 +11161,422 @@ async function recoverTransaction(filename,appId,{scoped=false}={}) {
   return true;
 }
 module.exports = { SCHEMA, sha256, indexLocation, readIndex, recordIdentity, plan, commit, withLock,
-  syncDirectory,syncFile,beginTransaction,finishTransaction,recoverTransaction,coverageWarning };
+  syncDirectory,syncFile,atomicJson,readPrivateJson,readGap,verifyInterruptedArchive,
+  beginTransaction,finishTransaction,recoverTransaction,coverageWarning };
+
+return module.exports; })();
+const RecoverySqlite = (() => { const module = { exports: {} };
+'use strict';
+// Scoped automatic Recovery metadata only. No note text, credentials, or
+// outbound network access. Archive format and original Core IDB stay unchanged.
+const fs=require('node:fs/promises');
+const fsSync=require('node:fs');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const Legacy=RecoveryIncremental;
+const O=OperationalSqlite;
+const SCHEMA=1, MARKER='learning-coach-recovery-sqlite-v1';
+const MAX_TRACKED=2000000, MAX_BATCH=100000, SLICE=250;
+const AUDIT_INTERVAL=24*60*60*1000;
+const hash=Legacy.sha256, safeID=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const validName=n=>typeof n==='string'&&/^learning-coach-scoped-recovery-[A-Za-z0-9-]+\.jsonl\.gz$/.test(n);
+const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
+const dbName=index=>index+'.sqlite3';
+const markerError=()=>new Error('recovery_sqlite_migration_marker_or_database_mismatch');
+const runtime=O.runtime;
+async function exists(file) {
+  try {
+    const st=await fs.lstat(file);
+    if(!st.isFile()||st.isSymbolicLink())throw Error('recovery_sqlite_unsafe_metadata_path');
+    return true;
+  } catch(e){if(e.code==='ENOENT')return false;throw e;}
+}
+async function readMarker(index) {
+  if(!await exists(index))return null;
+  const st=await fs.stat(index);
+  // Legacy v1 can be large; inspect its short canonical prefix instead of
+  // loading the whole ledger each minute. Unrecognized JSON is checked by v1.
+  if(st.size>4096)return null;
+  let raw;
+  try {raw=await Legacy.readPrivateJson(index,4096);}
+  catch(error) {if(error instanceof SyntaxError)return null;throw error;}
+  return raw?.schema===MARKER?raw:null;
+}
+async function hasSqliteState(index) {
+  const present=await exists(dbName(index));
+  // A missing main DB must not allow SQLite to create a new empty database.
+  if(present)return true;
+  if(await readMarker(index))return true;
+  for(const suffix of ['-wal','-shm','-journal'])
+    if(await exists(dbName(index)+suffix))return true;
+  return false;
+}
+function init(db) {
+  db.exec('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=50; PRAGMA synchronous=FULL;');
+}
+const DDL=`
+CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+CREATE TABLE archives(
+  name TEXT PRIMARY KEY, sha256 TEXT NOT NULL UNIQUE CHECK(length(sha256)=64),
+  bytes INTEGER NOT NULL CHECK(bytes>0), added INTEGER NOT NULL CHECK(added>0),
+  committed_at TEXT NOT NULL, mtime REAL NOT NULL, ctime REAL NOT NULL,
+  verified_at INTEGER NOT NULL
+) STRICT;
+CREATE TABLE recovery_records(
+  record_id TEXT PRIMARY KEY CHECK(length(record_id)=64),
+  archive_name TEXT NOT NULL REFERENCES archives(name)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX records_by_archive ON recovery_records(archive_name);
+CREATE INDEX archives_by_verification ON archives(verified_at,name);
+CREATE TABLE pending_batches(
+  singleton INTEGER PRIMARY KEY CHECK(singleton=1), archive_name TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+) STRICT;
+CREATE TABLE pending_records(
+  record_id TEXT PRIMARY KEY CHECK(length(record_id)=64),
+  batch INTEGER NOT NULL DEFAULT 1 REFERENCES pending_batches(singleton) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+CREATE TABLE coverage_gaps(record_id TEXT PRIMARY KEY CHECK(length(record_id)=64)) STRICT, WITHOUT ROWID;
+CREATE TABLE upload_receipts(
+  client_id TEXT NOT NULL, endpoint TEXT NOT NULL, sha256 TEXT NOT NULL REFERENCES archives(sha256),
+  bytes INTEGER NOT NULL CHECK(bytes>0), received_at TEXT NOT NULL, status TEXT NOT NULL,
+  PRIMARY KEY(client_id,endpoint,sha256)
+) STRICT, WITHOUT ROWID;
+PRAGMA user_version=1;`;
+function meta(db,key){return db.prepare('SELECT value FROM metadata WHERE key=?').get(key)?.value;}
+async function transaction(db,work) {
+  db.exec('BEGIN IMMEDIATE');
+  try {const result=await work();db.exec('COMMIT');return result;}
+  catch(e){try{db.exec('ROLLBACK');}catch(_){}throw e;}
+}
+async function insertIDs(stmt,ids,...args) {
+  for(let i=0;i<ids.length;i++){
+    if(!safeID(ids[i]))throw Error('recovery_sqlite_invalid_record_id');
+    stmt.run(ids[i],...args);
+    if((i+1)%SLICE===0)await yieldUI();
+  }
+}
+async function statArchive(directory,name) {
+  if(!validName(name))throw Error('recovery_sqlite_invalid_archive_name');
+  let stat;
+  try {stat=await fs.lstat(path.join(directory,name));}
+  catch(e){if(e.code==='ENOENT')throw Error('previous_incremental_archive_missing_or_modified:'+name);throw e;}
+  if(!stat.isFile()||stat.isSymbolicLink()||stat.size<=0)
+    throw Error('previous_incremental_archive_missing_or_modified:'+name);
+  return stat;
+}
+async function archiveDigest(file) {
+  const h=crypto.createHash('sha256');
+  for await(const chunk of fsSync.createReadStream(file))h.update(chunk);
+  return h.digest('hex');
+}
+const putArchive=db=>db.prepare('INSERT INTO archives VALUES (?,?,?,?,?,?,?,?)');
+function addArchive(db,archive,stat,added,committedAt) {
+  if(!validName(path.basename(archive.file))||!safeID(archive.compressed_sha256)||
+     !Number.isSafeInteger(archive.compressed_bytes)||archive.compressed_bytes!==stat.size)
+    throw Error('recovery_sqlite_invalid_completed_archive');
+  putArchive(db).run(path.basename(archive.file),archive.compressed_sha256,stat.size,added,
+    committedAt||new Date().toISOString(),stat.mtimeMs,stat.ctimeMs,Date.now());
+}
+async function legacySource(index,appId) {
+  const ledger=await Legacy.readIndex(index,appId,{scoped:true});
+  const gap=await Legacy.readGap(index,appId,true);
+  return {ledger,gap,digest:hash(JSON.stringify([ledger,gap]))};
+}
+async function legacyReceipts(index,appId) {
+  const file=path.join(path.dirname(index),'.learning-coach-upload-receipts-'+hash(appId).slice(0,20)+'.json');
+  if(!await exists(file))return [];
+  const data=await Legacy.readPrivateJson(file,20*1024**2);
+  if(data?.schema!=='learning-coach-snapshot-upload-receipts-v1'||data.vault_hash!==hash(appId)||
+     !Array.isArray(data.receipts)||data.receipts.length>50000||
+     !data.receipts.every(r=>safeID(r.sha256)&&typeof r.endpoint==='string'&&
+       Number.isSafeInteger(r.bytes)&&r.bytes>0&&typeof r.received_at_utc==='string'))
+    throw Error('recovery_sqlite_legacy_receipts_invalid');
+  return data.receipts;
+}
+function validate(db,appId) {
+  if(db.prepare('PRAGMA user_version').get().user_version!==SCHEMA||
+     meta(db,'vault_hash')!==hash(appId)||meta(db,'scope')!=='current_vault_native_recovery'||
+     meta(db,'migration_complete')!=='yes'||!safeID(meta(db,'legacy_digest'))||
+     !safeID(meta(db,'migration_id')))throw markerError();
+  // Prepare all tables now, not only when first used.
+  for(const table of ['archives','recovery_records','pending_batches','pending_records','coverage_gaps','upload_receipts'])
+    db.prepare('SELECT 1 FROM '+table+' LIMIT 1').get();
+}
+async function migrate(index,appId,DatabaseSync) {
+  // Caller holds the same kernel mutex/legacy marker as beta.7.
+  await Legacy.recoverTransaction(index,appId,{scoped:true});
+  const source=await legacySource(index,appId), {ledger,gap}=source;
+  const receipts=await legacyReceipts(index,appId);
+  const backup=index+'.legacy-v1-'+source.digest+'.json';
+  if(!await exists(backup))await Legacy.atomicJson(backup,{ledger,gap});
+  else {
+    const saved=await Legacy.readPrivateJson(backup,300*1024**2);
+    if(hash(JSON.stringify([saved.ledger,saved.gap]))!==source.digest)
+      throw Error('recovery_sqlite_legacy_backup_mismatch');
+  }
+  const dest=dbName(index), temp=dest+'.migration-'+crypto.randomBytes(12).toString('hex');
+  const fh=await fs.open(temp,'wx',0o600);await fh.close();
+  let db;
+  try {
+    db=new DatabaseSync(temp);
+    init(db);
+    db.exec('PRAGMA journal_mode=DELETE');
+    await transaction(db,async()=>{
+      db.exec(DDL);
+      const put=db.prepare('INSERT INTO metadata VALUES (?,?)');
+      for(const [k,v] of Object.entries({vault_hash:hash(appId),scope:'current_vault_native_recovery',
+        legacy_digest:source.digest,migration_id:crypto.randomBytes(32).toString('hex')}))put.run(k,v);
+      let offset=0;
+      const directory=path.dirname(index);
+      const insert=db.prepare('INSERT INTO recovery_records VALUES (?,?)');
+      for(const a of ledger.archives) {
+        const ids=ledger.ids.slice(offset,offset+a.added);
+        const file=path.join(directory,a.file_name);
+        const archive=await Legacy.verifyInterruptedArchive(file,{scoped:true,ids},appId);
+        if(archive.compressed_sha256!==a.sha256||archive.compressed_bytes!==a.bytes)
+          throw Error('recovery_sqlite_migration_archive_mismatch');
+        const stat=await statArchive(directory,a.file_name);
+        addArchive(db,archive,stat,ids.length,a.committed_at_utc);
+        await insertIDs(insert,ids,a.file_name);
+        offset+=ids.length;
+      }
+      if(offset!==ledger.ids.length||db.prepare('SELECT count(*) AS n FROM recovery_records').get().n!==ledger.ids.length)
+        throw Error('recovery_sqlite_migration_count_mismatch');
+      const receipt=db.prepare('INSERT OR REPLACE INTO upload_receipts VALUES (?,?,?,?,?,?)');
+      const match=db.prepare('SELECT bytes FROM archives WHERE sha256=?');
+      for(let i=0;i<receipts.length;i++){
+        const r=receipts[i];
+        if(match.get(r.sha256)?.bytes===r.bytes)
+          // The old receipt format had no client ID. It is a historical hint
+          // only; a GET authenticated as the current client must confirm it.
+          receipt.run('',r.endpoint,r.sha256,r.bytes,r.received_at_utc,'legacy_unverified');
+        if((i+1)%SLICE===0)await yieldUI();
+      }
+      await insertIDs(db.prepare('INSERT INTO coverage_gaps VALUES (?)'),gap?.ids||[]);
+      db.exec('DELETE FROM coverage_gaps WHERE record_id IN (SELECT record_id FROM recovery_records)');
+      put.run('migration_complete','yes');
+    });
+    if(db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok'||
+       db.prepare('PRAGMA foreign_key_check').all().length)throw Error('recovery_sqlite_migration_integrity_failed');
+    db.close();db=null;
+    await Legacy.syncFile(temp);
+    // Never replace a previously published database.
+    await fs.link(temp,dest);await Legacy.syncDirectory(path.dirname(dest));
+  } finally {
+    if(db)db.close();
+    await fs.unlink(temp).catch(()=>{});
+    await fs.unlink(temp+'-journal').catch(()=>{});
+  }
+}
+class RecoveryStore {
+  constructor(db,index,appId){this.db=db;this.index=index;this.appId=appId;this.directory=path.dirname(index);}
+  close(){this.db.close();}
+  async auditArchives(now=Date.now()) {
+    // Every run checks existence/size/metadata; only changed files and up to
+    // four oldest overdue archives need content hashing. Never prune history.
+    let cursor='', periodic=0;
+    const get=this.db.prepare('SELECT * FROM archives WHERE name>? ORDER BY name LIMIT 250');
+    const update=this.db.prepare('UPDATE archives SET mtime=?,ctime=?,verified_at=? WHERE name=?');
+    for(;;){
+      const rows=get.all(cursor);
+      if(!rows.length)break;
+      for(const a of rows){
+        const st=await statArchive(this.directory,a.name);
+        if(st.size!==a.bytes)throw Error('previous_incremental_archive_missing_or_modified:'+a.name);
+        if(st.mtimeMs!==a.mtime||st.ctimeMs!==a.ctime){
+          if(await archiveDigest(path.join(this.directory,a.name))!==a.sha256)
+            throw Error('previous_incremental_archive_hash_mismatch:'+a.name);
+          update.run(st.mtimeMs,st.ctimeMs,now,a.name);
+        }
+        cursor=a.name;
+      }
+      await yieldUI();
+    }
+    for(const a of this.db.prepare('SELECT * FROM archives WHERE verified_at<=? ORDER BY verified_at,name LIMIT 4').all(now-AUDIT_INTERVAL)){
+      if(await archiveDigest(path.join(this.directory,a.name))!==a.sha256)
+        throw Error('previous_incremental_archive_hash_mismatch:'+a.name);
+      const st=await statArchive(this.directory,a.name);
+      if(st.size!==a.bytes)throw Error('previous_incremental_archive_missing_or_modified:'+a.name);
+      update.run(st.mtimeMs,st.ctimeMs,now,a.name);periodic++;
+    }
+    return periodic;
+  }
+  async plan(database){
+    const rows=[...database.backupRows,...database.otherRows], seen=new Set(),pending=[];
+    const lookup=this.db.prepare('SELECT 1 FROM recovery_records WHERE record_id=?');
+    for(let i=0;i<rows.length;i++){
+      const row=rows[i],id=await Legacy.recordIdentity(database.metadata.database_name,row);
+      if(seen.has(id))throw Error('duplicate_recovery_record_identity_in_database');
+      seen.add(id);
+      if(!lookup.get(id))pending.push({row,id});
+      if((i+1)%SLICE===0)await yieldUI();
+    }
+    if(pending.length>MAX_BATCH||this.db.prepare('SELECT count(*) AS n FROM recovery_records').get().n+pending.length>MAX_TRACKED)
+      throw Error('incremental_index_record_limit_exceeded');
+    return {pending,inspected:rows.length,alreadyArchived:rows.length-pending.length};
+  }
+  async begin(pending,output){
+    const name=path.basename(output),ids=pending.map(x=>x.id);
+    if(!validName(name)||path.dirname(output)!==this.directory||!ids.length||ids.length>MAX_BATCH||
+       new Set(ids).size!==ids.length)throw Error('recovery_sqlite_invalid_pending_batch');
+    await transaction(this.db,async()=>{
+      this.db.prepare('INSERT INTO pending_batches VALUES (1,?,?)').run(name,new Date().toISOString());
+      await insertIDs(this.db.prepare('INSERT INTO pending_records(record_id) VALUES (?)'),ids);
+    });
+  }
+  pending(){
+    const b=this.db.prepare('SELECT archive_name FROM pending_batches WHERE singleton=1').get();
+    if(!b)return null;
+    const ids=this.db.prepare('SELECT record_id FROM pending_records ORDER BY record_id').all().map(x=>x.record_id);
+    if(!validName(b.archive_name)||!ids.length||ids.length>MAX_BATCH)throw Error('recovery_sqlite_invalid_pending_batch');
+    return {scoped:true,archive_name:b.archive_name,ids};
+  }
+  async commit(archive){
+    const tx=this.pending();
+    if(!tx||path.basename(archive.file)!==tx.archive_name)throw Error('recovery_sqlite_pending_batch_mismatch');
+    const verified=await Legacy.verifyInterruptedArchive(archive.file,tx,this.appId);
+    if(verified.compressed_sha256!==archive.compressed_sha256||verified.compressed_bytes!==archive.compressed_bytes)
+      throw Error('recovery_sqlite_completed_archive_mismatch');
+    const st=await statArchive(this.directory,tx.archive_name);
+    await transaction(this.db,async()=>{
+      addArchive(this.db,verified,st,tx.ids.length);
+      await insertIDs(this.db.prepare('INSERT INTO recovery_records VALUES (?,?)'),tx.ids,tx.archive_name);
+      this.db.exec('DELETE FROM coverage_gaps WHERE record_id IN (SELECT record_id FROM pending_records); DELETE FROM pending_batches;');
+    });
+  }
+  async rememberGap(){
+    await transaction(this.db,async()=>{
+      this.db.exec('INSERT OR IGNORE INTO coverage_gaps SELECT record_id FROM pending_records');
+      if(this.db.prepare('SELECT count(*) AS n FROM coverage_gaps').get().n>MAX_TRACKED)
+        throw Error('recovery_sqlite_coverage_gap_limit');
+    });
+  }
+  async recover(){
+    const tx=this.pending();
+    if(!tx)return false;
+    const output=path.join(this.directory,tx.archive_name),partial=output+'.partial';
+    const file=await exists(output)?output:await exists(partial)?partial:null;
+    if(!file){
+      await this.rememberGap();
+      this.db.exec('DELETE FROM pending_batches');return false;
+    }
+    let archive;
+    try {archive=await Legacy.verifyInterruptedArchive(file,tx,this.appId);}
+    catch(e){
+      if(file!==partial||!(['Z_BUF_ERROR','Z_DATA_ERROR'].includes(e.code)||e.message==='incremental_interrupted_archive_invalid'))throw e;
+      await this.rememberGap();
+      await fs.rename(partial,partial+'.interrupted-'+crypto.randomBytes(8).toString('hex'));
+      await Legacy.syncDirectory(this.directory);
+      this.db.exec('DELETE FROM pending_batches');return 'incomplete_preserved';
+    }
+    await Legacy.syncFile(file);
+    if(file===partial){await fs.rename(partial,output);await Legacy.syncDirectory(this.directory);}
+    archive.file=output;
+    await this.commit(archive);return true;
+  }
+  warning(){
+    const n=this.db.prepare('SELECT count(*) AS n FROM coverage_gaps').get().n;
+    return n?'interrupted_recovery_records_not_yet_preserved:'+n:null;
+  }
+  // Explicit offline export for controlled downgrade. Verify all archived
+  // content, not only metadata; do not activate the exported ledger or delete DB.
+  async exportLegacy(output){
+    if(this.pending())throw Error('recovery_sqlite_rollback_pending_batch');
+    const ids=[],archives=[];
+    const lookup=this.db.prepare('SELECT record_id FROM recovery_records WHERE archive_name=? ORDER BY record_id');
+    for(const a of this.db.prepare('SELECT * FROM archives ORDER BY committed_at,name').iterate()){
+      const batchIds=lookup.all(a.name).map(x=>x.record_id);
+      if(batchIds.length!==a.added||batchIds.length>MAX_BATCH)throw Error('recovery_sqlite_rollback_count_mismatch');
+      const verified=await Legacy.verifyInterruptedArchive(path.join(this.directory,a.name),{scoped:true,ids:batchIds},this.appId);
+      if(verified.compressed_sha256!==a.sha256||verified.compressed_bytes!==a.bytes)
+        throw Error('recovery_sqlite_rollback_archive_mismatch');
+      for(const id of batchIds)ids.push(id);
+      archives.push({file_name:a.name,sha256:a.sha256,bytes:a.bytes,committed_at_utc:a.committed_at,added:a.added});
+    }
+    if(ids.length!==this.db.prepare('SELECT count(*) AS n FROM recovery_records').get().n)
+      throw Error('recovery_sqlite_rollback_count_mismatch');
+    const ledger={schema:Legacy.SCHEMA,app_id_hash:hash(this.appId),scope:'current_vault_native_recovery',ids,archives};
+    const gaps=this.db.prepare('SELECT record_id FROM coverage_gaps ORDER BY record_id').all().map(x=>x.record_id);
+    const originalReceipts=await legacyReceipts(this.index,this.appId);
+    const byKey=new Map(originalReceipts.map(r=>[JSON.stringify([r.endpoint,r.sha256]),r]));
+    for(const r of this.db.prepare("SELECT endpoint,sha256,bytes,received_at,status FROM upload_receipts WHERE client_id<>'' ORDER BY received_at").iterate())
+      byKey.set(JSON.stringify([r.endpoint,r.sha256]),{endpoint:r.endpoint,sha256:r.sha256,bytes:r.bytes,
+        received_at_utc:r.received_at,receipt_status:r.status});
+    const receipts=[...byKey.values()];
+    if(receipts.length>50000)throw Error('recovery_sqlite_rollback_receipt_limit');
+    // Old readers cap the JSON index at 150 MiB; never export a file they
+    // cannot read. Export in a newly created directory to avoid overwrites.
+    if(Buffer.byteLength(JSON.stringify(ledger))>150*1024**2)
+      throw Error('recovery_sqlite_rollback_index_too_large');
+    await fs.mkdir(output,{mode:0o700});
+    await Legacy.atomicJson(path.join(output,path.basename(this.index)),ledger);
+    if(gaps.length)await Legacy.atomicJson(path.join(output,path.basename(this.index)+'.coverage-gap.json'),
+      {schema:'learning-coach-recovery-coverage-gap-v1',app_id_hash:hash(this.appId),scoped:true,ids:gaps});
+    await Legacy.atomicJson(path.join(output,'.learning-coach-upload-receipts-'+hash(this.appId).slice(0,20)+'.json'),
+      {schema:'learning-coach-snapshot-upload-receipts-v1',vault_hash:hash(this.appId),receipts});
+    const result={record_count:ids.length,archive_count:archives.length,unresolved_gaps:gaps.length,receipt_count:receipts.length};
+    await Legacy.atomicJson(path.join(output,'EXPORT-COMPLETE.json'),result);
+    return result;
+  }
+  receiptAdapter(filename,clientId){
+    if(typeof clientId!=='string'||!clientId||clientId.length>512)throw Error('recovery_sqlite_receipt_client_identity_required');
+    const a=this.db.prepare('SELECT sha256,bytes FROM archives WHERE name=?').get(path.basename(filename));
+    if(!a)throw Error('recovery_sqlite_archive_not_committed');
+    return {expected:a,
+      find:(endpoint,sha,bytes)=>!!this.db.prepare('SELECT 1 FROM upload_receipts WHERE client_id IN (?,?) AND endpoint=? AND sha256=? AND bytes=?').get(clientId,'',endpoint,sha,bytes),
+      save:r=>{
+        if(r.sha256!==a.sha256||r.bytes!==a.bytes)throw Error('recovery_sqlite_receipt_archive_mismatch');
+        this.db.prepare('INSERT OR REPLACE INTO upload_receipts VALUES (?,?,?,?,?,?)').run(clientId,r.endpoint,r.sha256,r.bytes,r.received_at_utc,r.receipt_status);
+      }};
+  }
+}
+// Must be called under Legacy.withLock(index,...). No fallback after any
+// database/marker exists. If publication was interrupted, compare the source
+// exactly before finishing the marker, never overwrite an advanced v1 index.
+async function open(index,appId,{enable=true}={}){
+  const existing=await hasSqliteState(index), DatabaseSync=runtime();
+  if(!existing&&!enable)return null;
+  if(!DatabaseSync){
+    if(existing)throw Error('recovery_sqlite_runtime_required_after_migration');
+    return null;
+  }
+  const dest=dbName(index);
+  let marker=await readMarker(index);
+  if(!await exists(dest)){
+    if(existing||marker)throw markerError();
+    await migrate(index,appId,DatabaseSync);
+  }
+  for(const suffix of ['-wal','-shm','-journal'])await exists(dest+suffix);
+  // A disappeared main file is never intentionally recreated.
+  if(!await exists(dest))throw markerError();
+  const db=new DatabaseSync(dest);
+  try {
+    init(db);validate(db,appId);
+    if(marker){
+      if(marker.vault_hash!==hash(appId)||marker.database!==path.basename(dest)||
+         marker.migration_id!==meta(db,'migration_id'))throw markerError();
+    }else{
+      const source=await legacySource(index,appId);
+      if(source.digest!==meta(db,'legacy_digest')||await exists(index+'.transaction.json'))throw markerError();
+      await Legacy.atomicJson(index,{schema:MARKER,vault_hash:hash(appId),
+        database:path.basename(dest),migration_id:meta(db,'migration_id')});
+    }
+    if(db.prepare('PRAGMA journal_mode=WAL').get().journal_mode!=='wal')
+      throw Error('recovery_sqlite_wal_unavailable');
+    return new RecoveryStore(db,index,appId);
+  }catch(e){db.close();throw e;}
+}
+async function withReceiptStore(index,appId,filename,clientId,work){
+  if(!await hasSqliteState(index))return work(null);
+  return Legacy.withLock(index,async()=>{
+    const store=await open(index,appId,{enable:false});
+    if(!store)throw markerError();
+    try {return await work(store.receiptAdapter(filename,clientId));}
+    finally {store.close();}
+  });
+}
+module.exports={open,hasSqliteState,withReceiptStore,dbName,runtime,SCHEMA,MARKER};
 
 return module.exports; })();
 const RecoverySettings = (() => { const module = { exports: {} };
@@ -10888,7 +11730,7 @@ function requestJson(url, method, token, headers={}, bodyStream=null, timeout=60
 }
 function retryable(error) { return !(error && error.permanent); }
 function permanent(message) {const e=new Error(message); e.permanent=true;return e;}
-async function uploadArchive({endpoint, token, filename, appId, directory, timeout=120000, attempts=3, latestVault=false}) {
+async function uploadArchive({endpoint, token, filename, appId, directory, timeout=120000, attempts=3, latestVault=false, receiptStore=null}) {
   const url=validateEndpoint(endpoint);
   requireToken(token);
   if (!Number.isInteger(attempts) || attempts<1 || attempts>5) throw new Error('invalid_attempts');
@@ -10900,14 +11742,20 @@ async function uploadArchive({endpoint, token, filename, appId, directory, timeo
   const stat=await fsp.lstat(filename);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size<=0 || stat.size>MAX_UPLOAD_BYTES) throw new Error('invalid_archive_file');
   const h=await fileDigest(filename);
+  if(receiptStore && (latestVault || receiptStore.expected?.sha256!==h || receiptStore.expected?.bytes!==stat.size))
+    throw permanent('snapshot_sqlite_archive_hash_or_size_mismatch');
   const ledgerName=receiptFile(folder,appId);
-  const ledger=await readReceipts(ledgerName,appId);
-  if (!latestVault && ledger.receipts.some(r=>r.sha256===h && r.endpoint===url.origin+url.pathname && r.bytes===stat.size)) {
+  const ledger=receiptStore?null:await readReceipts(ledgerName,appId);
+  const endpointKey=url.origin+url.pathname;
+  const hasReceipt=receiptStore?receiptStore.find(endpointKey,h,stat.size):ledger.receipts.some(r=>r.sha256===h && r.endpoint===endpointKey && r.bytes===stat.size);
+  if (!latestVault && hasReceipt) {
     // A local receipt is not authoritative forever: confirm the remote archive still exists.
     const check=new URL('/v1/snapshots/'+h,url.origin);
     const remote=await requestJson(check,'GET',token,{},null,timeout);
-    if(remote.status===200 && remote.data?.stored===true && remote.data?.sha256===h && remote.data?.bytes===stat.size)
+    if(remote.status===200 && remote.data?.stored===true && remote.data?.sha256===h && remote.data?.bytes===stat.size) {
+      if(receiptStore) receiptStore.save({endpoint:endpointKey,sha256:h,bytes:stat.size,received_at_utc:new Date().toISOString(),receipt_status:'confirmed'});
       return {status:'already_acknowledged_and_confirmed',sha256:h,bytes:stat.size};
+    }
     if(remote.status!==404) throw new Error('remote_receipt_status_unexpected_http_'+remote.status);
     // Remote copy was deleted: re-send and repair remote storage idempotently.
   }
@@ -10931,11 +11779,15 @@ async function uploadArchive({endpoint, token, filename, appId, directory, timeo
       const final=await fsp.stat(filename);
       if(final.size!==stat.size || final.mtimeMs!==stat.mtimeMs || (await fileDigest(filename))!==h)
         throw permanent('snapshot_changed_during_transfer');
-      ledger.receipts=ledger.receipts.filter(r=>!(r.sha256===h && r.endpoint===url.origin+url.pathname));
-      ledger.receipts.push({endpoint:url.origin+url.pathname,sha256:h,bytes:stat.size,
+      const receipt={endpoint:endpointKey,sha256:h,bytes:stat.size,
         received_at_utc:new Date().toISOString(),archive_name:path.basename(filename),
-        receipt_status:result.data.duplicate?'duplicate':'stored'});
-      await writeReceipts(ledgerName,ledger);
+        receipt_status:result.data.duplicate?'duplicate':'stored'};
+      if(receiptStore) receiptStore.save(receipt);
+      else {
+        ledger.receipts=ledger.receipts.filter(r=>!(r.sha256===h && r.endpoint===endpointKey));
+        ledger.receipts.push(receipt);
+        await writeReceipts(ledgerName,ledger);
+      }
       return {status:result.data.duplicate?'duplicate_on_server':'uploaded',sha256:h,bytes:stat.size};
     } catch(e) {if(!retryable(e) || n===attempts-1) throw e;await wait(400*2**n);}
   }
@@ -11213,6 +12065,7 @@ const os=require('node:os');
 const path=require('node:path');
 const crypto=require('node:crypto');
 
+
 const ENDPOINT=SnapshotEnrollment.ENDPOINT;
 const MIN_INTERVAL_MS=60*1000;
 const MAX_LOCAL_BYTES=2*1024*1024*1024;
@@ -11286,7 +12139,7 @@ class TeamSnapshotAutoSync {
                 enrollment=null, telemetryProvider=null,
                 statusReporter=SnapshotEnrollment.postOperationalStatus,
                 onStatus = () => {}, home = os.homedir(),
-                intervalMs = MIN_INTERVAL_MS } = {}) {
+                intervalMs = MIN_INTERVAL_MS, queueFactory=SnapshotQueue.open } = {}) {
     if (!core || !uploader) throw new Error('team_backup_core_and_uploader_required');
     if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS)
       throw new Error('team_backup_interval_too_short');
@@ -11316,11 +12169,14 @@ class TeamSnapshotAutoSync {
     this.lastError=null;
     this.lastUploadedAt=null;
     this.state='inactive';
+    this.queueFactory=queueFactory;
+    this.queueStore=null;
+    this.queueClient=null;
   }
   status(state, error = null) {
     this.state=state;
     this.lastError=error ? String(error?.message || error).slice(0,240) : null;
-    this.onStatus({state, lastError:this.lastError, lastUploadedAt:this.lastUploadedAt});
+    this.onStatus({state, lastError:this.lastError, lastUploadedAt:this.lastUploadedAt,recoveryStorage:this.recoveryStorage||null});
   }
   async start() {
     if (this.running) return;
@@ -11384,41 +12240,57 @@ class TeamSnapshotAutoSync {
       // deduplication identities locally and archive just newly seen records.
       // Never use the unscoped recovery-incremental forensic export for upload.
       const result=await this.core.captureLocal(this.app,'recovery',{
-        directory:this.directory,incremental:true,
+        directory:this.directory,incremental:true,storage:'auto',
       });
+      this.recoveryStorage=result?.recovery_storage || null;
       if(result?.recovery_warning) this.lastRecoveryError=result.recovery_warning;
     } catch (error) {
       // Do not silently report a complete backup when the source is unavailable.
       this.lastRecoveryError=String(error?.message || error).slice(0,240);
     }
   }
-  async uploadWithToken(filename,timeout=120000,attempts=2) {
+  async uploadWithToken(filename,timeout=120000,attempts=2,initialCredentials=null) {
     const latestVault=path.basename(filename).startsWith('learning-coach-vault-');
-    let credentials=await this.enrollment.credential();
-    try {
-      return await this.uploader.uploadArchive({
+    const scoped=path.basename(filename).startsWith('learning-coach-scoped-recovery-');
+    const send=async(credentials,n)=>{
+      const upload=receiptStore=>this.uploader.uploadArchive({
         endpoint:ENDPOINT,token:credentials.token,
-        filename,appId:this.app.appId,directory:this.directory,attempts,timeout,
-        latestVault,
+        filename,appId:this.app.appId,directory:this.directory,attempts:n,timeout,
+        latestVault,receiptStore,
       });
-    } catch(error) {
+      // A migrated ledger will refuse to upload an uncommitted or corrupt
+      // Recovery archive. Legacy JSON installations keep their old protocol.
+      const receipt=await (scoped&&this.core.withRecoveryReceiptStore?
+        this.core.withRecoveryReceiptStore(this.app.appId,this.directory,filename,credentials.client_id,upload):upload(null));
+      return {...receipt,client_id:credentials.client_id};
+    };
+    let credentials=initialCredentials||await this.enrollment.credential();
+    try {return await send(credentials,attempts);}
+    catch(error) {
       if(!/http_401/.test(String(error?.message||error))) throw error;
       credentials=await this.enrollment.credential({force:true});
-      return await this.uploader.uploadArchive({
-        endpoint:ENDPOINT,token:credentials.token,
-        filename,appId:this.app.appId,directory:this.directory,attempts:1,timeout,
-        latestVault,
-      });
+      return send(credentials,1);
     }
   }
   async uploadPending() {
     const archives=(await this.uploader.listArchives(this.directory))
-      .sort((a,b)=>a.modified-b.modified);
+      .filter(a=>SnapshotQueue.NAME.test(a.name)).sort((a,b)=>a.modified-b.modified);
+    let credentials=null;
+    if(this.queueStore){
+      await this.queueStore.reconcile(archives);
+      this.ackedNames.clear();
+      credentials=await this.enrollment.credential();
+      this.queueClient=credentials.client_id;
+      for(const a of archives)if(this.queueStore.confirmed(a.name,this.queueClient,ENDPOINT))this.ackedNames.add(a.name);
+    }
     let uploaded=0;
     const errors=[];
     // Never allow an older queued full Vault image to replace a newer one.
     const newestVault=archives.filter(a=>a.name.startsWith('learning-coach-vault-'))
       .sort((a,b)=>b.modified-a.modified || b.name.localeCompare(a.name))[0];
+    // If cleanup of old Vaults was interrupted, re-confirm the newest before
+    // deleting them, even when its cached receipt is still fresh.
+    if(newestVault&&archives.some(a=>a.name.startsWith('learning-coach-vault-')&&a.name!==newestVault.name))this.ackedNames.delete(newestVault.name);
     const queue=[
       ...(newestVault ? [newestVault] : []),
       ...archives.filter(a=>!a.name.startsWith('learning-coach-vault-')),
@@ -11427,10 +12299,16 @@ class TeamSnapshotAutoSync {
     for (const archive of queue) {
       if (!this.running || uploaded >= MAX_UPLOADS_PER_TICK) break;
       if (this.ackedNames.has(archive.name)) continue;
-      if (Date.now() < (this.retryAfter.get(archive.name) || 0)) continue;
+      const retryAt=this.queueStore?this.queueStore.get(archive.name)?.retry_at:this.retryAfter.get(archive.name);
+      if (Date.now() < (retryAt || 0)) continue;
       // The uploader verifies the exact server receipt and persists it durably.
       try {
-        await this.uploadWithToken(archive.filename);
+        const receipt=await this.uploadWithToken(archive.filename,120000,2,credentials);
+        credentials=null; // refresh through enrollment on subsequent sends
+        if(this.queueStore){
+          if(receipt.client_id!==this.queueClient){this.ackedNames.clear();this.queueClient=receipt.client_id;credentials=null;}
+          await this.queueStore.ack(archive.name,receipt,ENDPOINT);
+        }
         this.ackedNames.add(archive.name);
         this.retryAfter.delete(archive.name);
         uploaded++;
@@ -11441,7 +12319,10 @@ class TeamSnapshotAutoSync {
           for (const old of archives) {
             if (!old.name.startsWith('learning-coach-vault-') ||
                 old.name === archive.name) continue;
+            // Persist retirement only after deletion; a crash is conservatively
+            // visible as a missing row, never as an acknowledged new archive.
             await fsp.unlink(old.filename);
+            this.queueStore?.removed(old.name);
             this.ackedNames.delete(old.name);
             this.retryAfter.delete(old.name);
           }
@@ -11449,7 +12330,9 @@ class TeamSnapshotAutoSync {
       } catch (error) {
         const errorText=String(error?.message || error).slice(0,100);
         const permanent=/rejected_http_(401|403|413|422)|snapshot_hash_conflict/.test(errorText);
-        this.retryAfter.set(archive.name,Date.now()+(permanent?15*60*1000:2*60*1000));
+        const retryAt=Date.now()+(permanent?15*60*1000:2*60*1000);
+        if(this.queueStore)this.queueStore.fail(archive.name,retryAt);
+        else this.retryAfter.set(archive.name,retryAt);
         errors.push(archive.name.split('-')[2] + ': ' + errorText);
         if (errors.length >= MAX_UPLOADS_PER_TICK) break;
       }
@@ -11460,7 +12343,7 @@ class TeamSnapshotAutoSync {
   async pruneConfirmedArchives(now = Date.now()) {
     // 30-day local history. Only prune a previously confirmed upload; do not
     // touch pending/failed archives even when disk is full.
-    const archives=await this.uploader.listArchives(this.directory);
+    const archives=(await this.uploader.listArchives(this.directory)).filter(a=>SnapshotQueue.NAME.test(a.name));
     let removed=0;
     for (const archive of archives) {
       if (!this.ackedNames.has(archive.name)) continue;
@@ -11481,6 +12364,7 @@ class TeamSnapshotAutoSync {
         continue;
       }
       await fsp.unlink(archive.filename);
+      this.queueStore?.removed(archive.name);
       this.ackedNames.delete(archive.name);
       removed++;
     }
@@ -11493,7 +12377,7 @@ class TeamSnapshotAutoSync {
     // Server only receives counts/state, never file names, paths, contents,
     // vault details, exceptions, or Telemetry credentials.
     const all=await this.uploader.listArchives(this.directory);
-    const pending_count=all.filter(a=>!this.ackedNames.has(a.name)).length;
+    const pending_count=this.queueStore?this.queueStore.pendingCount(this.queueClient,ENDPOINT):all.filter(a=>SnapshotQueue.NAME.test(a.name)&&!this.ackedNames.has(a.name)).length;
     const state=String(this.state||'retry_pending');
     if(!['starting','ok','partial_recovery_unavailable','retry_pending',
          'local_quota_paused','local_storage_error'].includes(state)) return;
@@ -11508,23 +12392,25 @@ class TeamSnapshotAutoSync {
     if (!this.running || this.busy) return;
     this.busy=true;
     try {
+      this.queueStore=await this.queueFactory(this.directory,this.app.appId);
       await this.captureChanged({vaultNow});
       let uploadError=null;
       try { await this.uploadPending(); }
       catch (error) { uploadError=error; }
       await this.pruneConfirmedArchives();
-      if (uploadError || this.lastVaultError)
-        this.status('retry_pending',uploadError || new Error('vault_capture_pending:'+this.lastVaultError));
+      const pending=this.queueStore?.pendingCount(this.queueClient,ENDPOINT)||0;
+      if (uploadError || this.lastVaultError || pending)
+        this.status('retry_pending',uploadError || new Error(this.lastVaultError?'vault_capture_pending:'+this.lastVaultError:'snapshot_queue_pending:'+pending));
       else if (this.localQuotaPaused) this.status('local_quota_paused',new Error('Private 2GiB archive cap reached; confirmed uploads continue, pending files retained.'));
       else this.status(this.lastRecoveryError ? 'partial_recovery_unavailable' : 'ok',
         this.lastRecoveryError ? new Error(this.lastRecoveryError) : null);
     } catch (error) {
       this.status('retry_pending',error);
     } finally {
-      this.busy=false;
-      // Status reporting is independent; errors must never break backups.
+      // Keep the queue connection and busy guard until status completes.
       try {await this.reportOperationalStatus();}
       catch (_) { /* Best-effort heartbeat; next tick retries. */ }
+      finally {try{this.queueStore?.close();}finally{this.queueStore=null;this.busy=false;}}
     }
   }
 }
@@ -11545,6 +12431,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
+
 
 
 
@@ -11934,6 +12821,20 @@ async function captureLocal(app, mode, options = {}) {
     const filename = RecoveryIncremental.indexLocation(directory, app?.appId,
       { scoped: scopedIncremental });
     return RecoveryIncremental.withLock(filename, async () => {
+      // Only automatic scoped Recovery opts in; a migrated scoped ledger
+      // always stays on SQLite, even if an older runtime lacks node:sqlite.
+      const store=scopedIncremental?await RecoverySqlite.open(filename,app.appId,{enable:options.storage==='auto'}):null;
+      if(store) {
+        try {
+          await store.recover();
+          await store.auditArchives();
+          const result=await captureLocal(app,mode,{...options,__lockOwned:true,__ledgerFile:filename,__store:store});
+          const gap=store.warning();
+          if(gap)result.recovery_warning=gap;
+          result.recovery_storage='sqlite';
+          return result;
+        } finally {store.close();}
+      }
       // Recover a previous transaction even when the source IDB is unavailable.
       const recovered=await RecoveryIncremental.recoverTransaction(filename,app.appId,{scoped:scopedIncremental});
       const result=await captureLocal(app, mode,
@@ -11941,6 +12842,7 @@ async function captureLocal(app, mode, options = {}) {
       const gap=await RecoveryIncremental.coverageWarning(filename,app.appId,{scoped:scopedIncremental});
       if(gap) result.recovery_warning=gap;
       else if(recovered==='incomplete_preserved') result.recovery_warning='interrupted_partial_preserved_all_intended_records_recovered';
+      result.recovery_storage='json';
       return result;
     });
   }
@@ -11970,9 +12872,9 @@ async function captureLocal(app, mode, options = {}) {
       database.otherRows = [];
     }
     if (incrementalRequested) {
-      const ledger = await RecoveryIncremental.readIndex(options.__ledgerFile,
+      const ledger = options.__store?null:await RecoveryIncremental.readIndex(options.__ledgerFile,
         app.appId, { scoped: scopedIncremental });
-      const plan = await RecoveryIncremental.plan(database, ledger);
+      const plan = options.__store?await options.__store.plan(database):await RecoveryIncremental.plan(database, ledger);
       incremental = { ledger, pending: plan.pending, scanned: plan.inspected,
         skipped: plan.alreadyArchived, added: plan.pending.length };
       if (!plan.pending.length) return { mode, file: null, already_captured: true,
@@ -12030,9 +12932,12 @@ async function captureLocal(app, mode, options = {}) {
   const temp = output + '.partial';
   const summary = { mode, counts: null, file: output };
   try {
-    if (config.incrementalPlan) await RecoveryIncremental.beginTransaction(
-      options.__ledgerFile,config.incrementalPlan.ledger,config.incrementalPlan.pending,output,
-      {scoped:scopedIncremental});
+    if (config.incrementalPlan) {
+      if(options.__store) await options.__store.begin(config.incrementalPlan.pending,output);
+      else await RecoveryIncremental.beginTransaction(
+        options.__ledgerFile,config.incrementalPlan.ledger,config.incrementalPlan.pending,output,
+        {scoped:scopedIncremental});
+    }
     const input = Readable.from(makeExportLines(app, mode, config, summary), { encoding: 'utf8' });
     const zip = zlib.createGzip({ level: 6 });
     await pipeline(input, zip, fs.createWriteStream(temp, { flags: 'wx', mode: 0o600 }));
@@ -12048,9 +12953,12 @@ async function captureLocal(app, mode, options = {}) {
     if (config.incrementalPlan) {
       // Commit only after the archive is durable. The journal allows the next
       // run to replay this exact batch without consulting expired IDB history.
-      await RecoveryIncremental.commit(options.__ledgerFile, config.incrementalPlan.ledger,
-        config.incrementalPlan.pending, archive);
-      await RecoveryIncremental.finishTransaction(options.__ledgerFile);
+      if(options.__store) await options.__store.commit(archive);
+      else {
+        await RecoveryIncremental.commit(options.__ledgerFile, config.incrementalPlan.ledger,
+          config.incrementalPlan.pending, archive);
+        await RecoveryIncremental.finishTransaction(options.__ledgerFile);
+      }
       archive.new_records = config.incrementalPlan.added;
       archive.skipped_records = config.incrementalPlan.skipped;
       archive.scanned_records = config.incrementalPlan.scanned;
@@ -12063,8 +12971,12 @@ async function captureLocal(app, mode, options = {}) {
   }
 }
 
+async function withRecoveryReceiptStore(appId,directory,filename,clientId,work){
+  const index=RecoveryIncremental.indexLocation(directory,appId,{scoped:true});
+  return RecoverySqlite.withReceiptStore(index,appId,filename,clientId,work);
+}
 module.exports = {
-  SCHEMA, LIMITS, safePath, isObsidianNativePath, recoveryRelativePath, stableFileList, stableFolders,
+  withRecoveryReceiptStore, SCHEMA, LIMITS, safePath, isObsidianNativePath, recoveryRelativePath, stableFileList, stableFolders,
   inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, diagnoseRecoveryPaths, selectAllRecoveryRows, perVaultRecoveryDatabaseConfirmed,
   readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics, RecoveryIncremental,
 };
@@ -12167,6 +13079,7 @@ class VaultSnapshotManager {
         const shared=String(tm?.settings?.uploadClientId || 'ثبت‌نام نشده');
         new Notice('Telemetry: '+tstatus+' | Snapshot: '+String(state.state || 'نامشخص')+
           ' | شناسه مشترک: '+shared+
+          (state.recoveryStorage ? ' | Recovery storage: '+state.recoveryStorage : '')+
           (state.lastError ? ' | خطا: ' + state.lastError : '') +
           (state.lastUploadedAt ? ' | آخرین رسید: ' + state.lastUploadedAt : ''),16000);
       },
