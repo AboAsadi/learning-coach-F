@@ -71,7 +71,8 @@ export function createSnapshotReceiver({directory,token,maxBytes=256*1024*1024,m
       await safeVerifyGzip(temp,maxDecompressedBytes);
       const verified=await verifySnapshotArchive(temp);
       if(!verified.valid||verified.compressed_sha256!==wanted) return json(res,422,{error:'archive_validation_failed'});
-      const sync=await fsp.open(temp,'r');try{await sync.sync();}finally{await sync.close();}
+      // FlushFileBuffers on Windows needs a write-capable handle.
+      const sync=await fsp.open(temp,'r+');try{await sync.sync();}finally{await sync.close();}
       try {await fsp.link(temp,filename);} catch(e){
         if(e.code!=='EEXIST') throw e;
         const other=await fsp.stat(filename);
