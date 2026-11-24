@@ -112,7 +112,7 @@ class TeamSnapshotAutoSync {
   status(state, error = null) {
     this.state=state;
     this.lastError=error ? String(error?.message || error).slice(0,240) : null;
-    this.onStatus({state, lastError:this.lastError, lastUploadedAt:this.lastUploadedAt});
+    this.onStatus({state, lastError:this.lastError, lastUploadedAt:this.lastUploadedAt,recoveryStorage:this.recoveryStorage||null});
   }
   async start() {
     if (this.running) return;
@@ -176,8 +176,9 @@ class TeamSnapshotAutoSync {
       // deduplication identities locally and archive just newly seen records.
       // Never use the unscoped recovery-incremental forensic export for upload.
       const result=await this.core.captureLocal(this.app,'recovery',{
-        directory:this.directory,incremental:true,
+        directory:this.directory,incremental:true,storage:'auto',
       });
+      this.recoveryStorage=result?.recovery_storage || null;
       if(result?.recovery_warning) this.lastRecoveryError=result.recovery_warning;
     } catch (error) {
       // Do not silently report a complete backup when the source is unavailable.
@@ -186,21 +187,24 @@ class TeamSnapshotAutoSync {
   }
   async uploadWithToken(filename,timeout=120000,attempts=2) {
     const latestVault=path.basename(filename).startsWith('learning-coach-vault-');
-    let credentials=await this.enrollment.credential();
-    try {
-      return await this.uploader.uploadArchive({
+    const scoped=path.basename(filename).startsWith('learning-coach-scoped-recovery-');
+    const send=(credentials,n)=>{
+      const upload=receiptStore=>this.uploader.uploadArchive({
         endpoint:ENDPOINT,token:credentials.token,
-        filename,appId:this.app.appId,directory:this.directory,attempts,timeout,
-        latestVault,
+        filename,appId:this.app.appId,directory:this.directory,attempts:n,timeout,
+        latestVault,receiptStore,
       });
-    } catch(error) {
+      // A migrated ledger will refuse to upload an uncommitted or corrupt
+      // Recovery archive. Legacy JSON installations keep their old protocol.
+      return scoped&&this.core.withRecoveryReceiptStore?
+        this.core.withRecoveryReceiptStore(this.app.appId,this.directory,filename,credentials.client_id,upload):upload(null);
+    };
+    let credentials=await this.enrollment.credential();
+    try {return await send(credentials,attempts);}
+    catch(error) {
       if(!/http_401/.test(String(error?.message||error))) throw error;
       credentials=await this.enrollment.credential({force:true});
-      return await this.uploader.uploadArchive({
-        endpoint:ENDPOINT,token:credentials.token,
-        filename,appId:this.app.appId,directory:this.directory,attempts:1,timeout,
-        latestVault,
-      });
+      return send(credentials,1);
     }
   }
   async uploadPending() {
