@@ -159,8 +159,8 @@ function combine(base,proposed,current){
   return result;
 }
 async function write(file,state,vault){
-  validate(state,state.session_id);
   return withDb(file,state.session_id,vault,state,db=>{
+    validate(state,state.session_id);
     const base=baselines.get(state);
     if(!base)throw Error('telemetry_sqlite_write_without_read');
     const updated=O.tx(db,()=>{
@@ -193,8 +193,8 @@ function journalMeta(journal,id){
   return {digest:O.sha(JSON.stringify(journal)),rows};
 }
 async function beginJournal(file,defaults,vault,journal){
-  const m=journalMeta(journal,defaults.session_id);
   return withDb(file,defaults.session_id,vault,defaults,db=>O.tx(db,()=>{
+    const m=journalMeta(journal,defaults.session_id);
     const active=db.prepare('SELECT digest FROM journal_intents WHERE completed_at IS NULL').get();
     if(active&&active.digest!==m.digest)throw Error('telemetry_sqlite_journal_conflict');
     const existing=db.prepare('SELECT digest FROM journal_intents WHERE digest=?').get(m.digest);
