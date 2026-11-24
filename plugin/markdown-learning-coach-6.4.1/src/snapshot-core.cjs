@@ -12,6 +12,7 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const RecoveryForensics = require('./recovery-forensics.cjs');
 const RecoveryIncremental = require('./recovery-incremental.cjs');
+const RecoverySqlite = require('./recovery-store.cjs');
 
 const SCHEMA = 'learning-coach-local-snapshot-v2';
 const LIMITS = Object.freeze({ maxFiles: 25000, maxFileBytes: 512 * 1024 ** 2,
@@ -399,6 +400,20 @@ async function captureLocal(app, mode, options = {}) {
     const filename = RecoveryIncremental.indexLocation(directory, app?.appId,
       { scoped: scopedIncremental });
     return RecoveryIncremental.withLock(filename, async () => {
+      // Only automatic scoped Recovery opts in; a migrated scoped ledger
+      // always stays on SQLite, even if an older runtime lacks node:sqlite.
+      const store=scopedIncremental?await RecoverySqlite.open(filename,app.appId,{enable:options.storage==='auto'}):null;
+      if(store) {
+        try {
+          await store.recover();
+          await store.auditArchives();
+          const result=await captureLocal(app,mode,{...options,__lockOwned:true,__ledgerFile:filename,__store:store});
+          const gap=store.warning();
+          if(gap)result.recovery_warning=gap;
+          result.recovery_storage='sqlite';
+          return result;
+        } finally {store.close();}
+      }
       // Recover a previous transaction even when the source IDB is unavailable.
       const recovered=await RecoveryIncremental.recoverTransaction(filename,app.appId,{scoped:scopedIncremental});
       const result=await captureLocal(app, mode,
@@ -406,6 +421,7 @@ async function captureLocal(app, mode, options = {}) {
       const gap=await RecoveryIncremental.coverageWarning(filename,app.appId,{scoped:scopedIncremental});
       if(gap) result.recovery_warning=gap;
       else if(recovered==='incomplete_preserved') result.recovery_warning='interrupted_partial_preserved_all_intended_records_recovered';
+      result.recovery_storage='json';
       return result;
     });
   }
@@ -435,9 +451,9 @@ async function captureLocal(app, mode, options = {}) {
       database.otherRows = [];
     }
     if (incrementalRequested) {
-      const ledger = await RecoveryIncremental.readIndex(options.__ledgerFile,
+      const ledger = options.__store?null:await RecoveryIncremental.readIndex(options.__ledgerFile,
         app.appId, { scoped: scopedIncremental });
-      const plan = await RecoveryIncremental.plan(database, ledger);
+      const plan = options.__store?await options.__store.plan(database):await RecoveryIncremental.plan(database, ledger);
       incremental = { ledger, pending: plan.pending, scanned: plan.inspected,
         skipped: plan.alreadyArchived, added: plan.pending.length };
       if (!plan.pending.length) return { mode, file: null, already_captured: true,
@@ -495,9 +511,12 @@ async function captureLocal(app, mode, options = {}) {
   const temp = output + '.partial';
   const summary = { mode, counts: null, file: output };
   try {
-    if (config.incrementalPlan) await RecoveryIncremental.beginTransaction(
-      options.__ledgerFile,config.incrementalPlan.ledger,config.incrementalPlan.pending,output,
-      {scoped:scopedIncremental});
+    if (config.incrementalPlan) {
+      if(options.__store) await options.__store.begin(config.incrementalPlan.pending,output);
+      else await RecoveryIncremental.beginTransaction(
+        options.__ledgerFile,config.incrementalPlan.ledger,config.incrementalPlan.pending,output,
+        {scoped:scopedIncremental});
+    }
     const input = Readable.from(makeExportLines(app, mode, config, summary), { encoding: 'utf8' });
     const zip = zlib.createGzip({ level: 6 });
     await pipeline(input, zip, fs.createWriteStream(temp, { flags: 'wx', mode: 0o600 }));
@@ -513,9 +532,12 @@ async function captureLocal(app, mode, options = {}) {
     if (config.incrementalPlan) {
       // Commit only after the archive is durable. The journal allows the next
       // run to replay this exact batch without consulting expired IDB history.
-      await RecoveryIncremental.commit(options.__ledgerFile, config.incrementalPlan.ledger,
-        config.incrementalPlan.pending, archive);
-      await RecoveryIncremental.finishTransaction(options.__ledgerFile);
+      if(options.__store) await options.__store.commit(archive);
+      else {
+        await RecoveryIncremental.commit(options.__ledgerFile, config.incrementalPlan.ledger,
+          config.incrementalPlan.pending, archive);
+        await RecoveryIncremental.finishTransaction(options.__ledgerFile);
+      }
       archive.new_records = config.incrementalPlan.added;
       archive.skipped_records = config.incrementalPlan.skipped;
       archive.scanned_records = config.incrementalPlan.scanned;
@@ -528,8 +550,12 @@ async function captureLocal(app, mode, options = {}) {
   }
 }
 
+async function withRecoveryReceiptStore(appId,directory,filename,clientId,work){
+  const index=RecoveryIncremental.indexLocation(directory,appId,{scoped:true});
+  return RecoverySqlite.withReceiptStore(index,appId,filename,clientId,work);
+}
 module.exports = {
-  SCHEMA, LIMITS, safePath, isObsidianNativePath, recoveryRelativePath, stableFileList, stableFolders,
+  withRecoveryReceiptStore, SCHEMA, LIMITS, safePath, isObsidianNativePath, recoveryRelativePath, stableFileList, stableFolders,
   inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, diagnoseRecoveryPaths, selectAllRecoveryRows, perVaultRecoveryDatabaseConfirmed,
   readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics, RecoveryIncremental,
 };
