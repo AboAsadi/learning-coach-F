@@ -1,14 +1,15 @@
 {
   "name": "markdown-learning-coach-snapshot-pilot",
-  "version": "6.4.2-beta.7",
+  "version": "6.4.2-beta.8",
   "private": true,
-  "description": "Learning Coach desktop pilot: durable incremental Recovery and automatic latest Vault.",
+  "description": "Learning Coach desktop pilot: SQLite scoped Recovery metadata, JSON compatibility and crash replay.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test tests/*.test.cjs",
     "verify:baseline": "node verify-baseline.mjs",
     "check": "npm run build && node --check main.js && npm test && npm run verify:baseline",
-    "verify:snapshot": "node tools/verify-snapshot.mjs"
+    "verify:snapshot": "node tools/verify-snapshot.mjs",
+    "stress:recovery": "node tools/stress-recovery-sqlite.cjs"
   }
 }
