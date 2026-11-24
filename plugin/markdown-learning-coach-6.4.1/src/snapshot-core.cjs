@@ -1,6 +1,7 @@
 'use strict';
 // Local-only, read-only Vault and core File Recovery capture.
-// Intentionally no HTTP, socket, fetch, Telemetry, GitHub or write-to-Vault APIs.
+// No outbound HTTP, fetch, Telemetry, GitHub or write-to-Vault APIs.
+// Incremental collection uses a local kernel-owned loopback mutex.
 const fs = require('node:fs');
 const fsPromises = require('node:fs/promises');
 const path = require('node:path');
@@ -397,8 +398,12 @@ async function captureLocal(app, mode, options = {}) {
     if (!existing?.isDirectory()) throw new Error('export_directory_missing');
     const filename = RecoveryIncremental.indexLocation(directory, app?.appId,
       { scoped: scopedIncremental });
-    return RecoveryIncremental.withLock(filename, () => captureLocal(app, mode,
-      { ...options, __lockOwned: true, __ledgerFile: filename }));
+    return RecoveryIncremental.withLock(filename, async () => {
+      // Recover a previous transaction even when the source IDB is unavailable.
+      await RecoveryIncremental.recoverTransaction(filename,app.appId,{scoped:scopedIncremental});
+      return captureLocal(app, mode,
+        { ...options, __lockOwned: true, __ledgerFile: filename });
+    });
   }
   const vault = app?.vault;
   if (!vault || (mode === 'vault' || mode === 'both') &&
@@ -486,10 +491,15 @@ async function captureLocal(app, mode, options = {}) {
   const temp = output + '.partial';
   const summary = { mode, counts: null, file: output };
   try {
+    if (config.incrementalPlan) await RecoveryIncremental.beginTransaction(
+      options.__ledgerFile,config.incrementalPlan.ledger,config.incrementalPlan.pending,output,
+      {scoped:scopedIncremental});
     const input = Readable.from(makeExportLines(app, mode, config, summary), { encoding: 'utf8' });
     const zip = zlib.createGzip({ level: 6 });
     await pipeline(input, zip, fs.createWriteStream(temp, { flags: 'wx', mode: 0o600 }));
+    if(config.incrementalPlan) await RecoveryIncremental.syncFile(temp);
     await fsPromises.rename(temp, output);
+    if(config.incrementalPlan) await RecoveryIncremental.syncDirectory(directory);
     const compressedInfo = await fsPromises.stat(output);
     const archiveHash = crypto.createHash('sha256');
     for await (const chunk of fs.createReadStream(output)) archiveHash.update(chunk);
@@ -497,18 +507,19 @@ async function captureLocal(app, mode, options = {}) {
       compressed_sha256: archiveHash.digest('hex'),
       excluded_recovery_records: config.recovery?.stats.excluded_outside_vault_or_hidden || 0 };
     if (config.incrementalPlan) {
-      // This update is performed ONLY after the finalized archive has been written.
-      // If it fails, the archive remains available and the next run may repeat those
-      // records rather than silently considering uncommitted data preserved.
+      // Commit only after the archive is durable. The journal allows the next
+      // run to replay this exact batch without consulting expired IDB history.
       await RecoveryIncremental.commit(options.__ledgerFile, config.incrementalPlan.ledger,
         config.incrementalPlan.pending, archive);
+      await RecoveryIncremental.finishTransaction(options.__ledgerFile);
       archive.new_records = config.incrementalPlan.added;
       archive.skipped_records = config.incrementalPlan.skipped;
       archive.scanned_records = config.incrementalPlan.scanned;
     }
     return archive;
   } catch (error) {
-    await fsPromises.unlink(temp).catch(() => {});
+    // Incremental intent and any partial bytes survive failures for replay.
+    if(!config.incrementalPlan) await fsPromises.unlink(temp).catch(() => {});
     throw error;
   }
 }
