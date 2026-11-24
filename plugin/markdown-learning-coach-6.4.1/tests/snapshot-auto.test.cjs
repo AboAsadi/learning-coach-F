@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const A = require('../src/snapshot-auto.cjs');
 
-async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=false }={}) {
+async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=false, sqlite=false }={}) {
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'lc-auto-test-'));
   const vault=path.join(root,'vault');
   await fs.mkdir(path.join(vault,'.obsidian','plugins','markdown-learning-coach-v5'),{recursive:true});
@@ -49,7 +49,7 @@ async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=fal
       assert.equal(args.token,'T'.repeat(64));
       assert.equal(args.directory,A.privateDirectory(app.appId,root));
       uploads.push(path.basename(args.filename));
-      return {status:'uploaded'};
+      return {status:'uploaded',sha256:require('node:crypto').createHash('sha256').update(await fs.readFile(args.filename)).digest('hex'),bytes:(await fs.stat(args.filename)).size};
     },
   };
   const states=[];
@@ -71,8 +71,8 @@ async function fixture({ enrollmentOk=true, recovery=true, badRecoveryUpload=fal
       statusReports.push(metadata);
       return true;
     },
-    home:root,onStatus:s=>states.push(s),intervalMs:A.MIN_INTERVAL_MS});
-  const cleanup=async()=>{agent.stop();await fs.rm(root,{recursive:true,force:true});};
+    home:root,onStatus:s=>states.push(s),intervalMs:A.MIN_INTERVAL_MS,queueFactory:sqlite?undefined:async()=>null});
+  const cleanup=async()=>{agent.stop();await until(()=>!agent.busy);await fs.rm(root,{recursive:true,force:true});};
   return {app,agent,captures,uploads,states,files,folders,enrollmentCalls,statusReports,cleanup,root};
 }
 async function until(predicate,timeout=2000) {
@@ -239,5 +239,29 @@ test('status heartbeat sends only queue counts and never file content',async()=>
     assert.deepEqual(Object.keys(report).sort(),['last_ack_utc','pending_count','state']);
     await f.agent.tick();
     assert.equal(f.statusReports.length,1,'bounded heartbeat every five minutes');
+  }finally{await f.cleanup();}
+});
+
+test('SQLite Snapshot queue persists verified receipts and retries across independent ticks',{skip:!require('../src/operational-sqlite.cjs').runtime()},async()=>{
+  const f=await fixture({sqlite:true});
+  try{
+    await f.agent.start();
+    await until(()=>f.agent.state==='ok'&&!f.agent.busy,5000);
+    assert.equal(f.uploads.length,2);
+    // Simulate loss of all volatile acknowledgments and retry state.
+    f.agent.ackedNames.clear();f.agent.retryAfter.clear();
+    await f.agent.tick();
+    assert.equal(f.uploads.length,2);
+    const Q=require('../src/snapshot-queue.cjs');
+    const queue=await Q.open(f.agent.directory,f.app.appId);
+    try{
+      assert.equal(queue.pendingCount('a'.repeat(32),A.ENDPOINT),0);
+      const recovery=(await f.agent.uploader.listArchives(f.agent.directory)).find(x=>x.name.includes('scoped-recovery'));
+      queue.fail(recovery.name,Date.now()+60000);
+    }finally{queue.close();}
+    await f.agent.tick();
+    assert.equal(f.agent.state,'retry_pending');
+    assert.equal(f.uploads.length,2);
+    assert.match(f.agent.lastError,/snapshot_queue_pending/);
   }finally{await f.cleanup();}
 });
