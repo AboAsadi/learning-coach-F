@@ -6,6 +6,7 @@ const fsSync=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const Legacy=require('./recovery-incremental.cjs');
+const O=require('./operational-sqlite.cjs');
 const SCHEMA=1, MARKER='learning-coach-recovery-sqlite-v1';
 const MAX_TRACKED=2000000, MAX_BATCH=100000, SLICE=250;
 const AUDIT_INTERVAL=24*60*60*1000;
@@ -14,21 +15,7 @@ const validName=n=>typeof n==='string'&&/^learning-coach-scoped-recovery-[A-Za-z
 const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
 const dbName=index=>index+'.sqlite3';
 const markerError=()=>new Error('recovery_sqlite_migration_marker_or_database_mismatch');
-let cachedRuntime;
-function runtime() {
-  if(cachedRuntime!==undefined) return cachedRuntime;
-  try {
-    const {DatabaseSync}=require('node:sqlite');
-    const probe=new DatabaseSync(':memory:');
-    try {probe.prepare('SELECT 1 AS n').get();} finally {probe.close();}
-    cachedRuntime=DatabaseSync;
-  } catch(error) {
-    // Only feature detection may choose JSON; failures opening a real database
-    // must never be classified as runtime incompatibility.
-    cachedRuntime=null;
-  }
-  return cachedRuntime;
-}
+const runtime=O.runtime;
 async function exists(file) {
   try {
     const st=await fs.lstat(file);
