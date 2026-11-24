@@ -324,6 +324,46 @@ class RecoveryStore {
     const n=this.db.prepare('SELECT count(*) AS n FROM coverage_gaps').get().n;
     return n?'interrupted_recovery_records_not_yet_preserved:'+n:null;
   }
+  // Explicit offline export for controlled downgrade. Verify all archived
+  // content, not only metadata; do not activate the exported ledger or delete DB.
+  async exportLegacy(output){
+    if(this.pending())throw Error('recovery_sqlite_rollback_pending_batch');
+    const ids=[],archives=[];
+    const lookup=this.db.prepare('SELECT record_id FROM recovery_records WHERE archive_name=? ORDER BY record_id');
+    for(const a of this.db.prepare('SELECT * FROM archives ORDER BY committed_at,name').iterate()){
+      const batchIds=lookup.all(a.name).map(x=>x.record_id);
+      if(batchIds.length!==a.added||batchIds.length>MAX_BATCH)throw Error('recovery_sqlite_rollback_count_mismatch');
+      const verified=await Legacy.verifyInterruptedArchive(path.join(this.directory,a.name),{scoped:true,ids:batchIds},this.appId);
+      if(verified.compressed_sha256!==a.sha256||verified.compressed_bytes!==a.bytes)
+        throw Error('recovery_sqlite_rollback_archive_mismatch');
+      for(const id of batchIds)ids.push(id);
+      archives.push({file_name:a.name,sha256:a.sha256,bytes:a.bytes,committed_at_utc:a.committed_at,added:a.added});
+    }
+    if(ids.length!==this.db.prepare('SELECT count(*) AS n FROM recovery_records').get().n)
+      throw Error('recovery_sqlite_rollback_count_mismatch');
+    const ledger={schema:Legacy.SCHEMA,app_id_hash:hash(this.appId),scope:'current_vault_native_recovery',ids,archives};
+    const gaps=this.db.prepare('SELECT record_id FROM coverage_gaps ORDER BY record_id').all().map(x=>x.record_id);
+    const originalReceipts=await legacyReceipts(this.index,this.appId);
+    const byKey=new Map(originalReceipts.map(r=>[JSON.stringify([r.endpoint,r.sha256]),r]));
+    for(const r of this.db.prepare("SELECT endpoint,sha256,bytes,received_at,status FROM upload_receipts WHERE client_id<>'' ORDER BY received_at").iterate())
+      byKey.set(JSON.stringify([r.endpoint,r.sha256]),{endpoint:r.endpoint,sha256:r.sha256,bytes:r.bytes,
+        received_at_utc:r.received_at,receipt_status:r.status});
+    const receipts=[...byKey.values()];
+    if(receipts.length>50000)throw Error('recovery_sqlite_rollback_receipt_limit');
+    // Old readers cap the JSON index at 150 MiB; never export a file they
+    // cannot read. Export in a newly created directory to avoid overwrites.
+    if(Buffer.byteLength(JSON.stringify(ledger))>150*1024**2)
+      throw Error('recovery_sqlite_rollback_index_too_large');
+    await fs.mkdir(output,{mode:0o700});
+    await Legacy.atomicJson(path.join(output,path.basename(this.index)),ledger);
+    if(gaps.length)await Legacy.atomicJson(path.join(output,path.basename(this.index)+'.coverage-gap.json'),
+      {schema:'learning-coach-recovery-coverage-gap-v1',app_id_hash:hash(this.appId),scoped:true,ids:gaps});
+    await Legacy.atomicJson(path.join(output,'.learning-coach-upload-receipts-'+hash(this.appId).slice(0,20)+'.json'),
+      {schema:'learning-coach-snapshot-upload-receipts-v1',vault_hash:hash(this.appId),receipts});
+    const result={record_count:ids.length,archive_count:archives.length,unresolved_gaps:gaps.length,receipt_count:receipts.length};
+    await Legacy.atomicJson(path.join(output,'EXPORT-COMPLETE.json'),result);
+    return result;
+  }
   receiptAdapter(filename,clientId){
     if(typeof clientId!=='string'||!clientId||clientId.length>512)throw Error('recovery_sqlite_receipt_client_identity_required');
     const a=this.db.prepare('SELECT sha256,bytes FROM archives WHERE name=?').get(path.basename(filename));
