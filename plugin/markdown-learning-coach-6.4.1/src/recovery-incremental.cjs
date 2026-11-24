@@ -321,7 +321,8 @@ async function recoverTransaction(filename,appId,{scoped=false}={}) {
     await finishTransaction(filename);
     return true;
   }
-  if(digestLedger(ledger)!==tx.base_hash||tx.ids.some(id=>ledger.ids.includes(id)))
+  const knownIds=new Set(ledger.ids);
+  if(digestLedger(ledger)!==tx.base_hash||tx.ids.some(id=>knownIds.has(id)))
     throw new Error('incremental_transaction_base_conflict');
   let file=output;
   try {await fs.lstat(output);}
@@ -341,7 +342,7 @@ async function recoverTransaction(filename,appId,{scoped=false}={}) {
     await fs.rename(partial,partial+'.interrupted-'+crypto.randomBytes(8).toString('hex'));
     await syncDirectory(path.dirname(filename));
     await finishTransaction(filename);
-    return false;
+    return 'incomplete_preserved';
   }
   await syncFile(file);
   if(file===partial) {await fs.rename(partial,output);await syncDirectory(path.dirname(filename));}
