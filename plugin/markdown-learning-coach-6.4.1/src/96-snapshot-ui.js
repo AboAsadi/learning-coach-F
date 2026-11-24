@@ -95,6 +95,7 @@ class VaultSnapshotManager {
         const shared=String(tm?.settings?.uploadClientId || 'ثبت‌نام نشده');
         new Notice('Telemetry: '+tstatus+' | Snapshot: '+String(state.state || 'نامشخص')+
           ' | شناسه مشترک: '+shared+
+          (state.recoveryStorage ? ' | Recovery storage: '+state.recoveryStorage : '')+
           (state.lastError ? ' | خطا: ' + state.lastError : '') +
           (state.lastUploadedAt ? ' | آخرین رسید: ' + state.lastUploadedAt : ''),16000);
       },
