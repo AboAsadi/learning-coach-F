@@ -296,3 +296,145 @@ test('forensic settings metadata includes historyLength when exposed at runtime'
   assert.equal(fields.length,2);
   assert.equal(fields.find(x=>x.key==='historyLength').value,30);
 });
+
+
+test('kernel-owned Recovery lock is released after real forced child-process termination', {timeout:15000}, async()=>{
+  const {spawn}=require('node:child_process');
+  const {once}=require('node:events');
+  const dir=await tempDir();
+  const filename=I.indexLocation(dir,'crash-vault');
+  const child=spawn(process.execPath,['-e',
+    'const I=require(process.argv[1]); I.withLock(process.argv[2],async()=>{console.log("LOCKED");await new Promise(()=>{});}).catch(e=>{console.error(e);process.exit(1);});setInterval(()=>{},1000);',
+    require.resolve('../src/recovery-incremental.cjs'),filename],{stdio:['ignore','pipe','pipe']});
+  const exited=once(child,'exit');
+  try {
+    const [chunk]=await once(child.stdout,'data');
+    assert.match(chunk.toString(),/LOCKED/);
+    await assert.rejects(()=>I.withLock(filename,()=>assert.fail('concurrent ownership')),/collection_locked/);
+    child.kill('SIGKILL');
+    await exited;
+    assert.ok((await fs.stat(filename+'.lock')).isFile(),'crash leaves marker');
+    let ran=false;
+    await I.withLock(filename,async()=>{ran=true;});
+    assert.equal(ran,true);
+    await assert.rejects(()=>fs.stat(filename+'.lock'),{code:'ENOENT'});
+  } finally {
+    if(child.exitCode===null&&child.signalCode===null) {child.kill('SIGKILL');await exited.catch(()=>{});}
+    await fs.rm(dir,{recursive:true,force:true});
+  }
+});
+
+test('legacy empty lock is not automatically stolen; operator can review after all instances close',async()=>{
+  const dir=await tempDir(), filename=I.indexLocation(dir,'legacy-vault');
+  try {
+    await fs.writeFile(filename+'.lock','');
+    await assert.rejects(()=>I.withLock(filename,()=>assert.fail('legacy lock stolen')),/legacy_or_invalid_lock/);
+    assert.equal((await fs.stat(filename+'.lock')).size,0);
+    await fs.rename(filename+'.lock',filename+'.lock.reviewed');
+    assert.equal(await I.withLock(filename,async()=>42),42);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('normal exceptions release lock and do not block next invocation',async()=>{
+  const dir=await tempDir(), filename=I.indexLocation(dir,'exception-vault');
+  try {
+    await assert.rejects(()=>I.withLock(filename,async()=>{throw Error('synthetic failure');}),/synthetic failure/);
+    assert.equal(await I.withLock(filename,async()=>7),7);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+async function interruptedBatch(dir,app,method='commit',scoped=false) {
+  const original=I[method];
+  I[method]=async()=>{throw new Error('synthetic_interrupted_batch');};
+  try {
+    await assert.rejects(()=>S.captureLocal(app,scoped?'recovery':'recovery-incremental',
+      {directory:dir,incremental:scoped}),/synthetic_interrupted_batch/);
+  } finally { I[method]=original; }
+  const index=I.indexLocation(dir,app.appId,{scoped});
+  const journal=JSON.parse(await fs.readFile(index+'.transaction.json','utf8'));
+  return {index,journal,output:path.join(dir,journal.archive_name)};
+}
+
+test('completed archive survives interruption before ledger commit and is replayed once',async()=>{
+  const dir=await tempDir();
+  const {app,records}=makeApp();
+  try {
+    const {index,journal,output}=await interruptedBatch(dir,app);
+    const original=await fs.readFile(output);
+    // Core may expire old records before restart; intent and complete archive
+    // are sufficient to recover all captured IDs.
+    records.backups.length=0;
+    records.settings.length=0;
+    const result=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(result.already_captured,true);
+    const ledger=await I.readIndex(index,app.appId);
+    assert.deepEqual(ledger.ids,journal.ids);
+    assert.equal(ledger.archives.length,1);
+    assert.deepEqual(await fs.readFile(output),original);
+    await assert.rejects(()=>fs.stat(index+'.transaction.json'),{code:'ENOENT'});
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('a complete partial archive is recovered and no records are collected twice',async()=>{
+  const dir=await tempDir(), {app}=makeApp();
+  try {
+    const {index,output}=await interruptedBatch(dir,app);
+    await fs.rename(output,output+'.partial');
+    const result=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(result.already_captured,true);
+    assert.ok((await fs.stat(output)).isFile());
+    assert.equal((await I.readIndex(index,app.appId)).archives.length,1);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('truncated partial archive is preserved outside upload queue and available Core rows retry',async()=>{
+  const dir=await tempDir(), {app}=makeApp();
+  try {
+    const {index,output}=await interruptedBatch(dir,app);
+    await fs.rename(output,output+'.partial');
+    await fs.truncate(output+'.partial',5);
+    const result=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(result.new_records,3);
+    assert.notEqual(result.file,output);
+    const files=await fs.readdir(dir);
+    assert.ok(files.some(x=>x.includes('.partial.interrupted-')));
+    assert.equal((await I.readIndex(index,app.appId)).archives.length,1);
+    await assert.rejects(()=>fs.stat(index+'.transaction.json'),{code:'ENOENT'});
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('journal cleanup interruption after successful commit is idempotent',async()=>{
+  const dir=await tempDir(), {app}=makeApp();
+  try {
+    const {index,output}=await interruptedBatch(dir,app,'finishTransaction');
+    assert.ok((await fs.stat(output)).isFile());
+    const result=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(result.already_captured,true);
+    assert.equal((await I.readIndex(index,app.appId)).archives.length,1);
+    await assert.rejects(()=>fs.stat(index+'.transaction.json'),{code:'ENOENT'});
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('corrupted completed archive and its intent are preserved, never silently marked seen',async()=>{
+  const dir=await tempDir(), {app}=makeApp();
+  try {
+    const {index,output}=await interruptedBatch(dir,app);
+    await fs.truncate(output,5);
+    await assert.rejects(()=>S.captureLocal(app,'recovery-incremental',{directory:dir}));
+    assert.ok((await fs.stat(index+'.transaction.json')).isFile());
+    assert.equal((await I.readIndex(index,app.appId)).ids.length,0);
+    assert.equal((await fs.stat(output)).size,5);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('scoped automated Recovery also replays committed content before source scan',async()=>{
+  const dir=await tempDir(), {app}=makeApp();
+  try {
+    const {index,journal,output}=await interruptedBatch(dir,app,'commit',true);
+    const rows=await unpack(output);
+    assert.equal(rows[0].mode,'recovery');
+    const result=await S.captureLocal(app,'recovery',{directory:dir,incremental:true});
+    assert.equal(result.already_captured,true);
+    assert.deepEqual((await I.readIndex(index,app.appId,{scoped:true})).ids,journal.ids);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
