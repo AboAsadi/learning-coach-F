@@ -86,7 +86,7 @@ test('offline automatic enrollment retains complete local backup for retries',as
   const f=await fixture({enrollmentOk:false});
   try{
     await f.agent.start();
-    await until(()=>f.agent.state==='retry_pending');
+    await until(()=>f.agent.state==='retry_pending'&&!f.agent.busy);
     assert.equal(f.agent.running,true);
     assert.deepEqual(f.captures,['vault','recovery']);
     assert.equal(f.uploads.length,0);
@@ -97,7 +97,7 @@ test('team snapshot backup captures vault and scoped recovery automatically then
   const f=await fixture();
   try{
     await f.agent.start();
-    await until(()=>f.agent.state==='ok');
+    await until(()=>f.agent.state==='ok'&&!f.agent.busy);
     assert.deepEqual(f.captures,['vault','recovery']);
     assert.equal(f.uploads.length,2);
     await f.agent.tick();
@@ -120,7 +120,7 @@ test('creating an empty folder triggers a new automatic Vault snapshot',async()=
   const f=await fixture();
   try {
     await f.agent.start();
-    await until(()=>f.agent.state==='ok');
+    await until(()=>f.agent.state==='ok'&&!f.agent.busy);
     assert.deepEqual(f.captures,['vault','recovery']);
     f.folders.push('notes/empty');
     await f.agent.tick();
@@ -150,7 +150,7 @@ test('unavailable File Recovery does not block unattended Vault backup',async()=
   const f=await fixture({recovery:false});
   try{
     await f.agent.start();
-    await until(()=>f.agent.state==='partial_recovery_unavailable');
+    await until(()=>f.agent.state==='partial_recovery_unavailable'&&!f.agent.busy);
     assert.deepEqual(f.captures,['vault']);
     assert.equal(f.uploads.length,1);
     assert.match(f.agent.lastRecoveryError,/recovery_database_unavailable/);
@@ -160,7 +160,7 @@ test('rejected Recovery uploads do not discard or block Vault archives',async()=
   const f=await fixture({badRecoveryUpload:true});
   try{
     await f.agent.start();
-    await until(()=>f.agent.state==='retry_pending');
+    await until(()=>f.agent.state==='retry_pending'&&!f.agent.busy);
     assert.deepEqual(f.captures,['vault','recovery']);
     assert.equal(f.uploads.length,1);
     const recovery = (await fs.readdir(f.agent.directory)).find(x=>x.includes('-recovery-'));
@@ -171,7 +171,7 @@ test('30-day local retention removes only server-confirmed archives',async()=>{
   const f=await fixture();
   try{
     await f.agent.start();
-    await until(()=>f.agent.state==='ok');
+    await until(()=>f.agent.state==='ok'&&!f.agent.busy);
     const dir=f.agent.directory;
     const files=(await fs.readdir(dir)).filter(x=>x.endsWith('.jsonl.gz'));
     assert.equal(files.length,2);
@@ -193,7 +193,7 @@ test('remote receipt failure preserves expired archive for later retry',async()=
   const f=await fixture();
   try{
     await f.agent.start();
-    await until(()=>f.agent.state==='ok');
+    await until(()=>f.agent.state==='ok'&&!f.agent.busy);
     const dir=f.agent.directory;
     const names=(await fs.readdir(dir)).filter(x=>x.endsWith('.jsonl.gz'));
     assert.ok(names.length>=1);
@@ -220,7 +220,7 @@ test('401 triggers independent token re-enrollment before retrying archive',asyn
       return orig({...args,token:'T'.repeat(64)});
     };
     await f.agent.start();
-    await until(()=>f.agent.state==='ok');
+    await until(()=>f.agent.state==='ok'&&!f.agent.busy);
     assert.ok(denied>=1);
     assert.ok(f.enrollmentCalls.includes(true));
     assert.equal(f.uploads.length,2);
@@ -231,7 +231,7 @@ test('status heartbeat sends only queue counts and never file content',async()=>
   const f=await fixture();
   try{
     await f.agent.start();
-    await until(()=>f.statusReports.length===1);
+    await until(()=>f.statusReports.length===1&&!f.agent.busy);
     const report=f.statusReports[0];
     assert.equal(report.state,'ok');
     assert.equal(report.pending_count,0);
