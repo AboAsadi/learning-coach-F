@@ -400,9 +400,11 @@ async function captureLocal(app, mode, options = {}) {
       { scoped: scopedIncremental });
     return RecoveryIncremental.withLock(filename, async () => {
       // Recover a previous transaction even when the source IDB is unavailable.
-      await RecoveryIncremental.recoverTransaction(filename,app.appId,{scoped:scopedIncremental});
-      return captureLocal(app, mode,
+      const recovered=await RecoveryIncremental.recoverTransaction(filename,app.appId,{scoped:scopedIncremental});
+      const result=await captureLocal(app, mode,
         { ...options, __lockOwned: true, __ledgerFile: filename });
+      if(recovered==='incomplete_preserved') result.recovery_warning='interrupted_partial_preserved_check_history_coverage';
+      return result;
     });
   }
   const vault = app?.vault;
