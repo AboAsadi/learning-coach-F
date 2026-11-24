@@ -529,3 +529,74 @@ test('runtime without node:sqlite keeps JSON for unmigrated users, fails closed 
     }
   }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+
+sqliteTest('SQLite scoped receipt adapter verifies real local receiver and repairs missing server copy',async()=>{
+  const dir=await tempDir(),app=appWith(),index=scopedIndex(dir,app);
+  const U=require('../src/snapshot-uploader.cjs');
+  const {createSnapshotReceiver}=await import('../server/snapshot-ingest/server.mjs');
+  const serverDir=path.join(dir,'receiver'),token='synthetic-local-receiver-token-0123456789';
+  const receiver=createSnapshotReceiver({directory:serverDir,token});
+  await new Promise(resolve=>receiver.listen(0,'127.0.0.1',resolve));
+  const endpoint='http://127.0.0.1:'+receiver.address().port+'/v1/snapshots';
+  try{
+    const a=await sqlCapture(app,dir);
+    const send=clientId=>S.withRecoveryReceiptStore(app.appId,dir,a.file,clientId,receiptStore=>
+      U.uploadArchive({endpoint,token,filename:a.file,appId:app.appId,directory:dir,receiptStore,attempts:1}));
+    assert.equal((await send('client-A')).status,'uploaded');
+    assert.equal((await send('client-A')).status,'already_acknowledged_and_confirmed');
+    assert.equal((await send('client-B')).status,'duplicate_on_server');
+    assert.equal(inspectDb(index,db=>db.prepare('SELECT count(*) AS n FROM upload_receipts').get().n),2);
+    await fs.unlink(path.join(serverDir,a.compressed_sha256+'.jsonl.gz'));
+    assert.equal((await send('client-A')).status,'uploaded');
+    const original=await fs.readFile(a.file),tampered=Buffer.from(original);tampered[10]^=1;
+    await fs.writeFile(a.file,tampered);
+    await assert.rejects(()=>send('client-A'),/sqlite_archive_hash_or_size_mismatch/);
+    assert.equal(inspectDb(index,db=>db.prepare('SELECT count(*) AS n FROM upload_receipts').get().n),2);
+  }finally{
+    await new Promise(resolve=>receiver.close(resolve));
+    await fs.rm(dir,{recursive:true,force:true});
+  }
+});
+sqliteTest('offline legacy export reconstructs the latest index, not the pre-migration backup',async()=>{
+  const dir=await tempDir(),rows=[...originalRecoveryRows],app=appWith(rows),index=scopedIndex(dir,app);
+  try{
+    await S.captureLocal(app,'recovery',{directory:dir,incremental:true});
+    await sqlCapture(app,dir);
+    rows.push({path:'/home/demo/My Knowledge/new.md',ts:99,data:'after migration',id:5});
+    await sqlCapture(app,dir);
+    const out=path.join(dir,'export-only');
+    await RI.withLock(index,async()=>{
+      const store=await RS.open(index,app.appId,{enable:false});
+      try{const result=await store.exportLegacy(out);assert.equal(result.record_count,4);assert.equal(result.archive_count,2);}
+      finally{store.close();}
+    });
+    const ledger=JSON.parse(await fs.readFile(path.join(out,path.basename(index)),'utf8'));
+    assert.equal(ledger.schema,RI.SCHEMA);
+    assert.deepEqual([...ledger.ids].sort(),inspectDb(index,db=>db.prepare('SELECT record_id FROM recovery_records ORDER BY record_id').all().map(x=>x.record_id)));
+    assert.equal(JSON.parse(await fs.readFile(index,'utf8')).schema,RS.MARKER);
+    for(const a of ledger.archives)await fs.copyFile(path.join(dir,a.file_name),path.join(out,a.file_name));
+    assert.equal((await RI.readIndex(path.join(out,path.basename(index)),app.appId,{scoped:true})).ids.length,4);
+    assert.equal((await S.captureLocal(app,'recovery',{directory:out,incremental:true})).already_captured,true);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+sqliteTest('uncommitted SQLite write transaction is rolled back after real process kill',async()=>{
+  const dir=await tempDir(),app=appWith(),index=scopedIndex(dir,app);
+  const {spawn}=require('node:child_process'),{once}=require('node:events');
+  let child,exited;
+  try{
+    await sqlCapture(app,dir);
+    const script="const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(process.argv[1]);db.exec('PRAGMA foreign_keys=ON;BEGIN IMMEDIATE');db.prepare('INSERT INTO pending_batches VALUES (1,?,?)').run('learning-coach-scoped-recovery-not-committed.jsonl.gz',new Date().toISOString());db.prepare('INSERT INTO pending_records(record_id) VALUES (?)').run('f'.repeat(64));console.log('OPEN_TRANSACTION');setInterval(()=>{},1000);";
+    child=spawn(process.execPath,['-e',script,RS.dbName(index)],{stdio:['ignore','pipe','pipe']});
+    exited=once(child,'exit');
+    const [chunk]=await Promise.race([once(child.stdout,'data'),exited.then(x=>{throw Error('child exited '+x);})]);
+    assert.match(chunk.toString(),/OPEN_TRANSACTION/);
+    child.kill('SIGKILL');await exited;
+    assert.equal((await sqlCapture(app,dir)).already_captured,true);
+    assert.equal(inspectDb(index,db=>db.prepare('SELECT count(*) AS n FROM pending_batches').get().n),0);
+    assert.equal(inspectDb(index,db=>db.prepare('PRAGMA integrity_check').get().integrity_check),'ok');
+  }finally{
+    if(child&&child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited.catch(()=>{});}
+    await fs.rm(dir,{recursive:true,force:true});
+  }
+});
