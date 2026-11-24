@@ -35,9 +35,12 @@ const bytes = Buffer.concat(parts.map(name => {
     // Keep the tested Node core available to the Obsidian renderer without runtime file reads.
     const core = fs.readFileSync(path.join(dir, 'src', 'snapshot-core.cjs')).toString('utf8')
       .replace("const RecoveryForensics = require('./recovery-forensics.cjs');", '')
-      .replace("const RecoveryIncremental = require('./recovery-incremental.cjs');", '');
+      .replace("const RecoveryIncremental = require('./recovery-incremental.cjs');", '')
+      .replace("const RecoverySqlite = require('./recovery-store.cjs');", '');
     const incremental = fs.readFileSync(path.join(dir, 'src', 'recovery-incremental.cjs')).toString('utf8')
       .replace("require('./recovery-forensics.cjs')", 'RecoveryForensics');
+    const sqlite = fs.readFileSync(path.join(dir, 'src', 'recovery-store.cjs')).toString('utf8')
+      .replace("const Legacy=require('./recovery-incremental.cjs');", 'const Legacy=RecoveryIncremental;');
     const settings = fs.readFileSync(path.join(dir, 'src', 'recovery-settings.cjs'));
     const uploader = fs.readFileSync(path.join(dir, 'src', 'snapshot-uploader.cjs'));
     const enrollment = fs.readFileSync(path.join(dir, 'src', 'snapshot-enrollment.cjs'));
@@ -52,6 +55,7 @@ const bytes = Buffer.concat(parts.map(name => {
     const settingsStart = Buffer.from('const RecoverySettings = (() => { const module = { exports: {} };\n');
     return Buffer.concat([forensicStart, forensic, forensicEnd,
       incrementalStart, Buffer.from(incremental), forensicEnd,
+      Buffer.from('const RecoverySqlite = (() => { const module = { exports: {} };\n'), Buffer.from(sqlite), forensicEnd,
       settingsStart, settings, forensicEnd,
       Buffer.from('const SnapshotUploader = (() => { const module = { exports: {} };\n'), uploader, forensicEnd,
       Buffer.from('const SnapshotEnrollment = (() => { const module = { exports: {} };\n'), enrollment, forensicEnd,
