@@ -387,4 +387,5 @@ async function recoverTransaction(filename,appId,{scoped=false}={}) {
   return true;
 }
 module.exports = { SCHEMA, sha256, indexLocation, readIndex, recordIdentity, plan, commit, withLock,
-  syncDirectory,syncFile,beginTransaction,finishTransaction,recoverTransaction,coverageWarning };
+  syncDirectory,syncFile,atomicJson,readPrivateJson,readGap,verifyInterruptedArchive,
+  beginTransaction,finishTransaction,recoverTransaction,coverageWarning };
