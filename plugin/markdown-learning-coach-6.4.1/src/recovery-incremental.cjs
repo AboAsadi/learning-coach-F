@@ -298,6 +298,40 @@ async function verifyInterruptedArchive(file,tx,appId) {
   for await(const chunk of fsSync.createReadStream(file)) h.update(chunk);
   return {file,compressed_sha256:h.digest('hex'),compressed_bytes:stat.size};
 }
+// A failed write may outlive Core's own retention period. Preserve intended
+// record IDs until they are actually committed; never silently claim coverage.
+const gapPath=filename=>filename+'.coverage-gap.json';
+async function readGap(filename,appId,scoped) {
+  let gap;
+  try {gap=await readPrivateJson(gapPath(filename),150*1024**2);}
+  catch(error) {if(error.code==='ENOENT') return null; throw new Error('incremental_coverage_gap_unreadable_preserved');}
+  if(!gap||gap.schema!=='learning-coach-recovery-coverage-gap-v1'||
+     gap.app_id_hash!==sha256(appId)||gap.scoped!==scoped||
+     !Array.isArray(gap.ids)||gap.ids.length>MAX_TRACKED||!gap.ids.every(safeID)||
+     new Set(gap.ids).size!==gap.ids.length)
+    throw new Error('incremental_coverage_gap_invalid_preserved');
+  return gap;
+}
+async function rememberGap(filename,tx,appId) {
+  const old=await readGap(filename,appId,tx.scoped);
+  const ids=[...new Set([...(old?.ids||[]),...tx.ids])];
+  if(ids.length>MAX_TRACKED) throw new Error('incremental_coverage_gap_limit');
+  await atomicJson(gapPath(filename),{schema:'learning-coach-recovery-coverage-gap-v1',
+    app_id_hash:tx.app_id_hash,scoped:tx.scoped,ids});
+}
+async function coverageWarning(filename,appId,{scoped=false}={}) {
+  const gap=await readGap(filename,appId,scoped);
+  if(!gap) return null;
+  const ledger=await readIndex(filename,appId,{scoped});
+  const seen=new Set(ledger.ids),missing=gap.ids.filter(id=>!seen.has(id));
+  if(!missing.length) {
+    await fs.unlink(gapPath(filename));
+    await syncDirectory(path.dirname(filename));
+    return null;
+  }
+  if(missing.length!==gap.ids.length) await atomicJson(gapPath(filename),{...gap,ids:missing});
+  return 'interrupted_recovery_records_not_yet_preserved:'+missing.length;
+}
 async function recoverTransaction(filename,appId,{scoped=false}={}) {
   let tx;
   try {tx=await readPrivateJson(journalPath(filename),16*1024**2);}
@@ -330,7 +364,7 @@ async function recoverTransaction(filename,appId,{scoped=false}={}) {
     if(error.code!=='ENOENT') throw error;
     file=partial;
     try {await fs.lstat(partial);}
-    catch(e) {if(e.code!=='ENOENT')throw e; await finishTransaction(filename);return false;}
+    catch(e) {if(e.code!=='ENOENT')throw e; await rememberGap(filename,tx,appId);await finishTransaction(filename);return false;}
   }
   let archive;
   try {archive=await verifyInterruptedArchive(file,tx,appId);}
@@ -339,6 +373,7 @@ async function recoverTransaction(filename,appId,{scoped=false}={}) {
       throw error;
     // Preserve incomplete bytes for diagnostics, never upload them or mark
     // their planned IDs collected. Retry against still-available Core history.
+    await rememberGap(filename,tx,appId);
     await fs.rename(partial,partial+'.interrupted-'+crypto.randomBytes(8).toString('hex'));
     await syncDirectory(path.dirname(filename));
     await finishTransaction(filename);
@@ -352,4 +387,4 @@ async function recoverTransaction(filename,appId,{scoped=false}={}) {
   return true;
 }
 module.exports = { SCHEMA, sha256, indexLocation, readIndex, recordIdentity, plan, commit, withLock,
-  syncDirectory,syncFile,beginTransaction,finishTransaction,recoverTransaction };
+  syncDirectory,syncFile,beginTransaction,finishTransaction,recoverTransaction,coverageWarning };
