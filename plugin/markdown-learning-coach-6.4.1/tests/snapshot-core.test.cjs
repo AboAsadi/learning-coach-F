@@ -343,3 +343,189 @@ test('automated scoped Recovery captures only new native-document history for th
       /previous_incremental_archive_missing_or_modified/);
   } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
+
+
+const RI=require('../src/recovery-incremental.cjs');
+const RS=require('../src/recovery-store.cjs');
+const sqliteTest=(name,work)=>test(name,{skip:!RS.runtime(),timeout:30000},work);
+const sqlCapture=(app,dir)=>S.captureLocal(app,'recovery',{directory:dir,incremental:true,storage:'auto'});
+const scopedIndex=(dir,app)=>RI.indexLocation(dir,app.appId,{scoped:true});
+function inspectDb(index,work){
+  const db=new (RS.runtime())(RS.dbName(index));
+  try{return work(db);}finally{db.close();}
+}
+sqliteTest('SQLite migration validates multiple legacy archives and keeps exact IDs, bytes and scope',async()=>{
+  const dir=await tempDir(), rows=[...originalRecoveryRows],app=appWith(rows),index=scopedIndex(dir,app);
+  try{
+    const first=await S.captureLocal(app,'recovery',{directory:dir,incremental:true});
+    rows.push({path:'/home/demo/My Knowledge/new.md',ts:42,data:'new',id:5});
+    const second=await S.captureLocal(app,'recovery',{directory:dir,incremental:true});
+    const ledger=await RI.readIndex(index,app.appId,{scoped:true});
+    const before=await Promise.all([first.file,second.file].map(x=>fs.readFile(x)));
+    const result=await sqlCapture(app,dir);
+    assert.equal(result.recovery_storage,'sqlite');
+    assert.equal(result.already_captured,true);
+    assert.equal(result.new_records,0);
+    assert.equal(JSON.parse(await fs.readFile(index,'utf8')).schema,RS.MARKER);
+    const data=inspectDb(index,db=>({
+      ids:db.prepare('SELECT record_id FROM recovery_records ORDER BY record_id').all().map(x=>x.record_id),
+      archives:db.prepare('SELECT name,sha256,bytes,added FROM archives ORDER BY name').all(),
+      integrity:db.prepare('PRAGMA integrity_check').get().integrity_check
+    }));
+    assert.deepEqual(data.ids,[...ledger.ids].sort());
+    assert.equal(data.archives.length,2);
+    for(const a of ledger.archives)assert.ok(data.archives.some(x=>x.name===a.file_name&&x.sha256===a.sha256&&x.bytes===a.bytes&&x.added===a.added));
+    assert.equal(data.integrity,'ok');
+    assert.deepEqual(await Promise.all([first.file,second.file].map(x=>fs.readFile(x))),before);
+    assert.ok((await fs.readdir(dir)).some(x=>x.includes('.legacy-v1-')));
+    await assert.rejects(()=>RI.readIndex(index,app.appId,{scoped:true}),/index_incompatible/);
+    rows.push({path:'/home/demo/My Knowledge/next.base',ts:43,data:'next',id:6});
+    const delta=await sqlCapture(app,dir);
+    assert.equal(delta.new_records,1);
+    assert.ok(!JSON.stringify(await unpack(delta.file)).includes('DO NOT EXPORT'));
+    assert.equal((await S.captureLocal(app,'recovery',{directory:dir,incremental:true})).recovery_storage,'sqlite');
+    assert.equal(inspectDb(index,db=>db.prepare('SELECT count(*) AS n FROM recovery_records').get().n),5);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+sqliteTest('migration interrupted after database publication resumes only if legacy state is unchanged',async()=>{
+  const dir=await tempDir(),app=appWith(),index=scopedIndex(dir,app);
+  try{
+    await S.captureLocal(app,'recovery',{directory:dir,incremental:true});
+    const legacy=await fs.readFile(index);
+    await sqlCapture(app,dir);
+    // Recreate the exact safe crash window before marker publication.
+    await fs.writeFile(index,legacy);
+    assert.equal((await sqlCapture(app,dir)).already_captured,true);
+    await fs.writeFile(index,legacy);
+    const changed=JSON.parse(legacy);changed.extra='different legacy state';
+    await fs.writeFile(index,JSON.stringify(changed));
+    await assert.rejects(()=>sqlCapture(app,dir),/marker_or_database_mismatch/);
+    assert.equal(inspectDb(index,db=>db.prepare('SELECT count(*) AS n FROM recovery_records').get().n),3);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+sqliteTest('migrated marker refuses lost SQLite database and never resets history',async()=>{
+  const dir=await tempDir(),app=appWith(),index=scopedIndex(dir,app);
+  try{
+    await sqlCapture(app,dir);
+    const mark=await fs.readFile(index);
+    await fs.unlink(RS.dbName(index));
+    await assert.rejects(()=>sqlCapture(app,dir),/marker_or_database_mismatch/);
+    assert.deepEqual(await fs.readFile(index),mark);
+    await assert.rejects(()=>fs.stat(RS.dbName(index)),{code:'ENOENT'});
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+sqliteTest('corrupt or missing legacy archives stop migration without replacing the original ledger',async()=>{
+  const dir=await tempDir(),app=appWith(),index=scopedIndex(dir,app);
+  try{
+    const a=await S.captureLocal(app,'recovery',{directory:dir,incremental:true});
+    const original=await fs.readFile(index);
+    await fs.truncate(a.file,5);
+    await assert.rejects(()=>sqlCapture(app,dir),/previous_incremental_archive_missing_or_modified/);
+    assert.deepEqual(await fs.readFile(index),original);
+    await assert.rejects(()=>fs.stat(RS.dbName(index)),{code:'ENOENT'});
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+sqliteTest('SQLite archive audits detect same-size edits and missing local archives',async()=>{
+  const dir=await tempDir(),app=appWith();
+  try{
+    const a=await sqlCapture(app,dir),original=await fs.readFile(a.file);
+    const corrupt=Buffer.from(original);corrupt[10]^=1;
+    await fs.writeFile(a.file,corrupt);
+    await fs.utimes(a.file,new Date(),new Date(Date.now()+1000));
+    await assert.rejects(()=>sqlCapture(app,dir),/previous_incremental_archive_hash_mismatch/);
+    await fs.writeFile(a.file,original);
+    assert.equal((await sqlCapture(app,dir)).already_captured,true);
+    await fs.unlink(a.file);
+    await assert.rejects(()=>sqlCapture(app,dir),/previous_incremental_archive_missing_or_modified/);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+sqliteTest('SQLite replay survives process termination after archive publication and preserves exact IDs',async()=>{
+  const dir=await tempDir(),app=appWith(),index=scopedIndex(dir,app);
+  const {spawn}=require('node:child_process'),{once}=require('node:events');
+  // Intercept the durable commit boundary in a child, not just a thrown error.
+  const script=[
+    "const assert=require('node:assert/strict');const S=require(process.argv[1]);const RS=require(process.argv[2]);",
+    "const makeVault="+makeVault.toString()+";const fakeRecovery="+fakeRecovery.toString()+";",
+    "const originalRecoveryRows="+JSON.stringify(originalRecoveryRows)+";",
+    "const appWith="+appWith.toString()+";",
+    "const open=RS.open;RS.open=async(...a)=>{const s=await open(...a);s.commit=async()=>{console.log('PUBLISHED');await new Promise(()=>{});};return s;};",
+    "S.captureLocal(appWith(),'recovery',{directory:process.argv[3],incremental:true,storage:'auto'}).catch(e=>{console.error(e);process.exit(1);});setInterval(()=>{},1000);"
+  ].join('\n');
+  const child=spawn(process.execPath,['-e',script,require.resolve('../src/snapshot-core.cjs'),require.resolve('../src/recovery-store.cjs'),dir],{stdio:['ignore','pipe','pipe']});
+  const exited=once(child,'exit');
+  try{
+    const [chunk]=await Promise.race([once(child.stdout,'data'),exited.then(x=>{throw Error('child exited '+x);})]);
+    assert.match(chunk.toString(),/PUBLISHED/);
+    child.kill('SIGKILL');await exited;
+    assert.equal(inspectDb(index,db=>db.prepare('SELECT count(*) AS n FROM pending_records').get().n),3);
+    assert.equal((await sqlCapture(app,dir)).already_captured,true);
+    const counts=inspectDb(index,db=>['archives','recovery_records','pending_records'].map(t=>db.prepare('SELECT count(*) AS n FROM '+t).get().n));
+    assert.deepEqual(counts,[1,3,0]);
+  }finally{
+    if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited.catch(()=>{});}
+    await fs.rm(dir,{recursive:true,force:true});
+  }
+});
+sqliteTest('SQLite partial batch warning persists until missing historical record can be recovered',async()=>{
+  const dir=await tempDir(),rows=[...originalRecoveryRows],app=appWith(rows),index=scopedIndex(dir,app);
+  const open=RS.open;
+  try{
+    RS.open=async(...args)=>{const st=await open(...args);st.commit=async()=>{throw Error('synthetic_interrupt');};return st;};
+    await assert.rejects(()=>sqlCapture(app,dir),/synthetic_interrupt/);
+  }finally{RS.open=open;}
+  try{
+    const name=inspectDb(index,db=>db.prepare('SELECT archive_name FROM pending_batches').get().archive_name);
+    const output=path.join(dir,name);
+    await fs.rename(output,output+'.partial');await fs.truncate(output+'.partial',5);
+    // Last record is out-of-scope; remove final in-scope record without shifting its primary key.
+    const expired=rows.splice(2,1)[0];
+    const result=await sqlCapture(app,dir);
+    assert.equal(result.new_records,2);
+    assert.match(result.recovery_warning,/records_not_yet_preserved:1/);
+    assert.equal((await sqlCapture(app,dir)).recovery_warning,result.recovery_warning);
+    rows.splice(2,0,expired);
+    const restored=await sqlCapture(app,dir);
+    assert.equal(restored.new_records,1);assert.equal(restored.recovery_warning,undefined);
+    assert.ok((await fs.readdir(dir)).some(x=>x.includes('.partial.interrupted-')));
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+sqliteTest('legacy receipts import as unverified hints; authenticated confirmations are client-specific',async()=>{
+  const dir=await tempDir(),app=appWith(),index=scopedIndex(dir,app);
+  const U=require('../src/snapshot-uploader.cjs');
+  const endpoint='https://example.test/v1/snapshots';
+  try{
+    const a=await S.captureLocal(app,'recovery',{directory:dir,incremental:true});
+    const receipt={endpoint,sha256:a.compressed_sha256,bytes:a.compressed_bytes,received_at_utc:new Date().toISOString(),receipt_status:'stored'};
+    await fs.writeFile(U.receiptFile(dir,app.appId),JSON.stringify({schema:U.RECEIPT_SCHEMA,vault_hash:RI.sha256(app.appId),receipts:[receipt]}));
+    await sqlCapture(app,dir);
+    assert.equal(inspectDb(index,db=>db.prepare('SELECT status FROM upload_receipts').get().status),'legacy_unverified');
+    await S.withRecoveryReceiptStore(app.appId,dir,a.file,'client-A',async store=>{
+      assert.ok(store.find(endpoint,receipt.sha256,receipt.bytes));
+      store.save({...receipt,receipt_status:'confirmed'});
+    });
+    const statuses=inspectDb(index,db=>db.prepare('SELECT client_id,status FROM upload_receipts ORDER BY client_id').all().map(x=>[x.client_id,x.status]));
+    assert.deepEqual(statuses,[['','legacy_unverified'],['client-A','confirmed']]);
+    const bogus=path.join(dir,'learning-coach-scoped-recovery-uncommitted.jsonl.gz');
+    await fs.writeFile(bogus,'fake');
+    await assert.rejects(()=>S.withRecoveryReceiptStore(app.appId,dir,bogus,'client-A',async()=>{}),/archive_not_committed/);
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+test('runtime without node:sqlite keeps JSON for unmigrated users, fails closed after migration', {timeout:30000},async()=>{
+  const {spawnSync}=require('node:child_process');
+  const dir=await tempDir(),app=appWith(),index=scopedIndex(dir,app);
+  try{
+    const script=[
+      "const Module=require('node:module'),load=Module._load;Module._load=function(id,...a){if(id==='node:sqlite')throw Error('unavailable');return load.call(this,id,...a);};",
+      "const S=require(process.argv[1]);const makeVault="+makeVault.toString()+";const fakeRecovery="+fakeRecovery.toString()+";",
+      "const originalRecoveryRows="+JSON.stringify(originalRecoveryRows)+";const appWith="+appWith.toString()+";",
+      "S.captureLocal(appWith(),'recovery',{directory:process.argv[2],incremental:true,storage:'auto'}).then(r=>console.log(r.recovery_storage)).catch(e=>{console.error(e.message);process.exitCode=1;});"
+    ].join('\n');
+    const run=()=>spawnSync(process.execPath,['-e',script,require.resolve('../src/snapshot-core.cjs'),dir],{encoding:'utf8',timeout:10000});
+    const first=run();assert.equal(first.status,0,first.stderr);assert.match(first.stdout,/json/);
+    if(RS.runtime()){
+      await sqlCapture(app,dir);
+      const second=run();assert.equal(second.status,1);assert.match(second.stderr,/runtime_required_after_migration/);
+      assert.equal(JSON.parse(await fs.readFile(index,'utf8')).schema,RS.MARKER);
+    }
+  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
