@@ -175,9 +175,10 @@ class TeamSnapshotAutoSync {
       // Scan the current Vault's native-document File Recovery only. Persist
       // deduplication identities locally and archive just newly seen records.
       // Never use the unscoped recovery-incremental forensic export for upload.
-      await this.core.captureLocal(this.app,'recovery',{
+      const result=await this.core.captureLocal(this.app,'recovery',{
         directory:this.directory,incremental:true,
       });
+      if(result?.recovery_warning) this.lastRecoveryError=result.recovery_warning;
     } catch (error) {
       // Do not silently report a complete backup when the source is unavailable.
       this.lastRecoveryError=String(error?.message || error).slice(0,240);
