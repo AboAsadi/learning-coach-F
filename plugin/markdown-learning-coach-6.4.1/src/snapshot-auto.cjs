@@ -228,6 +228,9 @@ class TeamSnapshotAutoSync {
     // Never allow an older queued full Vault image to replace a newer one.
     const newestVault=archives.filter(a=>a.name.startsWith('learning-coach-vault-'))
       .sort((a,b)=>b.modified-a.modified || b.name.localeCompare(a.name))[0];
+    // If cleanup of old Vaults was interrupted, re-confirm the newest before
+    // deleting them, even when its cached receipt is still fresh.
+    if(newestVault&&archives.some(a=>a.name.startsWith('learning-coach-vault-')&&a.name!==newestVault.name))this.ackedNames.delete(newestVault.name);
     const queue=[
       ...(newestVault ? [newestVault] : []),
       ...archives.filter(a=>!a.name.startsWith('learning-coach-vault-')),
@@ -241,6 +244,7 @@ class TeamSnapshotAutoSync {
       // The uploader verifies the exact server receipt and persists it durably.
       try {
         const receipt=await this.uploadWithToken(archive.filename,120000,2,credentials);
+        credentials=null; // refresh through enrollment on subsequent sends
         if(this.queueStore){
           if(receipt.client_id!==this.queueClient){this.ackedNames.clear();this.queueClient=receipt.client_id;credentials=null;}
           await this.queueStore.ack(archive.name,receipt,ENDPOINT);
@@ -279,7 +283,7 @@ class TeamSnapshotAutoSync {
   async pruneConfirmedArchives(now = Date.now()) {
     // 30-day local history. Only prune a previously confirmed upload; do not
     // touch pending/failed archives even when disk is full.
-    const archives=await this.uploader.listArchives(this.directory);
+    const archives=(await this.uploader.listArchives(this.directory)).filter(a=>SnapshotQueue.NAME.test(a.name));
     let removed=0;
     for (const archive of archives) {
       if (!this.ackedNames.has(archive.name)) continue;
