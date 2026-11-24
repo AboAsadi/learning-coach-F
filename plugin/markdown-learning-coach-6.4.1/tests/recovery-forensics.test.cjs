@@ -438,3 +438,60 @@ test('scoped automated Recovery also replays committed content before source sca
     assert.deepEqual((await I.readIndex(index,app.appId,{scoped:true})).ids,journal.ids);
   } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
+
+
+test('actual process kill after archive publication replays intent on restart', {timeout:15000}, async()=>{
+  const {spawn}=require('node:child_process');
+  const {once}=require('node:events');
+  const dir=await tempDir();
+  const script=[
+    "const assert=require('node:assert/strict');",
+    "const I=require(process.argv[1]);const S=require(process.argv[2]);",
+    "const makeApp="+makeApp.toString()+";",
+    "I.commit=async()=>{console.log('READY_TO_KILL');await new Promise(()=>{});};",
+    "S.captureLocal(makeApp().app,'recovery-incremental',{directory:process.argv[3]}).catch(e=>{console.error(e);process.exit(1);});",
+    "setInterval(()=>{},1000);"
+  ].join('\n');
+  const child=spawn(process.execPath,['-e',script,require.resolve('../src/recovery-incremental.cjs'),
+    require.resolve('../src/snapshot-core.cjs'),dir],{stdio:['ignore','pipe','pipe']});
+  const exited=once(child,'exit');
+  try {
+    const [chunk]=await once(child.stdout,'data');
+    assert.match(chunk.toString(),/READY_TO_KILL/);
+    child.kill('SIGKILL');
+    await exited;
+    const {app}=makeApp(),index=I.indexLocation(dir,app.appId);
+    assert.ok((await fs.stat(index+'.lock')).isFile());
+    assert.ok((await fs.stat(index+'.transaction.json')).isFile());
+    const result=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(result.already_captured,true);
+    assert.equal((await I.readIndex(index,app.appId)).archives.length,1);
+    assert.equal((await I.readIndex(index,app.appId)).ids.length,3);
+    await assert.rejects(()=>fs.stat(index+'.transaction.json'),{code:'ENOENT'});
+  } finally {
+    if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited.catch(()=>{});}
+    await fs.rm(dir,{recursive:true,force:true});
+  }
+});
+
+test('missing interrupted records remain a durable coverage warning until recovered',async()=>{
+  const dir=await tempDir(), {app,records}=makeApp();
+  try {
+    const {index,output}=await interruptedBatch(dir,app);
+    await fs.rename(output,output+'.partial');
+    await fs.truncate(output+'.partial',5);
+    const expired=records.backups.pop();
+    const result=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(result.new_records,2);
+    assert.match(result.recovery_warning,/records_not_yet_preserved:1/);
+    const repeat=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(repeat.already_captured,true);
+    assert.equal(repeat.recovery_warning,result.recovery_warning);
+    records.backups.push(expired);
+    const repaired=await S.captureLocal(app,'recovery-incremental',{directory:dir});
+    assert.equal(repaired.new_records,1);
+    assert.equal(repaired.recovery_warning,undefined);
+    await assert.rejects(()=>fs.stat(index+'.coverage-gap.json'),{code:'ENOENT'});
+    assert.equal((await I.readIndex(index,app.appId)).ids.length,3);
+  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
