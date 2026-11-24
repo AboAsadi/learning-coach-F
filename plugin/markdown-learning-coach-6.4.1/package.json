@@ -1,8 +1,8 @@
 {
   "name": "markdown-learning-coach-snapshot-pilot",
-  "version": "6.4.2-beta.6",
+  "version": "6.4.2-beta.7",
   "private": true,
-  "description": "Learning Coach 6.4.1 with opt-in local Vault and File Recovery snapshot export; manual snapshot upload receiver and tests",
+  "description": "Learning Coach desktop pilot: durable incremental Recovery and automatic latest Vault.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
