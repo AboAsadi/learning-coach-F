@@ -403,7 +403,9 @@ async function captureLocal(app, mode, options = {}) {
       const recovered=await RecoveryIncremental.recoverTransaction(filename,app.appId,{scoped:scopedIncremental});
       const result=await captureLocal(app, mode,
         { ...options, __lockOwned: true, __ledgerFile: filename });
-      if(recovered==='incomplete_preserved') result.recovery_warning='interrupted_partial_preserved_check_history_coverage';
+      const gap=await RecoveryIncremental.coverageWarning(filename,app.appId,{scoped:scopedIncremental});
+      if(gap) result.recovery_warning=gap;
+      else if(recovered==='incomplete_preserved') result.recovery_warning='interrupted_partial_preserved_all_intended_records_recovered';
       return result;
     });
   }
