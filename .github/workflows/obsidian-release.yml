@@ -1,4 +1,4 @@
-name: Build preview Obsidian installer on main
+name: Build Obsidian installer on main
 
 on:
   push:
