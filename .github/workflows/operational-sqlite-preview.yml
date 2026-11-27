@@ -1,12 +1,17 @@
-name: Operational SQLite beta.9 preview
+name: Learning Coach 6.4.2 internal release
 on:
   push:
-    branches: [feature/sqlite-operational-storage]
+    branches: [feature/sqlite-operational-storage, main]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'plugin/markdown-learning-coach-6.4.1/**'
+      - '.github/workflows/operational-sqlite-preview.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: operational-sqlite-preview-${{ github.ref }}
+  group: learning-coach-release-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   test:
@@ -19,6 +24,7 @@ jobs:
           - {os: ubuntu-latest, node: '24'}
           - {os: windows-latest, node: '22'}
           - {os: windows-latest, node: '24'}
+          - {os: macos-latest, node: '24'}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -30,16 +36,19 @@ jobs:
       - name: Build, unit and integration tests
         working-directory: plugin/markdown-learning-coach-6.4.1
         run: npm run check
+      - name: Verify reproducible committed bundle
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: git diff --exit-code -- main.js
       - name: Confirm SQLite runtime
         if: matrix.node != '20'
         working-directory: plugin/markdown-learning-coach-6.4.1
         run: node -e "if(!require('./src/operational-sqlite.cjs').runtime())throw Error('SQLite unavailable')"
-  preview:
+  package:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,32 +56,21 @@ jobs:
           node-version: '24'
       - name: Build and check
         working-directory: plugin/markdown-learning-coach-6.4.1
-        run: npm run check
-      - name: Commit generated preview bundle on this branch only
-        if: github.ref == 'refs/heads/feature/sqlite-operational-storage'
-        run: |
-          set -euo pipefail
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- plugin/markdown-learning-coach-6.4.1/main.js
-          if ! git diff --cached --quiet; then
-            git commit -m 'build: regenerate operational SQLite beta.9 preview bundle'
-            git push origin HEAD:feature/sqlite-operational-storage
-          fi
-          git diff --exit-code
-      - name: Package private synthetic-vault preview (not a release)
+        run: npm run check && git diff --exit-code -- main.js
+      - name: Package internal release
         working-directory: plugin/markdown-learning-coach-6.4.1
         run: |
           set -euo pipefail
-          node -e "const m=require('./manifest.json'),p=require('./package.json');if(m.id!=='markdown-learning-coach-v5'||m.version!=='6.4.2-beta.9'||m.version!==p.version)throw Error('manifest mismatch')"
+          node -e "const m=require('./manifest.json'),p=require('./package.json');if(m.id!=='markdown-learning-coach-v5'||m.version!=='6.4.2'||m.version!==p.version)throw Error('manifest mismatch')"
           mkdir -p "$GITHUB_WORKSPACE/dist"
-          zip -j "$GITHUB_WORKSPACE/dist/learning-coach-operational-sqlite-beta.9-preview.zip" main.js manifest.json styles.css telemetry-v4-worker.js
-          unzip -tq "$GITHUB_WORKSPACE/dist/learning-coach-operational-sqlite-beta.9-preview.zip"
+          zip -j "$GITHUB_WORKSPACE/dist/learning-coach-6.4.2.zip" main.js manifest.json styles.css telemetry-v4-worker.js
+          unzip -tq "$GITHUB_WORKSPACE/dist/learning-coach-6.4.2.zip"
           cd "$GITHUB_WORKSPACE/dist"
-          sha256sum learning-coach-operational-sqlite-beta.9-preview.zip > SHA256SUMS.txt
+          diff -u <(printf '%s\n' main.js manifest.json styles.css telemetry-v4-worker.js | LC_ALL=C sort) <(unzip -Z1 learning-coach-6.4.2.zip | LC_ALL=C sort)
+          sha256sum learning-coach-6.4.2.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: operational-sqlite-beta9-preview
+          name: learning-coach-6.4.2
           path: dist/
-          retention-days: 14
+          retention-days: 30
           if-no-files-found: error
