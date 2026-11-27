@@ -16,6 +16,6 @@ The internal installer is named `learning-coach-6.4.2.zip`, containing main.js, 
 
 ## Scope and restrictions
 
-Private development-team release, not research-cohort approval. Version naming does not establish safety, completeness, consent or measured performance. Use isolated synthetic vaults for validation. The inherited consent gate and the missing complete Telemetry downgrade tool remain release limitations; do not distribute to real participants until consent, revocation, retention/deletion, encryption and governance are implemented and reviewed. No forced update, signed VPS updater publication, channel promotion, participant enrollment or expanded collection is part of this release. The repository contains source/build artifacts only, not participant data or credentials.
+Private development-team release for validation with isolated synthetic vaults. Telemetry capture and server uploads run automatically according to the plugin's configured behavior and may include sensitive Vault activity; review server access, retention, deletion and encryption before using real data. The complete Telemetry downgrade tool remains unavailable. No forced update, signed VPS updater publication, channel promotion or participant enrollment is part of this release. The repository contains source/build artifacts only, not participant data or credentials.
 
 Server and dashboard: [pkm-telemetry-server](https://github.com/helliprojects/pkm-telemetry-server). Private repository; no open-source license has been assigned.

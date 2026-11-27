@@ -63,7 +63,7 @@ test('manual sync remains available through Command Palette, with honest status'
   assert.equal(manager.autoBackup.calls.length,1);
   assert.equal(manager.autoBackup.calls[0].vaultNow,true);
   assert.equal(statusBar.text,'LC Backup: ✓');
-  assert.ok(notices.some(x=>x.includes('آخرین رسید تأییدشده')));
+  assert.ok(notices.some(x=>x.includes('آخرین رسید سرور')));
 });
 
 test('manual sync refuses stopped or busy auto-backup without claiming upload',async()=>{
@@ -77,4 +77,22 @@ test('manual sync refuses stopped or busy auto-backup without claiming upload',a
   await manager.syncNow();
   assert.equal(manager.autoBackup.calls.length,0);
   assert.ok(notices.some(x=>x.includes('قبلاً در حال اجراست')));
+});
+
+test('local snapshot commands invoke exports directly',()=>{
+  const {manager,commands}=makeManager();
+  const exported=[];
+  manager.exportLocal=async mode=>exported.push(mode);
+  for (const id of [
+    'capture-local-recovery-incremental',
+    'capture-local-recovery-all',
+    'capture-local-vault',
+    'capture-local-recovery',
+    'capture-local-both',
+  ]) {
+    commands.find(command=>command.id===id).callback();
+  }
+  assert.deepEqual(exported,[
+    'recovery-incremental','recovery-all','vault','recovery','both',
+  ]);
 });

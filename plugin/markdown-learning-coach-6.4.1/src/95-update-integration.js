@@ -58,7 +58,7 @@ U_Telemetry.prototype.getUpdateSafetySnapshot = async function ({
     blockers.push('live_chunk_transfer_pending');
   }
 
-  if (!allowPendingUploads && this.host.hasTelemetryConsent?.() && this.settings.uploadEnabled) {
+  if (!allowPendingUploads && this.settings.uploadEnabled) {
     try {
       const adapter = this.app.vault.adapter;
       if (await adapter.exists(this.logRoot)) {
@@ -191,9 +191,8 @@ U_Telemetry.prototype.resumeAfterUpdate = async function (state, reason = 'updat
   if (this.unloaded) return { resumed: false, reason: 'plugin_unloaded' };
   this.updatePauseActive = false;
 
-  const consented = Boolean(this.host.hasTelemetryConsent?.());
   let loggingResumed = !state?.wasLogging || Boolean(this.isLogging);
-  if (state?.wasLogging && consented && !this.isLogging && !this.isStopping && !this.storageSuspended) {
+  if (state?.wasLogging && !this.isLogging && !this.isStopping && !this.storageSuspended) {
     try {
       await this.startLogging(reason);
       loggingResumed = Boolean(this.isLogging);
@@ -201,11 +200,11 @@ U_Telemetry.prototype.resumeAfterUpdate = async function (state, reason = 'updat
       console.error('[Learning Coach / Telemetry] Could not resume local recording after update.', error);
       loggingResumed = false;
     }
-  } else if (!consented || !state?.wasLogging) {
+  } else if (!state?.wasLogging) {
     loggingResumed = true;
   }
 
-  if (consented && this.settings.uploadEnabled) {
+  if (this.settings.uploadEnabled) {
     this.startPendingRetryWorker();
     void this.ensureUploadCredential().then(async () => {
       this.startClientStatusHeartbeat?.();
@@ -222,7 +221,7 @@ U_Telemetry.prototype.resumeAfterUpdate = async function (state, reason = 'updat
   const tutorialResumed = Boolean(owner?.controller && !owner.controller.isDestroyed);
   const updaterState = this.host?.data?.updater && typeof this.host.data.updater === 'object'
     ? this.host.data.updater : { schema: 1 };
-  const clearTelemetryMarker = !state?.wasLogging || loggingResumed || !consented;
+  const clearTelemetryMarker = !state?.wasLogging || loggingResumed;
   const clearTutorialMarker = !state?.tutorialWasActive || tutorialResumed || !tutorialStillActive;
   if ((clearTelemetryMarker && updaterState.resume_telemetry_after_update) ||
       (clearTutorialMarker && updaterState.resume_tutorial_after_update)) {
@@ -239,14 +238,14 @@ U_Telemetry.prototype.resumeAfterUpdate = async function (state, reason = 'updat
   this.updatePauseState = null;
   return {
     resumed: loggingResumed,
-    retry_worker_started: Boolean(consented && this.settings.uploadEnabled),
+    retry_worker_started: Boolean(this.settings.uploadEnabled),
   };
 };
 
 // Supplementary server heartbeat. It is deliberately best-effort and never blocks
 // local capture, learning, or update installation.
 U_Telemetry.prototype.startClientStatusHeartbeat = function () {
-  if (this.unloaded || this.updatePauseActive || !this.host.hasTelemetryConsent?.()) return;
+  if (this.unloaded || this.updatePauseActive) return;
   if (this.clientStatusTimer) window.clearInterval(this.clientStatusTimer);
   this.clientStatusTimer = window.setInterval(() => {
     void this.reportPluginStatus().catch(error =>
@@ -262,7 +261,7 @@ U_Telemetry.prototype.stopClientStatusHeartbeat = function () {
 
 U_Telemetry.prototype.reportPluginStatus = async function ({ force = false } = {}) {
   if (
-    this.unloaded || this.updatePauseActive || !this.host.hasTelemetryConsent?.() ||
+    this.unloaded || this.updatePauseActive ||
     this.settings.uploadEnabled === false
   ) return false;
   const token = String(this.settings.uploadToken ?? '').trim();

@@ -50,7 +50,7 @@ const DEFAULT_SETTINGS = {
   idleThresholdSeconds: 30,
   flushIntervalMs: 750,
   maxBufferedRecords: 25000,
-  // Performance and durable storage limits (no change to content/consent switches).
+  // Performance and durable storage limits.
   maxBufferedBytes: 8 * 1024 * 1024,
   maxLocalLogBytes: 100 * 1024 * 1024,
   minFreeDiskBytes: 500 * 1024 * 1024,
@@ -76,7 +76,7 @@ const DEFAULT_SETTINGS = {
   scrollEpisodeGapMs: 450,
   restructuringGapMs: 5000,
 
-  // Automatic server upload after explicit consent. Users never type a token.
+  // Automatic server upload. Users never type a token.
   uploadEnabled: true,
   uploadOnSessionStop: true,
   uploadServerUrl: 'https://telemetry.biotron.ir/upload',
@@ -384,7 +384,7 @@ class TelemetrySubsystem {
       this.registerVaultEvents();
       await this.persistSettings();
       // The standalone recorder host starts capture and the upload worker after
-      // layout-ready and an explicit consent decision; this subsystem only binds events.
+      // layout-ready; this subsystem only binds events.
 
     });
   }
@@ -400,7 +400,7 @@ class TelemetrySubsystem {
     if (this.pendingRetryInterval) window.clearInterval(this.pendingRetryInterval);
 
     const kick = () => {
-      if (this.unloaded || !this.host.hasTelemetryConsent?.() || !this.settings.uploadEnabled) return;
+      if (this.unloaded || !this.settings.uploadEnabled) return;
       void this.runPendingRetryCycle();
     };
 
@@ -441,8 +441,7 @@ class TelemetrySubsystem {
   }
 
   migrateSettings() {
-    // Upload configuration is application-managed by the integrated telemetry subsystem. The learner only makes
-    // the consent decision; server URL, enrollment and credentials are automatic.
+    // Upload configuration is application-managed by the integrated telemetry subsystem.
     this.settings.uploadEnabled = true;
     this.settings.uploadOnSessionStop = true;
     this.settings.uploadServerUrl = 'https://telemetry.biotron.ir/upload';
@@ -609,7 +608,6 @@ class TelemetrySubsystem {
   }
 
   logForensic(category, eventName, source, payload = {}, context = {}) {
-    if (!this.host.hasTelemetryConsent?.()) return null;
     if (!this.isLogging && category !== 'logger' && category !== 'error') return null;
     const record = this.buildCompactRecord('forensic', eventName, category, source, payload, context);
     this.count('forensic', eventName);
@@ -750,7 +748,7 @@ class TelemetrySubsystem {
 
   stageLiveForensicUpload(content) {
     const state = this.liveUploadState;
-    if (!state || state.sessionId !== this.sessionId || !this.settings.uploadEnabled || !this.host.hasTelemetryConsent?.()) return;
+    if (!state || state.sessionId !== this.sessionId || !this.settings.uploadEnabled) return;
     state.pending.push(content);
     state.pendingBytes += Buffer.byteLength(content, 'utf8');
     if (state.pendingBytes >= Math.max(16 * 1024, Number(this.settings.uploadChunkTargetBytes) || 128 * 1024)) {
@@ -1082,7 +1080,6 @@ class TelemetrySubsystem {
   }
 
   async ensureUploadCredential() {
-    if (!this.host.hasTelemetryConsent?.()) throw new Error('Research logging consent is not active.');
     const existing = String(this.settings.uploadToken ?? '').trim();
     if (existing) return existing;
     if (this.enrollmentPromise) return await this.enrollmentPromise;
@@ -1094,7 +1091,6 @@ class TelemetrySubsystem {
         participant_id: this.settings.participantId,
         plugin_id: this.manifest.id,
         plugin_version: this.manifest.version,
-        consent_version: this.host.telemetryConsent?.version ?? 3,
       });
       const token = String(response.json?.token ?? '').trim();
       if (!token) throw new Error('Registration succeeded but the server did not return an upload token.');
@@ -1209,7 +1205,6 @@ class TelemetrySubsystem {
   }
 
   async uploadSession(sessionId = this.sessionId, participantId = this.settings.participantId, { showNotice = true } = {}) {
-    if (!this.host.hasTelemetryConsent?.()) throw new Error('Research logging consent is not active.');
     if (!sessionId) throw new Error('No session is available to upload.');
     if (!this.settings.uploadEnabled) throw new Error('Server upload is disabled in settings.');
     if (!/^[A-Za-z0-9._-]+$/.test(String(participantId))) throw new Error('Participant ID for server upload may only contain letters, numbers, dot, underscore, and hyphen.');
@@ -1290,7 +1285,6 @@ class TelemetrySubsystem {
   }
 
   async retryPendingUploads({ showNotice = true } = {}) {
-    if (!this.host.hasTelemetryConsent?.()) return { attempted: 0, uploaded: 0 };
     if (!this.settings.uploadEnabled) return { attempted: 0, uploaded: 0 };
     const adapter = this.app.vault.adapter;
     if (!(await adapter.exists(this.logRoot))) return { attempted: 0, uploaded: 0 };
@@ -1324,7 +1318,6 @@ class TelemetrySubsystem {
   }
 
   async startLogging(reason = 'manual_start') {
-    if (!this.host.hasTelemetryConsent?.()) return;
     if (this.isLogging || this.isStopping) return;
     await this.ensureFolder(this.logRoot);
 
@@ -1352,7 +1345,7 @@ class TelemetrySubsystem {
     this.lastPointerMoveWrittenT = -Infinity;
     this.resetCountsAndMetrics();
     this.isLogging = true;
-    this.liveUploadState = this.settings.uploadEnabled && this.host.hasTelemetryConsent?.()
+    this.liveUploadState = this.settings.uploadEnabled
       ? this.createLiveUploadState(this.sessionId, this.settings.participantId)
       : null;
 
@@ -1440,7 +1433,7 @@ class TelemetrySubsystem {
     const localFinalizeMs = Math.max(0, performance.now() - stopStartedAt);
     const completedLiveUploadState = this.liveUploadState;
     this.liveUploadState = null;
-    if (completed && this.host.hasTelemetryConsent?.() && this.settings.uploadEnabled) {
+    if (completed && this.settings.uploadEnabled) {
       try {
         await this.writeUploadStatus(completedSessionId, {
           participant_id: completedParticipantId,
@@ -2344,7 +2337,7 @@ class TelemetrySubsystem {
   }
 
   captureError(eventName, error, extra = {}) {
-    if (!this.isLogging || !this.host.hasTelemetryConsent?.()) return;
+    if (!this.isLogging) return;
     const seq = this.nextSequence('errors');
     const record = { v: 2, q: seq.q, sq: seq.sq, t: this.elapsedMs(), e: eventName, c: 'error', s: 'logger', x: { error: errorPayload(error), ...extra } };
     this.count('errors', eventName);

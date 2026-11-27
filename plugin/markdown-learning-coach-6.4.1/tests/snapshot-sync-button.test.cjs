@@ -82,7 +82,7 @@ test('manual sync command waits for completion and reports last receipt without 
   assert.equal(s.lastTickOptions.vaultNow,true,'Manual command must capture current Vault.');
   assert.ok(s.messages.some(x=>x.includes('آغاز شد')));
   assert.ok(s.messages.some(x=>x.includes('نتیجه بررسی Snapshot:')));
-  assert.ok(s.messages.some(x=>x.includes('آخرین رسید تأییدشده')));
+  assert.ok(s.messages.some(x=>x.includes('آخرین رسید سرور')));
 });
 
 test('manual sync command reports unexpected failures while leaving backup active',async()=>{

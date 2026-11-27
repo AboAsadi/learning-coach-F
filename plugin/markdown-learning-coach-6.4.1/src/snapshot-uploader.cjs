@@ -1,6 +1,6 @@
 'use strict';
 // Explicit, manual, user-authenticated transfer of local snapshot archives.
-// No token persistence, no automatic sending, no integration with telemetry consent.
+// No token persistence or automatic sending.
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');

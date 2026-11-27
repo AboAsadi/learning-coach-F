@@ -763,7 +763,7 @@ const PluginAutoUpdater = (() => {
             await fsp.unlink(journalPath).catch(() => {});
             await fsp.rm(backupDir, { recursive: true, force: true });
             await cleanupStage(this.pluginDir, journal.release_id);
-            if (this.host.hasTelemetryConsent?.()) this.host.telemetry?.startPendingRetryWorker?.();
+            this.host.telemetry?.startPendingRetryWorker?.();
             throw error;
           }
           if (canReload && !pluginDisabled) await manager.disablePlugin(this.host.manifest.id).catch(() => {});

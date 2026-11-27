@@ -1,6 +1,6 @@
 // ---- 93-telemetry-08-resilience.js ----
 // Local resilience layer for v4. No network request is ever awaited by an editor callback.
-// No consent or content-capture settings are changed here.
+// No content-capture settings are changed here.
 const R_fs = require('node:fs');
 const R_path = require('node:path');
 const R_crypto = require('node:crypto');

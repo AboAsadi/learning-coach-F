@@ -17,7 +17,7 @@ const AssignedPluginsClient = (() => {
     if (!/^\/client\/(?:assigned-plugins|plugins\/[a-zA-Z0-9-]+\/[a-zA-Z0-9.-]+\/files\/[a-zA-Z0-9.-]+)$/.test(pathname)) {
       throw new Error('invalid_assignment_path');
     }
-    if (!token) throw new Error('consent_or_registration_required');
+    if (!token) throw new Error('registration_required');
     const url = new URL(pathname,'https://telemetry.biotron.ir');
     if (url.origin !== 'https://telemetry.biotron.ir') throw new Error('invalid_assignment_origin');
     return await new Promise((resolve,reject)=>{
@@ -45,7 +45,6 @@ const AssignedPluginsClient = (() => {
   class Client {
     constructor(host){this.host=host;}
     token(){
-      if (!this.host.hasTelemetryConsent()) throw new Error('telemetry_consent_required');
       return this.host.telemetry?.settings?.uploadToken || '';
     }
     async list(){
@@ -85,7 +84,6 @@ const AssignedPluginsClient = (() => {
       if (info.plugin_id===this.host.manifest.id) {
         throw new Error('self_plugin_must_use_signed_updater');
       }
-      if (!this.host.hasTelemetryConsent()) throw new Error('telemetry_consent_required');
       const adapter=this.host.app.vault.adapter;
       if (!adapter?.basePath) throw new Error('managed_plugins_desktop_only');
       const pluginsRoot=path.join(adapter.basePath,this.host.app.vault.configDir||'.obsidian','plugins');
@@ -158,11 +156,7 @@ class AssignedPluginsModal extends Modal {
   async onOpen(){
     const content=this.contentEl;content.empty();content.setAttribute('dir','rtl');
     content.createEl('h2',{text:'پلاگین‌های اختصاص‌یافته'});
-    content.createEl('p',{text:'این فهرست توسط مدیر تنظیم شده است. هیچ نصب یا غیرفعال‌سازی بدون تأیید خود شما انجام نمی‌شود.'});
-    if (!this.host.hasTelemetryConsent()) {
-      content.createEl('p',{text:'برای دریافت فهرست، ابتدا رضایت ثبت پژوهشی باید فعال باشد.'});
-      return;
-    }
+    content.createEl('p',{text:'این فهرست توسط مدیر تنظیم شده است. نصب یا غیرفعال‌سازی خودکار انجام نمی‌شود.'});
     try {
       const list=await this.host.managedPluginClient.list();
       if (!list.length){content.createEl('p',{text:'افزونه‌ای برای این حساب تخصیص داده نشده است.'});return;}

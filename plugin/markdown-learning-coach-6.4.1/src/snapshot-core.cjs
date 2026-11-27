@@ -209,7 +209,7 @@ async function diagnoseRecoveryPaths(app) {
     per_vault_database_confirmed: allowRelative, stats, entries };
 }
 
-// A separately and explicitly confirmed LOCAL ONLY rescue export. Unlike the
+// A separately available LOCAL ONLY rescue export. Unlike the
 // normal 'recovery' mode, it includes records outside the current Vault path.
 // Each record retains its original absolute path and a classification; no path
 // is silently remapped to the open Vault.

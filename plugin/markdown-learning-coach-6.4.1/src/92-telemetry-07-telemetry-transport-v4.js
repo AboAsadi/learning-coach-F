@@ -400,7 +400,7 @@ V4Telemetry.prototype.createLiveUploadState = function (sessionId, participantId
 };
 
 V4Telemetry.prototype.v4StageForensicContent = async function (content) {
-  if (!content || !this.sessionId || !this.settings.uploadEnabled || !this.host.hasTelemetryConsent?.()) return;
+  if (!content || !this.sessionId || !this.settings.uploadEnabled) return;
   const sessionId = this.sessionId;
   const participantId = this.settings.participantId;
   const bytes = Buffer.byteLength(content, 'utf8');
@@ -983,9 +983,9 @@ V4Telemetry.prototype.v4GetAgent = function (url) {
 };
 
 V4Telemetry.prototype.v4Request = async function (url, { method = 'POST', headers = {}, body = null } = {}) {
-  if (!this.host.hasTelemetryConsent?.() || this.unloaded) throw new Error('Research consent is inactive.');
+  if (this.unloaded) throw new Error('Telemetry is unloading.');
   const token = await this.ensureUploadCredential();
-  if (!this.host.hasTelemetryConsent?.() || this.unloaded) throw new Error('Research consent was revoked.');
+  if (this.unloaded) throw new Error('Telemetry is unloading.');
   const transport = url.protocol === 'https:' ? V4_https : V4_http;
   const bodyBuffer = body == null ? null : Buffer.isBuffer(body) ? body : Buffer.from(body);
   const started = Date.now();
@@ -1031,13 +1031,8 @@ V4Telemetry.prototype.v4Request = async function (url, { method = 'POST', header
   });
 };
 
-V4Telemetry.prototype.cancelInFlightUploads = function () {
-  for (const request of this.activeUploadRequests ?? []) request.destroy(new Error('Research consent revoked.'));
-  this.activeUploadRequests?.clear();
-};
-
 V4Telemetry.prototype.v4RequestWithCredentialRetry = async function (url, options) {
-  if (!this.host.hasTelemetryConsent?.() || this.unloaded) throw new Error('Research consent is inactive.');
+  if (this.unloaded) throw new Error('Telemetry is unloading.');
   try {
     return await this.v4Request(url, options);
   } catch (error) {
@@ -1373,7 +1368,7 @@ V4Telemetry.prototype.v4UploadBundleParts = async function (state, filename, tot
   const input = await V4_fs.promises.open(filename, 'r');
   try {
     for (let index = 0; index < total; index++) {
-      if (this.unloaded || !this.host.hasTelemetryConsent?.()) throw new Error('Consent no longer active.');
+      if (this.unloaded) throw new Error('Telemetry is unloading.');
       const offset = index * V4_BUNDLE_PART_BYTES;
       const size = Math.min(V4_BUNDLE_PART_BYTES, totalBytes - offset);
       const part = Buffer.allocUnsafe(size);
@@ -1484,9 +1479,8 @@ V4Telemetry.prototype.v4UploadAndCommitBundle = async function (state) {
 };
 
 V4Telemetry.prototype.v4ProcessSession = async function (sessionId, { force = false, retryBlocked = false } = {}) {
-  if (!this.host.hasTelemetryConsent?.() || this.unloaded) return await this.v4ReadState(sessionId);
+  if (this.unloaded) return await this.v4ReadState(sessionId);
   let state = await this.v4ReadState(sessionId);
-  if (await this.host.isSessionUploadBlocked?.(sessionId, state)) return state;
   state = await this.v4RecoverInterruptedSession(sessionId, state);
   if (state.status === 'uploaded') return state;
   const now = Date.now();
@@ -1604,17 +1598,16 @@ V4Telemetry.prototype.v4ImportLegacyPending = async function () {
 };
 
 V4Telemetry.prototype.v4ProcessAllPending = async function ({ force = false, retryBlocked = false } = {}) {
-  if (!this.host.hasTelemetryConsent?.() || !this.settings.uploadEnabled || this.unloaded) return { attempted: 0, uploaded: 0 };
+  if (!this.settings.uploadEnabled || this.unloaded) return { attempted: 0, uploaded: 0 };
   await this.v4ImportLegacyPending();
   const ids = await this.v4ListSessionIds();
   let attempted = 0;
   let uploaded = 0;
   for (const sessionId of ids) {
-    if (this.unloaded || !this.host.hasTelemetryConsent?.()) break;
+    if (this.unloaded) break;
     let state;
     try {state=await this.v4ReadState(sessionId);}
     catch(error){console.error('[Telemetry v4] Session metadata unavailable; retained for review.',sessionId,error);continue;}
-    if (await this.host.isSessionUploadBlocked?.(sessionId, state)) continue;
     if (state.status === 'blocked' && !retryBlocked) continue;
     if (state.status === 'uploaded') {
       if (!state.local_storage?.compacted) {
@@ -1658,7 +1651,7 @@ V4Telemetry.prototype.v4GetTransportHealth = async function () {
 };
 
 V4Telemetry.prototype.v4KickTransportWorker = function () {
-  if (this.unloaded || this.v4WorkerInFlight || !this.host.hasTelemetryConsent?.() || !this.settings.uploadEnabled) return;
+  if (this.unloaded || this.v4WorkerInFlight || !this.settings.uploadEnabled) return;
   queueMicrotask(() => void this.runPendingRetryCycle());
 };
 

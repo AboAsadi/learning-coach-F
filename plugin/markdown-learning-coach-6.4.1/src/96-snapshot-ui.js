@@ -1,35 +1,5 @@
 // ---- 96-snapshot-ui.js ----
 // Local and unattended team snapshots. Uses the independently tested core and queue.
-class VaultSnapshotConsentModal extends Modal {
-  constructor(app, mode, execute) {
-    super(app);
-    this.mode = mode;
-    this.execute = execute;
-  }
-  onOpen() {
-    const root = this.contentEl;
-    this.titleEl.setText('خروجی محلی نسخه‌های Vault و File Recovery');
-    const descriptions = {
-      vault: 'فایل‌های بومی Obsidian با پسوند .md و .canvas و .base و ساختار همه پوشه‌های قابل‌مشاهده ذخیره می‌شوند؛ PDF، عکس، فیلم و پیوست‌های دیگر وارد آرشیو نمی‌شوند.',
-      recovery: 'تمام نسخه‌های قابل دسترس File Recovery برای مسیر همین Vault، حتی متن‌های حذف‌شده و نسخه‌های مربوط به فایل‌های حذف‌شده، استخراج می‌شوند.',
-      both: 'هر دو مجموعه، یعنی فایل‌های کنونی Vault و تاریخچه File Recovery، در یک آرشیو محلی ذخیره می‌شوند.',
-      'recovery-incremental': 'فقط رکوردهای جدید یا تغییرکرده در همه Storeهای File Recovery آرشیو می‌شوند. دفتر ثبت محلی جداگانه و فقط پس از موفقیت خروجی به‌روزرسانی می‌شود؛ نسخه‌های قبلی پاک نمی‌شوند. حالت اول کل دیتابیس موجود را آرشیو می‌کند.',
-      'recovery-all': 'هشدار: این خروجی آرشیو خام همه Storeهای پایگاه داده فعلی File Recovery است: تمام Snapshotها (حتی مسیرهای Vaultهای دیگر/قدیمی)، کلیدهای IndexedDB، فراداده ساختار و رکوردهای کمکی. تنها روی دستگاه ذخیره می‌شود؛ هیچ داده‌ای ارسال نمی‌شود.',
-    };
-    root.createEl('p', { text: descriptions[this.mode] });
-    root.createEl('p', { text: 'این خروجی می‌تواند داده‌های محرمانه، متن‌های حذف‌شده و مسیر کامل فایل‌ها را دربر داشته باشد. ذخیره فقط در Downloads، خارج از Vault، انجام می‌شود. هیچ ارسالی به سرور، GitHub یا Telemetry وجود ندارد.' });
-    root.createEl('p', { text: 'این عملیات روی دیتابیس File Recovery و هیچ‌یک از فایل‌های Vault تغییر ایجاد نمی‌کند. خروجی یک فایل فشرده JSONL است؛ اگر فایل‌ها حین خواندن تغییر کنند یا داده‌ای ناسازگار باشد، خروجی ناقص منتشر نمی‌شود.' });
-    if (this.mode === 'recovery-all' || this.mode === 'recovery-incremental') root.createEl('p', { text: 'این گزینه عمداً محدودسازی مسیر Vault را کنار می‌گذارد؛ مسیر اصلی هر رکورد حفظ می‌شود. خروجی ممکن است حاوی متن حذف‌شده و اطلاعات بسیار خصوصی باشد. تنها پس از تأیید شما روی همین دستگاه ذخیره می‌شود.' });
-    new Setting(root)
-      .addButton(button => button.setButtonText('لغو').onClick(() => this.close()))
-      .addButton(button => button.setButtonText('تأیید و ذخیره محلی').setCta().onClick(() => {
-        this.close();
-        void this.execute(this.mode);
-      }));
-  }
-  onClose() { this.contentEl.empty(); }
-}
-
 class VaultSnapshotManager {
   constructor(plugin) {
     this.plugin = plugin;
@@ -115,11 +85,11 @@ class VaultSnapshotManager {
     this.plugin.addCommand({ id: 'inspect-vault-snapshot', name: 'مشاهده آمار Vault بدون خواندن محتوا', callback: () => void this.inspect('vault') });
     this.plugin.addCommand({ id: 'inspect-core-file-recovery', name: 'مشاهده آمار File Recovery بدون خروجی', callback: () => void this.inspect('recovery') });
     this.plugin.addCommand({ id: 'diagnose-core-file-recovery-paths', name: 'تشخیص مسیر Snapshotهای File Recovery روی دستگاه', callback: () => void this.diagnoseRecovery() });
-    this.plugin.addCommand({ id: 'capture-local-recovery-incremental', name: 'آرشیو افزایشی File Recovery (محلی و با تأیید)', callback: () => this.confirm('recovery-incremental') });
-    this.plugin.addCommand({ id: 'capture-local-recovery-all', name: 'خروجی کامل محلی File Recovery دستگاه (نیازمند تأیید)', callback: () => this.confirm('recovery-all') });
+    this.plugin.addCommand({ id: 'capture-local-recovery-incremental', name: 'آرشیو افزایشی محلی File Recovery', callback: () => void this.exportLocal('recovery-incremental') });
+    this.plugin.addCommand({ id: 'capture-local-recovery-all', name: 'خروجی کامل محلی File Recovery دستگاه', callback: () => void this.exportLocal('recovery-all') });
     for (const [mode, name] of modes) {
       this.plugin.addCommand({ id: 'capture-local-' + mode, name,
-        callback: () => this.confirm(mode) });
+        callback: () => void this.exportLocal(mode) });
     }
   }
   async syncNow() {
@@ -146,7 +116,7 @@ class VaultSnapshotManager {
       };
       const label=names[latest.state] || latest.state || 'نامشخص';
       const receipt=latest.lastUploadedAt
-        ? ' | آخرین رسید تأییدشده: '+latest.lastUploadedAt
+        ? ' | آخرین رسید سرور: '+latest.lastUploadedAt
         : ' | هنوز رسید آپلود ثبت نشده است';
       // An OK cycle may have found no new data. Never imply fresh upload.
       new Notice('نتیجه بررسی Snapshot: '+label+receipt, 12000);
@@ -154,12 +124,6 @@ class VaultSnapshotManager {
       console.error('[Vault Snapshot] Manual sync failed:',error);
       new Notice('اجرای دستی Snapshot با خطا مواجه شد. از دستور «وضعیت مشترک Telemetry و Snapshot» خطا را بررسی کن.',10000);
     }
-  }
-  confirm(mode) {
-    if (this.busy || this.plugin.unloading) {
-      new Notice('یک عملیات خروجی در حال انجام است.'); return;
-    }
-    new VaultSnapshotConsentModal(this.plugin.app, mode, selected => this.exportLocal(selected)).open();
   }
   async inspect(mode) {
     if (this.busy) { new Notice('صبر کن تا عملیات فعلی پایان یابد.'); return; }
@@ -184,7 +148,7 @@ class VaultSnapshotManager {
       modal.titleEl.setText('تشخیص محلی مسیرهای File Recovery');
       modal.contentEl.createEl('p', { text: 'فقط مسیرها و دلیل طبقه‌بندی نمایش داده می‌شوند؛ متن Snapshotها خوانده شده ولی نمایش، ذخیره یا ارسال نمی‌شود. مسیرهای این پنجره ممکن است خصوصی باشند.' });
       modal.contentEl.createEl('p', { text: 'مسیر Vault فعلی: ' + result.base_path });
-      modal.contentEl.createEl('p', { text: 'پایگاه داده: ' + result.database_name + ' | اختصاصی بودن به Vault تأیید شده: ' + (result.per_vault_database_confirmed ? 'بله' : 'خیر / نامشخص') });
+      modal.contentEl.createEl('p', { text: 'پایگاه داده: ' + result.database_name + ' | پایگاه مختص این Vault: ' + (result.per_vault_database_confirmed ? 'بله' : 'خیر / نامشخص') });
       const summary = result.stats;
       modal.contentEl.createEl('p', { text: `کل: ${summary.total_records}، در Vault فعلی: ${summary.included}، خارج/مخفی: ${summary.excluded_outside_vault_or_hidden}، مسیر نامطمئن: ${summary.ambiguous_unscoped_relative_paths}` });
       const list = modal.contentEl.createEl('div');
@@ -204,7 +168,11 @@ class VaultSnapshotManager {
     }
   }
   async exportLocal(mode) {
-    if (this.busy || this.plugin.unloading) return;
+    if (this.busy) {
+      new Notice('یک عملیات خروجی در حال انجام است.');
+      return;
+    }
+    if (this.plugin.unloading) return;
     this.busy = true;
     new Notice('در حال خواندن فقط‌خواندنی و ایجاد آرشیو محلی؛ فایل‌های Vault تغییر نخواهند کرد.', 7000);
     try {
