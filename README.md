@@ -2,7 +2,7 @@
 
 Current internal development-team release: **6.4.2**. The historical source directory `plugin/markdown-learning-coach-6.4.1/` and Obsidian plugin ID `markdown-learning-coach-v5` are retained to preserve compatibility and build paths. The original 6.4.1 installer and its historical hashes remain unchanged.
 
-This version includes the existing Vault and scoped incremental File Recovery synchronization, crash-resilient recovery, and SQLite operational metadata for Recovery, Snapshot queues and Telemetry transport. It preserves the Telemetry v4 and Snapshot wire formats and the existing receiver API. See [SQLite architecture and migration notes](plugin/markdown-learning-coach-6.4.1/OPERATIONAL-SQLITE-FA.md) and [installation instructions](plugin/markdown-learning-coach-6.4.1/README-INSTALL-FA.md).
+This version includes the existing Vault and scoped incremental File Recovery synchronization, crash-resilient recovery, and SQLite operational metadata for Recovery, Snapshot queues and Telemetry transport. It preserves the Telemetry v4 and Snapshot wire formats and the existing receiver API. See [SQLite architecture and migration notes](plugin/markdown-learning-coach-6.4.1/OPERATIONAL-SQLITE-FA.md) and [installation instructions](plugin/markdown-learning-coach-6.4.1/INSTALL-6.4.2-FA.md).
 
 ## Build and verify
 
