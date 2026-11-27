@@ -1,0 +1,70 @@
+name: Recovery crash self-healing preview
+on:
+  push:
+    branches: [fix/recovery-crash-self-healing]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: recovery-crash-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ['22']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Preserve exact repository line endings for baseline hashes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm run check
+        working-directory: plugin/markdown-learning-coach-6.4.1
+  preview:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Preserve exact repository line endings for baseline hashes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and test
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: npm run check
+      - name: Commit generated bundle only to the feature branch
+        if: github.ref == 'refs/heads/fix/recovery-crash-self-healing'
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- plugin/markdown-learning-coach-6.4.1/main.js
+          if ! git diff --cached --quiet; then
+            git commit -m 'build: regenerate Recovery crash self-healing bundle'
+            git push origin HEAD:fix/recovery-crash-self-healing
+          fi
+      - name: Validate and package installer
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: |
+          set -euo pipefail
+          node -e "const m=require('./manifest.json'),p=require('./package.json');if(m.id!=='markdown-learning-coach-v5'||m.version!==p.version)throw Error('manifest mismatch')"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          zip -j "$GITHUB_WORKSPACE/dist/learning-coach-recovery-crash-preview.zip" main.js manifest.json styles.css telemetry-v4-worker.js
+          unzip -tq "$GITHUB_WORKSPACE/dist/learning-coach-recovery-crash-preview.zip"
+          sha256sum "$GITHUB_WORKSPACE/dist/learning-coach-recovery-crash-preview.zip" > "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recovery-crash-self-healing-preview
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error

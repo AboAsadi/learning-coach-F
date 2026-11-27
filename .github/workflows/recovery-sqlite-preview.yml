@@ -1,0 +1,91 @@
+name: Recovery SQLite beta.8 preview
+on:
+  push:
+    branches: [feature/recovery-sqlite-store]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: recovery-sqlite-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, node: '20'}
+          - {os: ubuntu-latest, node: '22'}
+          - {os: ubuntu-latest, node: '24'}
+          - {os: windows-latest, node: '22'}
+          - {os: windows-latest, node: '24'}
+          - {os: macos-latest, node: '22'}
+          - {os: macos-latest, node: '24'}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Confirm runtime capability and run tests
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: npm run check
+      - name: Assert SQLite test runtime on supported nodes
+        if: matrix.node != '20'
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: node -e "if(!require('./src/recovery-store.cjs').runtime())throw Error('SQLite runtime unexpectedly unavailable')"
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Two million synthetic indexed records
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: node tools/stress-recovery-sqlite.cjs
+  preview:
+    needs: [test,stress]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and test
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: npm run check
+      - name: Commit generated bundle only on preview branch
+        if: github.ref == 'refs/heads/feature/recovery-sqlite-store'
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- plugin/markdown-learning-coach-6.4.1/main.js
+          if ! git diff --cached --quiet; then
+            git commit -m 'build: regenerate SQLite beta.8 preview bundle'
+            git push origin HEAD:feature/recovery-sqlite-store
+          fi
+          git diff --exit-code
+      - name: Package tested four-file preview (not a release)
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: |
+          set -euo pipefail
+          node -e "const m=require('./manifest.json'),p=require('./package.json');if(m.id!=='markdown-learning-coach-v5'||m.version!=='6.4.2-beta.8'||m.version!==p.version)throw Error('manifest mismatch')"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          zip -j "$GITHUB_WORKSPACE/dist/learning-coach-sqlite-beta.8-preview.zip" main.js manifest.json styles.css telemetry-v4-worker.js
+          unzip -tq "$GITHUB_WORKSPACE/dist/learning-coach-sqlite-beta.8-preview.zip"
+          cd "$GITHUB_WORKSPACE/dist"
+          sha256sum learning-coach-sqlite-beta.8-preview.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recovery-sqlite-beta8-preview
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error

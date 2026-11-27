@@ -337,36 +337,41 @@ V4Telemetry.prototype.v4AtomicWriteJson = async function (relativePath, value) {
   await V4_fs.promises.rename(temp, full);
 };
 
+V4Telemetry.prototype.v4DefaultState = function (sessionId, participantId = this.settings.participantId) {
+  return {
+    schema_version: V4_STATE_SCHEMA,
+    transport_version: V4_TRANSPORT_VERSION,
+    participant_id: participantId,
+    session_id: sessionId,
+    status: 'open',
+    session_closed: false,
+    next_chunk_id: 1,
+    chunks: [],
+    bundle: null,
+    metadata: null,
+    attempt_count: 0,
+    failure_count: 0,
+    next_retry_at_ms: 0,
+    blocked_reason: null,
+    last_attempt_utc: null,
+    uploaded_at_utc: null,
+    last_error: null,
+  };
+};
+
 V4Telemetry.prototype.v4ReadState = async function (sessionId, participantId = this.settings.participantId) {
   const full = this.v4FullPath(this.v4StatePath(sessionId));
-  try {
-    return JSON.parse(await V4_fs.promises.readFile(full, 'utf8'));
-  } catch (error) {
-    if (error?.code !== 'ENOENT') throw error;
-    return {
-      schema_version: V4_STATE_SCHEMA,
-      transport_version: V4_TRANSPORT_VERSION,
-      participant_id: participantId,
-      session_id: sessionId,
-      status: 'open',
-      session_closed: false,
-      next_chunk_id: 1,
-      chunks: [],
-      bundle: null,
-      metadata: null,
-      attempt_count: 0,
-      failure_count: 0,
-      next_retry_at_ms: 0,
-      blocked_reason: null,
-      last_attempt_utc: null,
-      uploaded_at_utc: null,
-      last_error: null,
-    };
-  }
+  const defaults=this.v4DefaultState(sessionId,participantId);
+  const state=await TelemetryStateStore.read(full,defaults,this.app.appId);
+  if(state!==null)return state;
+  try {return JSON.parse(await V4_fs.promises.readFile(full,'utf8'));}
+  catch(error){if(error?.code!=='ENOENT')throw error;return defaults;}
 };
 
 V4Telemetry.prototype.v4WriteState = async function (state) {
   state.updated_at_utc = new Date().toISOString();
+  const full=this.v4FullPath(this.v4StatePath(state.session_id));
+  if(await TelemetryStateStore.write(full,state,this.app.appId))return;
   await this.v4AtomicWriteJson(this.v4StatePath(state.session_id), state);
 };
 
@@ -1606,7 +1611,9 @@ V4Telemetry.prototype.v4ProcessAllPending = async function ({ force = false, ret
   let uploaded = 0;
   for (const sessionId of ids) {
     if (this.unloaded || !this.host.hasTelemetryConsent?.()) break;
-    let state = await this.v4ReadState(sessionId);
+    let state;
+    try {state=await this.v4ReadState(sessionId);}
+    catch(error){console.error('[Telemetry v4] Session metadata unavailable; retained for review.',sessionId,error);continue;}
     if (await this.host.isSessionUploadBlocked?.(sessionId, state)) continue;
     if (state.status === 'blocked' && !retryBlocked) continue;
     if (state.status === 'uploaded') {

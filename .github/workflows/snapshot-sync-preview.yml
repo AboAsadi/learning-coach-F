@@ -1,0 +1,50 @@
+name: Preview Snapshot Sync Now fix (unreleased)
+on:
+  push:
+    branches:
+      - fix/snapshot-sync-now-feedback
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Test and package unreleased Obsidian preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: plugin/markdown-learning-coach-6.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build bundle and run all tests
+        run: npm run check
+      - name: Verify installation files and pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs=require('node:fs');
+          const manifest=JSON.parse(fs.readFileSync('manifest.json','utf8'));
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          if(manifest.id!=='markdown-learning-coach-v5' || manifest.version!==pkg.version) throw Error('Invalid plugin identity/version');
+          for(const file of ['main.js','manifest.json','styles.css','telemetry-v4-worker.js']) {
+            if(!fs.statSync(file).isFile() || !fs.statSync(file).size) throw Error('Missing installer file: '+file);
+          }
+          NODE
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          zip -j "$GITHUB_WORKSPACE/dist/markdown-learning-coach-v5-PR15-preview.zip" main.js manifest.json styles.css telemetry-v4-worker.js
+          unzip -tq "$GITHUB_WORKSPACE/dist/markdown-learning-coach-v5-PR15-preview.zip"
+          (cd "$GITHUB_WORKSPACE/dist" && sha256sum markdown-learning-coach-v5-PR15-preview.zip > markdown-learning-coach-v5-PR15-preview.zip.sha256)
+      - name: Upload preview-only installer (not a Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-sync-now-PR15-preview
+          path: |
+            dist/markdown-learning-coach-v5-PR15-preview.zip
+            dist/markdown-learning-coach-v5-PR15-preview.zip.sha256
+          if-no-files-found: error
+          retention-days: 14

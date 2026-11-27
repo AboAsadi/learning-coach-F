@@ -31,18 +31,32 @@ const parts = [
   "99-export.js",
 ];
 const bytes = Buffer.concat(parts.map(name => {
+  if (name === '90-telemetry-05-telemetry-subsystem.js') {
+    const wrap=(name,source)=>Buffer.from('const '+name+' = (() => { const module = { exports: {} };\n'+source+'\nreturn module.exports; })();\n');
+    const read=f=>fs.readFileSync(path.join(dir,'src',f),'utf8');
+    return Buffer.concat([
+      wrap('OperationalSqlite',read('operational-sqlite.cjs')),
+      wrap('TelemetryStateStore',read('telemetry-state-store.cjs').replace("const O=require('./operational-sqlite.cjs');",'const O=OperationalSqlite;')),
+      wrap('SnapshotQueue',read('snapshot-queue.cjs').replace("const O=require('./operational-sqlite.cjs');",'const O=OperationalSqlite;')),
+      fs.readFileSync(path.join(dir,'src',name))]);
+  }
   if (name === '96-snapshot-ui.js') {
     // Keep the tested Node core available to the Obsidian renderer without runtime file reads.
     const core = fs.readFileSync(path.join(dir, 'src', 'snapshot-core.cjs')).toString('utf8')
       .replace("const RecoveryForensics = require('./recovery-forensics.cjs');", '')
-      .replace("const RecoveryIncremental = require('./recovery-incremental.cjs');", '');
+      .replace("const RecoveryIncremental = require('./recovery-incremental.cjs');", '')
+      .replace("const RecoverySqlite = require('./recovery-store.cjs');", '');
     const incremental = fs.readFileSync(path.join(dir, 'src', 'recovery-incremental.cjs')).toString('utf8')
       .replace("require('./recovery-forensics.cjs')", 'RecoveryForensics');
+    const sqlite = fs.readFileSync(path.join(dir, 'src', 'recovery-store.cjs')).toString('utf8')
+      .replace("const Legacy=require('./recovery-incremental.cjs');", 'const Legacy=RecoveryIncremental;')
+      .replace("const O=require('./operational-sqlite.cjs');", 'const O=OperationalSqlite;');
     const settings = fs.readFileSync(path.join(dir, 'src', 'recovery-settings.cjs'));
     const uploader = fs.readFileSync(path.join(dir, 'src', 'snapshot-uploader.cjs'));
     const enrollment = fs.readFileSync(path.join(dir, 'src', 'snapshot-enrollment.cjs'));
     const auto = fs.readFileSync(path.join(dir, 'src', 'snapshot-auto.cjs')).toString('utf8')
-      .replace("const SnapshotEnrollment=require('./snapshot-enrollment.cjs');", '');
+      .replace("const SnapshotEnrollment=require('./snapshot-enrollment.cjs');", '')
+      .replace("const SnapshotQueue=require('./snapshot-queue.cjs');", '');
     const forensic = fs.readFileSync(path.join(dir, 'src', 'recovery-forensics.cjs'));
     const forensicStart = Buffer.from('const RecoveryForensics = (() => { const module = { exports: {} };\n');
     const forensicEnd = Buffer.from('\nreturn module.exports; })();\n');
@@ -52,6 +66,7 @@ const bytes = Buffer.concat(parts.map(name => {
     const settingsStart = Buffer.from('const RecoverySettings = (() => { const module = { exports: {} };\n');
     return Buffer.concat([forensicStart, forensic, forensicEnd,
       incrementalStart, Buffer.from(incremental), forensicEnd,
+      Buffer.from('const RecoverySqlite = (() => { const module = { exports: {} };\n'), Buffer.from(sqlite), forensicEnd,
       settingsStart, settings, forensicEnd,
       Buffer.from('const SnapshotUploader = (() => { const module = { exports: {} };\n'), uploader, forensicEnd,
       Buffer.from('const SnapshotEnrollment = (() => { const module = { exports: {} };\n'), enrollment, forensicEnd,

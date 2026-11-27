@@ -1,26 +1,21 @@
-# Markdown Learning Coach — Source Repository
+# Markdown Learning Coach — 6.4.2
 
-The operational Markdown Learning Coach **v6.4.1** is preserved in
-[`plugin/markdown-learning-coach-6.4.1/`](plugin/markdown-learning-coach-6.4.1/).
+Current internal development-team release: **6.4.2**. The historical source directory `plugin/markdown-learning-coach-6.4.1/` and Obsidian plugin ID `markdown-learning-coach-v5` are retained to preserve compatibility and build paths. The original 6.4.1 installer and its historical hashes remain unchanged.
 
-The directory contains the **losslessly reconstructed source** (21 functional modules and the verbatim bundle header), the exact currently supplied installable files (`main.js`, `manifest.json`, `styles.css`, `telemetry-v4-worker.js`), the deterministic build script, baseline SHA-256 verification, Persian documentation, and the unchanged original installer ZIP.
+This version includes the existing Vault and scoped incremental File Recovery synchronization, crash-resilient recovery, and SQLite operational metadata for Recovery, Snapshot queues and Telemetry transport. It preserves the Telemetry v4 and Snapshot wire formats and the existing receiver API. See [SQLite architecture and migration notes](plugin/markdown-learning-coach-6.4.1/OPERATIONAL-SQLITE-FA.md) and [installation instructions](plugin/markdown-learning-coach-6.4.1/INSTALL-6.4.2-FA.md).
 
-### Verify the release baseline
+## Build and verify
 
 ```bash
 cd plugin/markdown-learning-coach-6.4.1
-npm run build
 npm run check
+git diff --exit-code -- main.js
 ```
 
-The rebuild matches the user's supplied installer byte-for-byte when source is unchanged. The reconstructed module layout is **not claimed to be the lost original Git history**.
+The internal installer is named `learning-coach-6.4.2.zip`, containing main.js, manifest.json, styles.css and telemetry-v4-worker.js. Verify its SHA-256 before installation. The original reconstructed source is not claimed to be the lost original Git history.
 
-### Experimental File Recovery work
+## Scope and restrictions
 
-The independent, read-only File Recovery auditor is proposed in [draft PR #1](https://github.com/helliprojects/learning-coach/pull/1). It is **not part of the operational 6.4.1 build**, and is not merged here.
+Private development-team release, not research-cohort approval. Version naming does not establish safety, completeness, consent or measured performance. Use isolated synthetic vaults for validation. The inherited consent gate and the missing complete Telemetry downgrade tool remain release limitations; do not distribute to real participants until consent, revocation, retention/deletion, encryption and governance are implemented and reviewed. No forced update, signed VPS updater publication, channel promotion, participant enrollment or expanded collection is part of this release. The repository contains source/build artifacts only, not participant data or credentials.
 
-### Research data and consent
-
-This repository contains **plugin source and distribution artifacts only**, not any participant archives, vaults, research recordings, queue states, access tokens, or secrets. The supplied v6.4.1 has prior consent-gate modifications that require an independent privacy review before deployment to real research participants. Importing its exact code to GitHub does not validate those behaviors.
-
-This is a **private repository**; no open-source license has been assigned.
+Server and dashboard: [pkm-telemetry-server](https://github.com/helliprojects/pkm-telemetry-server). Private repository; no open-source license has been assigned.

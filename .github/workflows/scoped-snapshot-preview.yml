@@ -1,0 +1,44 @@
+name: Preview scoped automatic Recovery and latest Vault
+on:
+  push:
+    branches:
+      - feature/startup-vault-scoped-incremental-recovery
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: plugin/markdown-learning-coach-6.4.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build, static-check, baseline and run synthetic tests
+        run: npm run check
+      - name: Validate and package unreleased installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs=require('fs');
+          const m=JSON.parse(fs.readFileSync('manifest.json'));
+          const p=JSON.parse(fs.readFileSync('package.json'));
+          if(m.id!=='markdown-learning-coach-v5' || m.version!==p.version) throw Error('manifest mismatch');
+          for(const f of ['main.js','manifest.json','styles.css','telemetry-v4-worker.js'])
+            if(!fs.statSync(f).isFile() || !fs.statSync(f).size) throw Error('missing '+f);
+          NODE
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          zip -j "$GITHUB_WORKSPACE/dist/learning-coach-scoped-recovery-preview.zip" main.js manifest.json styles.css telemetry-v4-worker.js
+          unzip -tq "$GITHUB_WORKSPACE/dist/learning-coach-scoped-recovery-preview.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: latest-vault-scoped-recovery-unreleased
+          path: dist/learning-coach-scoped-recovery-preview.zip
+          retention-days: 14
+          if-no-files-found: error

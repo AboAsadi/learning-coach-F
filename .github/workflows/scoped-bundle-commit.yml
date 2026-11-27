@@ -1,0 +1,41 @@
+name: Commit built plugin bundle to scoped-backup PR branch
+on:
+  push:
+    branches:
+      - feature/startup-vault-scoped-incremental-recovery
+    paths:
+      - .github/workflows/scoped-bundle-commit.yml
+      - plugin/markdown-learning-coach-6.4.1/src/**
+      - plugin/markdown-learning-coach-6.4.1/tests/**
+
+permissions:
+  contents: write
+
+jobs:
+  commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/startup-vault-scoped-incremental-recovery
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and test before committing executable
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: npm run check
+      - name: Commit only the rebuilt main.js to this feature branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- plugin/markdown-learning-coach-6.4.1/main.js
+          if git diff --cached --quiet; then
+            echo 'Bundle already matches sources'
+            exit 0
+          fi
+          git commit -m 'build: regenerate Obsidian bundle for scoped automatic Recovery'
+          git push origin HEAD:feature/startup-vault-scoped-incremental-recovery

@@ -11,7 +11,7 @@ const https = require('node:https');
 const zlib = require('node:zlib');
 
 const RECEIPT_SCHEMA = 'learning-coach-snapshot-upload-receipts-v1';
-const ARCHIVE_RE = /^learning-coach-(vault|both|recovery|recovery-all|recovery-incremental)-[A-Za-z0-9-]+\.jsonl\.gz$/;
+const ARCHIVE_RE = /^learning-coach-(vault|both|recovery|recovery-all|recovery-incremental|scoped-recovery)-[A-Za-z0-9-]+\.jsonl\.gz$/;
 const MAX_UPLOAD_BYTES = 256 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 16 * 1024;
 const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -95,24 +95,32 @@ function requestJson(url, method, token, headers={}, bodyStream=null, timeout=60
 }
 function retryable(error) { return !(error && error.permanent); }
 function permanent(message) {const e=new Error(message); e.permanent=true;return e;}
-async function uploadArchive({endpoint, token, filename, appId, directory, timeout=120000, attempts=3}) {
+async function uploadArchive({endpoint, token, filename, appId, directory, timeout=120000, attempts=3, latestVault=false, receiptStore=null}) {
   const url=validateEndpoint(endpoint);
   requireToken(token);
   if (!Number.isInteger(attempts) || attempts<1 || attempts>5) throw new Error('invalid_attempts');
   const folder=directory || path.join(os.homedir(),'Downloads');
   if (path.resolve(filename)!==path.join(path.resolve(folder),path.basename(filename)) || !ARCHIVE_RE.test(path.basename(filename)))
     throw new Error('archive_must_be_in_downloads');
+  if (latestVault && !path.basename(filename).startsWith('learning-coach-vault-'))
+    throw new Error('latest_policy_requires_vault_archive');
   const stat=await fsp.lstat(filename);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size<=0 || stat.size>MAX_UPLOAD_BYTES) throw new Error('invalid_archive_file');
   const h=await fileDigest(filename);
+  if(receiptStore && (latestVault || receiptStore.expected?.sha256!==h || receiptStore.expected?.bytes!==stat.size))
+    throw permanent('snapshot_sqlite_archive_hash_or_size_mismatch');
   const ledgerName=receiptFile(folder,appId);
-  const ledger=await readReceipts(ledgerName,appId);
-  if (ledger.receipts.some(r=>r.sha256===h && r.endpoint===url.origin+url.pathname && r.bytes===stat.size)) {
+  const ledger=receiptStore?null:await readReceipts(ledgerName,appId);
+  const endpointKey=url.origin+url.pathname;
+  const hasReceipt=receiptStore?receiptStore.find(endpointKey,h,stat.size):ledger.receipts.some(r=>r.sha256===h && r.endpoint===endpointKey && r.bytes===stat.size);
+  if (!latestVault && hasReceipt) {
     // A local receipt is not authoritative forever: confirm the remote archive still exists.
     const check=new URL('/v1/snapshots/'+h,url.origin);
     const remote=await requestJson(check,'GET',token,{},null,timeout);
-    if(remote.status===200 && remote.data?.stored===true && remote.data?.sha256===h && remote.data?.bytes===stat.size)
+    if(remote.status===200 && remote.data?.stored===true && remote.data?.sha256===h && remote.data?.bytes===stat.size) {
+      if(receiptStore) receiptStore.save({endpoint:endpointKey,sha256:h,bytes:stat.size,received_at_utc:new Date().toISOString(),receipt_status:'confirmed'});
       return {status:'already_acknowledged_and_confirmed',sha256:h,bytes:stat.size};
+    }
     if(remote.status!==404) throw new Error('remote_receipt_status_unexpected_http_'+remote.status);
     // Remote copy was deleted: re-send and repair remote storage idempotently.
   }
@@ -121,22 +129,30 @@ async function uploadArchive({endpoint, token, filename, appId, directory, timeo
     try {
       result=await requestJson(url,'POST',token,{ 'Content-Type':'application/gzip',
         'Content-Length':String(stat.size), 'X-Archive-SHA256':h,
-        'Idempotency-Key':h },fs.createReadStream(filename),timeout);
+        'Idempotency-Key':h,
+        ...(latestVault ? {'X-Archive-Policy':'vault-latest-v1'} : {})
+      },fs.createReadStream(filename),timeout);
       if (result.status===401 || result.status===403 || result.status===404 || result.status===413 || result.status===422)
         throw permanent('snapshot_upload_rejected_http_'+result.status);
       if (result.status===409) throw permanent('snapshot_hash_conflict');
       if (![200,201].includes(result.status)) throw new Error('snapshot_server_http_'+result.status);
+      if (latestVault && result.data?.latest_vault !== true)
+        throw permanent('snapshot_server_latest_policy_not_supported');
       if (result.data?.stored!==true || result.data?.sha256!==h || result.data?.bytes!==stat.size)
         throw new Error('snapshot_ack_mismatch');
       // Verify local file did not change while being streamed.
       const final=await fsp.stat(filename);
       if(final.size!==stat.size || final.mtimeMs!==stat.mtimeMs || (await fileDigest(filename))!==h)
         throw permanent('snapshot_changed_during_transfer');
-      ledger.receipts=ledger.receipts.filter(r=>!(r.sha256===h && r.endpoint===url.origin+url.pathname));
-      ledger.receipts.push({endpoint:url.origin+url.pathname,sha256:h,bytes:stat.size,
+      const receipt={endpoint:endpointKey,sha256:h,bytes:stat.size,
         received_at_utc:new Date().toISOString(),archive_name:path.basename(filename),
-        receipt_status:result.data.duplicate?'duplicate':'stored'});
-      await writeReceipts(ledgerName,ledger);
+        receipt_status:result.data.duplicate?'duplicate':'stored'};
+      if(receiptStore) receiptStore.save(receipt);
+      else {
+        ledger.receipts=ledger.receipts.filter(r=>!(r.sha256===h && r.endpoint===endpointKey));
+        ledger.receipts.push(receipt);
+        await writeReceipts(ledgerName,ledger);
+      }
       return {status:result.data.duplicate?'duplicate_on_server':'uploaded',sha256:h,bytes:stat.size};
     } catch(e) {if(!retryable(e) || n===attempts-1) throw e;await wait(400*2**n);}
   }

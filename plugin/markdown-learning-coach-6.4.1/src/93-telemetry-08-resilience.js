@@ -27,11 +27,7 @@ R_Telemetry.prototype.rJournal = function (id = this.sessionId) {
 };
 R_Telemetry.prototype.rAtomicJson = async function (filename, value) {
   await R_fs.promises.mkdir(R_path.dirname(filename), { recursive: true });
-  const tmp = `${filename}.${process.pid}.${R_crypto.randomBytes(5).toString('hex')}.tmp`;
-  try {
-    await R_fs.promises.writeFile(tmp, JSON.stringify(value));
-    await R_fs.promises.rename(tmp, filename);
-  } finally { await R_fs.promises.unlink(tmp).catch(() => {}); }
+  await OperationalSqlite.atomicWrite(filename,JSON.stringify(value));
 };
 
 // Reconcile a torn last line after hard power loss, then return the latest committed
@@ -67,6 +63,7 @@ R_Telemetry.prototype.rLastSequence = async function (filename) {
         const newlineByte = data.lastIndexOf(10);
         const trimTo = size - span + newlineByte + 1;
         await handle.truncate(trimTo);
+        await handle.sync();
         if (valid) q = Number(JSON.parse(valid).sq);
         this.tornTailCount = (this.tornTailCount || 0) + 1;
       }
@@ -87,21 +84,32 @@ R_Telemetry.prototype.rAppendOnce = async function (stream, records, sessionId) 
   // Never confuse gaps with duplicate committed records.
   const content = pending.map(r => JSON.stringify(r)).join('\n') + '\n';
   await R_fs.promises.mkdir(R_path.dirname(filename), { recursive: true });
-  await R_fs.promises.appendFile(filename, content, 'utf8');
+  const h=await R_fs.promises.open(filename,'a',0o600);
+  try {await h.writeFile(content,'utf8');await h.sync();}finally{await h.close();}
+  await OperationalSqlite.syncDir(R_path.dirname(filename));
   return content;
 };
 
+R_Telemetry.prototype.rJournalIndexArgs = function(sessionId){
+  return [this.v4FullPath(this.v4StatePath(sessionId)),this.v4DefaultState(sessionId),this.app.appId];
+};
 R_Telemetry.prototype.rReplayJournal = async function (sessionId) {
   const filename = this.rJournal(sessionId);
   let journal;
   try { journal = JSON.parse(await R_fs.promises.readFile(filename, 'utf8')); }
-  catch (error) { if (error?.code === 'ENOENT') return false; throw error; }
+  catch (error) {
+    if(error?.code==='ENOENT') {await TelemetryStateStore.assertNoPending(...this.rJournalIndexArgs(sessionId));return false;}
+    throw error;
+  }
   if (journal.session_id !== sessionId || !journal.groups || journal.version !== 1) throw new Error('Invalid WAL identity/schema');
+  await TelemetryStateStore.beginJournal(...this.rJournalIndexArgs(sessionId),journal);
   for (const [stream, records] of Object.entries(journal.groups)) {
     if (!['forensic','research','episodes','checkpoints','errors'].includes(stream) || !Array.isArray(records)) throw new Error('Invalid WAL stream');
     await this.rAppendOnce(stream, records, sessionId);
   }
+  await TelemetryStateStore.finishJournal(...this.rJournalIndexArgs(sessionId),journal);
   await R_fs.promises.unlink(filename);
+  await OperationalSqlite.syncDir(R_path.dirname(filename));
   // v4 canonical forensic recovery makes up any crash window between local append
   // and spool append. The journal is never treated as network acknowledgement.
   return true;
@@ -135,7 +143,12 @@ R_Telemetry.prototype.rReplayAllJournals = async function () {
       await this.rRepairInterruptedTails(names);
       this.rTailsRecovered = true;
     }
-    for (const name of names.filter(n => /^wal-[A-Za-z0-9._-]+\.json$/.test(n))) {
+    const journals=names.filter(n => /^wal-[A-Za-z0-9._-]+\.json$/.test(n));
+    for(const id of await this.v4ListSessionIds()){
+      if(this.isLogging&&id===this.sessionId)continue;
+      if(!journals.includes('wal-'+id+'.json'))await TelemetryStateStore.assertNoPending(...this.rJournalIndexArgs(id));
+    }
+    for (const name of journals) {
       const id = name.slice(4, -5);
       if (this.isLogging && id === this.sessionId) continue; // active flush owns its journal
       await this.rReplayJournal(id);
@@ -309,13 +322,17 @@ R_Telemetry.prototype.flush = async function () {
       const estimate = batch.reduce((sum,item)=>sum+(item.bytes || Buffer.byteLength(JSON.stringify(item.record)+'\n')),0);
       await this.rDiskBudget(estimate * 4 + 4096); // transient canonical + WAL + spool headroom
       // Atomic journal first. Replayed after crash, reconciled by stream sequence.
-      await this.rAtomicJson(this.rJournal(),{version:1,session_id:this.sessionId,groups});
+      const journal={version:1,session_id:this.sessionId,groups};
+      await this.rAtomicJson(this.rJournal(),journal);
+      await TelemetryStateStore.beginJournal(...this.rJournalIndexArgs(this.sessionId),journal);
       let forensic = '';
       for (const [stream,records] of Object.entries(groups)) {
         const added = await this.rAppendOnce(stream,records,this.sessionId);
         if (stream === 'forensic') forensic = added;
       }
+      await TelemetryStateStore.finishJournal(...this.rJournalIndexArgs(this.sessionId),journal);
       await R_fs.promises.unlink(this.rJournal());
+      await OperationalSqlite.syncDir(R_path.dirname(this.rJournal()));
       this.lastKnownLocalBytes += estimate * 2; // canonical + staged transport (conservative until next scan)
       this.flushFailureCount = 0;
       // The canonical stream is authoritative; v4 recovery heals staging gaps.

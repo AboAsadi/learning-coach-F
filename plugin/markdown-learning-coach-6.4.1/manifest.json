@@ -1,9 +1,9 @@
 {
   "id": "markdown-learning-coach-v5",
   "name": "مرکز آموزش · مربی تعاملی + ثبت پژوهشی",
-  "version": "6.4.2-beta.6",
+  "version": "6.4.2",
   "minAppVersion": "1.7.2",
-  "description": "Learning Coach 6.4.1 + opt-in local incremental File Recovery archival and optional recovery settings (pilot: manual authenticated snapshot upload)",
+  "description": "Learning Coach desktop: SQLite Recovery, Snapshot queue and Telemetry metadata; JSON compatibility.",
   "author": "Learning Tools",
   "isDesktopOnly": true
 }

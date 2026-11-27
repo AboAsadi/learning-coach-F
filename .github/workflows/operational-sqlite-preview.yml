@@ -1,0 +1,110 @@
+name: Learning Coach 6.4.2 internal release
+on:
+  push:
+    branches: [feature/sqlite-operational-storage, main]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'plugin/markdown-learning-coach-6.4.1/**'
+      - '.github/workflows/operational-sqlite-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: learning-coach-release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, node: '20'}
+          - {os: ubuntu-latest, node: '22'}
+          - {os: ubuntu-latest, node: '24'}
+          - {os: windows-latest, node: '22'}
+          - {os: windows-latest, node: '24'}
+          - {os: macos-latest, node: '24'}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Build, unit and integration tests
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: npm run check
+      - name: Verify reproducible committed bundle
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: git diff --exit-code -- main.js
+      - name: Confirm SQLite runtime
+        if: matrix.node != '20'
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: node -e "if(!require('./src/operational-sqlite.cjs').runtime())throw Error('SQLite unavailable')"
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and check
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: npm run check && git diff --exit-code -- main.js
+      - name: Package internal release
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: |
+          set -euo pipefail
+          node -e "const m=require('./manifest.json'),p=require('./package.json');if(m.id!=='markdown-learning-coach-v5'||m.version!=='6.4.2'||m.version!==p.version)throw Error('manifest mismatch')"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          zip -j "$GITHUB_WORKSPACE/dist/learning-coach-6.4.2.zip" main.js manifest.json styles.css telemetry-v4-worker.js
+          unzip -tq "$GITHUB_WORKSPACE/dist/learning-coach-6.4.2.zip"
+          cd "$GITHUB_WORKSPACE/dist"
+          diff -u <(printf '%s\n' main.js manifest.json styles.css telemetry-v4-worker.js | LC_ALL=C sort) <(unzip -Z1 learning-coach-6.4.2.zip | LC_ALL=C sort)
+          sha256sum learning-coach-6.4.2.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learning-coach-6.4.2
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+  publish:
+    # Only a private repo main merge can publish this fixed internal release.
+    # This never updates the signed VPS updater or assigns clients.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: learning-coach-6.4.2
+          path: dist
+      - name: Verify installer digest
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS.txt && unzip -tq learning-coach-6.4.2.zip
+      - name: Publish immutable internal 6.4.2 release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view v6.4.2 >/dev/null 2>&1; then
+            echo 'v6.4.2 already published; never replace existing release assets.'
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/v6.4.2 >/dev/null; then
+            echo 'Existing tag without release; manual provenance review required.'
+            exit 1
+          fi
+          gh release create v6.4.2 dist/learning-coach-6.4.2.zip dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "Learning Coach 6.4.2" \
+            --notes-file plugin/markdown-learning-coach-6.4.1/INSTALL-6.4.2-FA.md
