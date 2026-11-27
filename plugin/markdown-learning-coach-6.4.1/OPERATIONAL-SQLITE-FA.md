@@ -1,8 +1,8 @@
-# زیرساخت SQLite عملیاتی — beta.9 (پیش‌نمایش آزمایشی)
-بر پایه PR #18، بدون تغییر API سرور، شناسه افزونه، پروتکل Telemetry v4 یا فرمت آرشیوهای JSONL.GZ. تنها روی Vault مصنوعی آزمایش شود؛ Release یا تغییر VPS نیست.
+# زیرساخت SQLite عملیاتی — نسخهٔ 6.4.2
+بر پایه PR #18، بدون تغییر API سرور، شناسه افزونه، پروتکل Telemetry v4 یا فرمت آرشیوهای JSONL.GZ. نسخهٔ داخلی تیم توسعه؛ برای اعتبارسنجی از Vault مصنوعی استفاده شود؛ هیچ تغییر VPS یا انتشار روی کانال به‌روزرسانی انجام نمی‌شود.
 
 ## مرزبندی
-- Recovery خودکار: همان DB و مهاجرت beta.8؛ probe مشترک node:sqlite.
+- Recovery خودکار: همان DB و مهاجرت مرحلهٔ پیشین؛ probe مشترک node:sqlite.
 - Snapshot: فایل .snapshot-queue.sqlite3 و marker در پوشه خصوصی فعلی. جدول queue شامل نام، نوع، حجم، mtime/ctime، وضعیت، زمان retry، تعداد شکست، SHA و رسید مرتبط با client_id و endpoint است. فقط vault و scoped-recovery پذیرفته می‌شوند؛ خروجی forensic محلی وارد صف خودکار نمی‌شود. صف از فایل‌های موجود بازسازی اولیه می‌شود؛ رسیدهای پیشین JSON و SQLite Recovery حفظ و به روش قدیمی با سرور تطبیق داده می‌شوند. رسید تازه حداکثر 24 ساعت cache می‌شود و با تغییر فایل/Client یا پایان مهلت نیازمند بررسی مجدد است. cache اثبات دائمی وجود فایل در سرور نیست. حذف Vault قدیمی همچنان فقط پس از ACK معتبر Vault جدید و پاکسازی 30روزه فقط پس از تأیید مجدد سرور انجام می‌شود. Recovery پاک نمی‌شود. pending/missing/retry در status لحاظ می‌شوند.
 - Telemetry: در هر پوشه session در .transport-v4، state.sqlite3 شامل identity، session_state (وضعیت Session و Retry و metadata/bundle)، chunks (هش، اندازه، محدوده q و ACK)، journal_intents و stream_batches (فقط هش و تعداد و محدوده q/sq هر stream). رکوردهای خام در JSONL، WAL payload در فایل اصلی، chunk/bundle در فایل فشرده قبلی می‌مانند. درج metadata یک تراکنش SQL است؛ مقایسه سه‌طرفه اجازه نمی‌دهد ACK قدیمی chunk جدید را حذف کند. تعارض واقعی خطا می‌دهد. نوشتن فایل journal و canonical flush با fsync پیش از تکمیل intent انجام می‌شود. در صورت نبود payload برای intent باز، خطا و حفظ داده؛ هیچ بازنشانی خاموش. WAL داخلی SQLite با WAL فایل‌های Telemetry متفاوت است.
 - Shared operational-sqlite.cjs: runtime probe، WAL، FULL synchronous، foreign_keys، busy timeout کوتاه، انتشار اولیه بدون overwrite، transaction و صف ترتیبی در همان process. DBها جدا هستند تا خرابی یک بخش همه بخش‌ها را خراب نکند.
@@ -10,12 +10,12 @@
 
 ## سازگاری و نصب
 در محیط بدون node:sqlite که هنوز مهاجرت نکرده مسیر JSON حفظ می‌شود. در محیط مهاجرت‌کرده اگر DB/marker خراب یا SQLite غایب باشد، خطای صریح به‌جای برگشت به داده کهنه. در Telemetry نسخه اصلی state.json با نام state.json.legacy-<digest> نگهداری و marker متنی جایگزین می‌شود تا نسخه قدیمی نتواند state کهنه را بدون اطلاع بنویسد. قبل از مهاجرت همه نمونه‌های Obsidian را کاملاً ببندید و بکاپ خصوصی از کل Snapshot folder و logRoot و چهار فایل افزونه بگیرید. هرگز DB و فایل‌های -wal/-shm را جداگانه هنگام فعالیت کپی نکنید. نسخه‌های نصب‌شده روی دستگاه‌های دیگر دست‌نخورده هستند.
-بازگشت روی همان دستگاه: markerها را حذف نکنید و پشتیبان منجمد قبل از مهاجرت را جایگزین state جدید نکنید. Recovery ابزار export beta.8 دارد؛ Telemetry rollback نیازمند خروجی معتبر از DBهای فعلی و بررسی intent باز و تمام فایل‌های canonical/chunk/bundle است. ابزار/آزمون کامل rollback Telemetry هنوز تکمیل نشده؛ downgrade مستقیم روی داده واقعی مجاز نیست. Snapshot queue مشتق‌شده است ولی رسیدهای اصلی باید حفظ شوند.
+بازگشت روی همان دستگاه: markerها را حذف نکنید و پشتیبان منجمد قبل از مهاجرت را جایگزین state جدید نکنید. Recovery ابزار export نسخهٔ قبلی دارد؛ Telemetry rollback نیازمند خروجی معتبر از DBهای فعلی و بررسی intent باز و تمام فایل‌های canonical/chunk/bundle است. ابزار/آزمون کامل rollback Telemetry هنوز تکمیل نشده؛ downgrade مستقیم روی داده واقعی مجاز نیست. Snapshot queue مشتق‌شده است ولی رسیدهای اصلی باید حفظ شوند.
 
 ## محدودیت و پذیرش
 - node:sqlite همزمان است؛ هیچ Node Worker لازم نیست. FS sync و بازخوانی chunkهای state و SQL migration بزرگ ممکن است مکث ایجاد کند. سرعت یا کاهش CPU هنوز در Obsidian واقعی اندازه‌گیری نشده. شاخص stream_batches محدوده‌ها را ذخیره می‌کند نه هر event؛ نمی‌تواند پیوستگی کامل یا نبود gap داخلی را اثبات کند. پروتکل idempotency سرور و صحت فایل‌ها لازم است. عملیات فایل و SQL یک تراکنش واحد نیستند؛ journal و reconciliation برای Crash لازم‌اند. قطع برق فیزیکی و Windows directory fsync محدودیت سخت‌افزاری/سیستم‌عاملی دارند.
 - سقف 2GiB Snapshot و 100MiB Telemetry موجود تغییر نکرده؛ DBها و backup metadata فضا می‌گیرند. تاریخچه شاخص WAL رشد می‌کند؛ هزینه را با workload واقعی بسنجید. هیچ پاکسازی جدید Recovery فعال نشده.
-- آزمون دو میلیون شناسه در beta.8 موفق بود: 545357824 bytes DB، lookup 1000 در 130ms و حداکثر batch 1000 به 299ms رسید. این benchmark metadata است، نه UI؛ لزوماً سریع‌تر از JSON برای همه workloads نیست.
+- آزمون دو میلیون شناسه در آزمون مرحلهٔ قبلی موفق بود: 545357824 bytes DB، lookup 1000 در 130ms و حداکثر batch 1000 به 299ms رسید. این benchmark metadata است، نه UI؛ لزوماً سریع‌تر از JSON برای همه workloads نیست.
 - تست‌های Node 20/22/24 در Linux/Windows و synthetic crash/replay/receiver. macOS قبلی به علت لغو runner تأیید نشده؛ نیاز به آزمون جداگانه. آزمون UI واقعی Obsidian، فایل‌سیستم واقعی و سازگاری downgrade قبل از rollout لازم است.
 - مانع انتشار پژوهشی: gate رضایت در 10 و 94 نسخه پایه عملاً true است. این PR جمع‌آوری جدیدی تعریف نمی‌کند و رضایت/لغو، مجوز backlog، حفاظت و نگهداری داده را اصلاح نمی‌کند. استفاده با شرکت‌کنندگان واقعی تا رفع این مشکل و بررسی governance تأیید نمی‌شود. فقط داده مصنوعی.
-- هیچ تغییر VPS یا کانال stable/pilot یا انتشار اجباری. 
+- هیچ تغییر VPS، انتشار امضاشده روی کانال به‌روزرسانی یا انتشار اجباری. 
