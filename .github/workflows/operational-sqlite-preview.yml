@@ -74,3 +74,37 @@ jobs:
           path: dist/
           retention-days: 30
           if-no-files-found: error
+  publish:
+    # Only a private repo main merge can publish this fixed internal release.
+    # This never updates the signed VPS updater or assigns clients.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: learning-coach-6.4.2
+          path: dist
+      - name: Verify installer digest
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS.txt && unzip -tq learning-coach-6.4.2.zip
+      - name: Publish immutable internal 6.4.2 release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view v6.4.2 >/dev/null 2>&1; then
+            echo 'v6.4.2 already published; never replace existing release assets.'
+            exit 0
+          fi
+          if git ls-remote --exit-code --tags origin refs/tags/v6.4.2 >/dev/null; then
+            echo 'Existing tag without release; manual provenance review required.'
+            exit 1
+          fi
+          gh release create v6.4.2 dist/learning-coach-6.4.2.zip dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "Learning Coach 6.4.2" \
+            --notes-file plugin/markdown-learning-coach-6.4.1/INSTALL-6.4.2-FA.md
