@@ -1186,7 +1186,7 @@ const PluginAutoUpdater = (() => {
             await fsp.unlink(journalPath).catch(() => {});
             await fsp.rm(backupDir, { recursive: true, force: true });
             await cleanupStage(this.pluginDir, journal.release_id);
-            if (this.host.hasTelemetryConsent?.()) this.host.telemetry?.startPendingRetryWorker?.();
+            this.host.telemetry?.startPendingRetryWorker?.();
             throw error;
           }
           if (canReload && !pluginDisabled) await manager.disablePlugin(this.host.manifest.id).catch(() => {});
@@ -1283,10 +1283,6 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     });
   }
 
-  hasTelemetryConsent() {
-    return true;
-  }
-
   // Legacy public entry point: start(false) and start(true) still launch Markdown.
   async start(reset = false) { return this.startCourse('markdown', reset); }
 
@@ -1356,7 +1352,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
         if (id === 'markdown') this.data.tutorial = next;
         this.data.activeCourseId = id;
         const pending = this.saveQueued(this.data);
-        // Course milestones are semantic telemetry, only after consent and while logging.
+        // Course milestones are semantic telemetry, only while logging.
         this.researchRecorder?.recordLearningEvent('learning_progress', {
           course_id: id, lesson_id: lessons[next.lessonIndex]?.id ?? null,
           stage: next.stage, completed_count: next.completed?.length ?? 0,
@@ -1441,7 +1437,7 @@ class CoachSettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName('جای ثابت مربی').setDesc('اگر خاموش باشد، مربی متناسب با فضای آزاد حرکت می‌کند.')
       .addToggle(toggle => toggle.setValue(this.plugin.settings.fixedPosition)
         .onChange(async value => { this.plugin.settings.fixedPosition = value; await this.plugin.saveSettings(); this.plugin.controller?.scheduleReposition(); }));
-    // Keep original consent/revocation accessible without a second settings page.
+    // Keep recorder settings accessible without a second settings page.
 
 const recorder = this.plugin.researchRecorder;
 if (recorder) {
@@ -1566,7 +1562,7 @@ const AssignedPluginsClient = (() => {
     if (!/^\/client\/(?:assigned-plugins|plugins\/[a-zA-Z0-9-]+\/[a-zA-Z0-9.-]+\/files\/[a-zA-Z0-9.-]+)$/.test(pathname)) {
       throw new Error('invalid_assignment_path');
     }
-    if (!token) throw new Error('consent_or_registration_required');
+    if (!token) throw new Error('registration_required');
     const url = new URL(pathname,'https://telemetry.biotron.ir');
     if (url.origin !== 'https://telemetry.biotron.ir') throw new Error('invalid_assignment_origin');
     return await new Promise((resolve,reject)=>{
@@ -1594,7 +1590,6 @@ const AssignedPluginsClient = (() => {
   class Client {
     constructor(host){this.host=host;}
     token(){
-      if (!this.host.hasTelemetryConsent()) throw new Error('telemetry_consent_required');
       return this.host.telemetry?.settings?.uploadToken || '';
     }
     async list(){
@@ -1634,7 +1629,6 @@ const AssignedPluginsClient = (() => {
       if (info.plugin_id===this.host.manifest.id) {
         throw new Error('self_plugin_must_use_signed_updater');
       }
-      if (!this.host.hasTelemetryConsent()) throw new Error('telemetry_consent_required');
       const adapter=this.host.app.vault.adapter;
       if (!adapter?.basePath) throw new Error('managed_plugins_desktop_only');
       const pluginsRoot=path.join(adapter.basePath,this.host.app.vault.configDir||'.obsidian','plugins');
@@ -1707,11 +1701,7 @@ class AssignedPluginsModal extends Modal {
   async onOpen(){
     const content=this.contentEl;content.empty();content.setAttribute('dir','rtl');
     content.createEl('h2',{text:'پلاگین‌های اختصاص‌یافته'});
-    content.createEl('p',{text:'این فهرست توسط مدیر تنظیم شده است. هیچ نصب یا غیرفعال‌سازی بدون تأیید خود شما انجام نمی‌شود.'});
-    if (!this.host.hasTelemetryConsent()) {
-      content.createEl('p',{text:'برای دریافت فهرست، ابتدا رضایت ثبت پژوهشی باید فعال باشد.'});
-      return;
-    }
+    content.createEl('p',{text:'این فهرست توسط مدیر تنظیم شده است. نصب یا غیرفعال‌سازی خودکار انجام نمی‌شود.'});
     try {
       const list=await this.host.managedPluginClient.list();
       if (!list.length){content.createEl('p',{text:'افزونه‌ای برای این حساب تخصیص داده نشده است.'});return;}
@@ -4714,7 +4704,7 @@ const DEFAULT_SETTINGS = {
   idleThresholdSeconds: 30,
   flushIntervalMs: 750,
   maxBufferedRecords: 25000,
-  // Performance and durable storage limits (no change to content/consent switches).
+  // Performance and durable storage limits.
   maxBufferedBytes: 8 * 1024 * 1024,
   maxLocalLogBytes: 100 * 1024 * 1024,
   minFreeDiskBytes: 500 * 1024 * 1024,
@@ -4740,7 +4730,7 @@ const DEFAULT_SETTINGS = {
   scrollEpisodeGapMs: 450,
   restructuringGapMs: 5000,
 
-  // Automatic server upload after explicit consent. Users never type a token.
+  // Automatic server upload. Users never type a token.
   uploadEnabled: true,
   uploadOnSessionStop: true,
   uploadServerUrl: 'https://telemetry.biotron.ir/upload',
@@ -5048,7 +5038,7 @@ class TelemetrySubsystem {
       this.registerVaultEvents();
       await this.persistSettings();
       // The standalone recorder host starts capture and the upload worker after
-      // layout-ready and an explicit consent decision; this subsystem only binds events.
+      // layout-ready; this subsystem only binds events.
 
     });
   }
@@ -5064,7 +5054,7 @@ class TelemetrySubsystem {
     if (this.pendingRetryInterval) window.clearInterval(this.pendingRetryInterval);
 
     const kick = () => {
-      if (this.unloaded || !this.host.hasTelemetryConsent?.() || !this.settings.uploadEnabled) return;
+      if (this.unloaded || !this.settings.uploadEnabled) return;
       void this.runPendingRetryCycle();
     };
 
@@ -5105,8 +5095,7 @@ class TelemetrySubsystem {
   }
 
   migrateSettings() {
-    // Upload configuration is application-managed by the integrated telemetry subsystem. The learner only makes
-    // the consent decision; server URL, enrollment and credentials are automatic.
+    // Upload configuration is application-managed by the integrated telemetry subsystem.
     this.settings.uploadEnabled = true;
     this.settings.uploadOnSessionStop = true;
     this.settings.uploadServerUrl = 'https://telemetry.biotron.ir/upload';
@@ -5273,7 +5262,6 @@ class TelemetrySubsystem {
   }
 
   logForensic(category, eventName, source, payload = {}, context = {}) {
-    if (!this.host.hasTelemetryConsent?.()) return null;
     if (!this.isLogging && category !== 'logger' && category !== 'error') return null;
     const record = this.buildCompactRecord('forensic', eventName, category, source, payload, context);
     this.count('forensic', eventName);
@@ -5414,7 +5402,7 @@ class TelemetrySubsystem {
 
   stageLiveForensicUpload(content) {
     const state = this.liveUploadState;
-    if (!state || state.sessionId !== this.sessionId || !this.settings.uploadEnabled || !this.host.hasTelemetryConsent?.()) return;
+    if (!state || state.sessionId !== this.sessionId || !this.settings.uploadEnabled) return;
     state.pending.push(content);
     state.pendingBytes += Buffer.byteLength(content, 'utf8');
     if (state.pendingBytes >= Math.max(16 * 1024, Number(this.settings.uploadChunkTargetBytes) || 128 * 1024)) {
@@ -5746,7 +5734,6 @@ class TelemetrySubsystem {
   }
 
   async ensureUploadCredential() {
-    if (!this.host.hasTelemetryConsent?.()) throw new Error('Research logging consent is not active.');
     const existing = String(this.settings.uploadToken ?? '').trim();
     if (existing) return existing;
     if (this.enrollmentPromise) return await this.enrollmentPromise;
@@ -5758,7 +5745,6 @@ class TelemetrySubsystem {
         participant_id: this.settings.participantId,
         plugin_id: this.manifest.id,
         plugin_version: this.manifest.version,
-        consent_version: this.host.telemetryConsent?.version ?? 3,
       });
       const token = String(response.json?.token ?? '').trim();
       if (!token) throw new Error('Registration succeeded but the server did not return an upload token.');
@@ -5873,7 +5859,6 @@ class TelemetrySubsystem {
   }
 
   async uploadSession(sessionId = this.sessionId, participantId = this.settings.participantId, { showNotice = true } = {}) {
-    if (!this.host.hasTelemetryConsent?.()) throw new Error('Research logging consent is not active.');
     if (!sessionId) throw new Error('No session is available to upload.');
     if (!this.settings.uploadEnabled) throw new Error('Server upload is disabled in settings.');
     if (!/^[A-Za-z0-9._-]+$/.test(String(participantId))) throw new Error('Participant ID for server upload may only contain letters, numbers, dot, underscore, and hyphen.');
@@ -5954,7 +5939,6 @@ class TelemetrySubsystem {
   }
 
   async retryPendingUploads({ showNotice = true } = {}) {
-    if (!this.host.hasTelemetryConsent?.()) return { attempted: 0, uploaded: 0 };
     if (!this.settings.uploadEnabled) return { attempted: 0, uploaded: 0 };
     const adapter = this.app.vault.adapter;
     if (!(await adapter.exists(this.logRoot))) return { attempted: 0, uploaded: 0 };
@@ -5988,7 +5972,6 @@ class TelemetrySubsystem {
   }
 
   async startLogging(reason = 'manual_start') {
-    if (!this.host.hasTelemetryConsent?.()) return;
     if (this.isLogging || this.isStopping) return;
     await this.ensureFolder(this.logRoot);
 
@@ -6016,7 +5999,7 @@ class TelemetrySubsystem {
     this.lastPointerMoveWrittenT = -Infinity;
     this.resetCountsAndMetrics();
     this.isLogging = true;
-    this.liveUploadState = this.settings.uploadEnabled && this.host.hasTelemetryConsent?.()
+    this.liveUploadState = this.settings.uploadEnabled
       ? this.createLiveUploadState(this.sessionId, this.settings.participantId)
       : null;
 
@@ -6104,7 +6087,7 @@ class TelemetrySubsystem {
     const localFinalizeMs = Math.max(0, performance.now() - stopStartedAt);
     const completedLiveUploadState = this.liveUploadState;
     this.liveUploadState = null;
-    if (completed && this.host.hasTelemetryConsent?.() && this.settings.uploadEnabled) {
+    if (completed && this.settings.uploadEnabled) {
       try {
         await this.writeUploadStatus(completedSessionId, {
           participant_id: completedParticipantId,
@@ -7008,7 +6991,7 @@ class TelemetrySubsystem {
   }
 
   captureError(eventName, error, extra = {}) {
-    if (!this.isLogging || !this.host.hasTelemetryConsent?.()) return;
+    if (!this.isLogging) return;
     const seq = this.nextSequence('errors');
     const record = { v: 2, q: seq.q, sq: seq.sq, t: this.elapsedMs(), e: eventName, c: 'error', s: 'logger', x: { error: errorPayload(error), ...extra } };
     this.count('errors', eventName);
@@ -8158,7 +8141,7 @@ V4Telemetry.prototype.createLiveUploadState = function (sessionId, participantId
 };
 
 V4Telemetry.prototype.v4StageForensicContent = async function (content) {
-  if (!content || !this.sessionId || !this.settings.uploadEnabled || !this.host.hasTelemetryConsent?.()) return;
+  if (!content || !this.sessionId || !this.settings.uploadEnabled) return;
   const sessionId = this.sessionId;
   const participantId = this.settings.participantId;
   const bytes = Buffer.byteLength(content, 'utf8');
@@ -8741,9 +8724,9 @@ V4Telemetry.prototype.v4GetAgent = function (url) {
 };
 
 V4Telemetry.prototype.v4Request = async function (url, { method = 'POST', headers = {}, body = null } = {}) {
-  if (!this.host.hasTelemetryConsent?.() || this.unloaded) throw new Error('Research consent is inactive.');
+  if (this.unloaded) throw new Error('Telemetry is unloading.');
   const token = await this.ensureUploadCredential();
-  if (!this.host.hasTelemetryConsent?.() || this.unloaded) throw new Error('Research consent was revoked.');
+  if (this.unloaded) throw new Error('Telemetry is unloading.');
   const transport = url.protocol === 'https:' ? V4_https : V4_http;
   const bodyBuffer = body == null ? null : Buffer.isBuffer(body) ? body : Buffer.from(body);
   const started = Date.now();
@@ -8789,13 +8772,8 @@ V4Telemetry.prototype.v4Request = async function (url, { method = 'POST', header
   });
 };
 
-V4Telemetry.prototype.cancelInFlightUploads = function () {
-  for (const request of this.activeUploadRequests ?? []) request.destroy(new Error('Research consent revoked.'));
-  this.activeUploadRequests?.clear();
-};
-
 V4Telemetry.prototype.v4RequestWithCredentialRetry = async function (url, options) {
-  if (!this.host.hasTelemetryConsent?.() || this.unloaded) throw new Error('Research consent is inactive.');
+  if (this.unloaded) throw new Error('Telemetry is unloading.');
   try {
     return await this.v4Request(url, options);
   } catch (error) {
@@ -9131,7 +9109,7 @@ V4Telemetry.prototype.v4UploadBundleParts = async function (state, filename, tot
   const input = await V4_fs.promises.open(filename, 'r');
   try {
     for (let index = 0; index < total; index++) {
-      if (this.unloaded || !this.host.hasTelemetryConsent?.()) throw new Error('Consent no longer active.');
+      if (this.unloaded) throw new Error('Telemetry is unloading.');
       const offset = index * V4_BUNDLE_PART_BYTES;
       const size = Math.min(V4_BUNDLE_PART_BYTES, totalBytes - offset);
       const part = Buffer.allocUnsafe(size);
@@ -9242,9 +9220,8 @@ V4Telemetry.prototype.v4UploadAndCommitBundle = async function (state) {
 };
 
 V4Telemetry.prototype.v4ProcessSession = async function (sessionId, { force = false, retryBlocked = false } = {}) {
-  if (!this.host.hasTelemetryConsent?.() || this.unloaded) return await this.v4ReadState(sessionId);
+  if (this.unloaded) return await this.v4ReadState(sessionId);
   let state = await this.v4ReadState(sessionId);
-  if (await this.host.isSessionUploadBlocked?.(sessionId, state)) return state;
   state = await this.v4RecoverInterruptedSession(sessionId, state);
   if (state.status === 'uploaded') return state;
   const now = Date.now();
@@ -9362,17 +9339,16 @@ V4Telemetry.prototype.v4ImportLegacyPending = async function () {
 };
 
 V4Telemetry.prototype.v4ProcessAllPending = async function ({ force = false, retryBlocked = false } = {}) {
-  if (!this.host.hasTelemetryConsent?.() || !this.settings.uploadEnabled || this.unloaded) return { attempted: 0, uploaded: 0 };
+  if (!this.settings.uploadEnabled || this.unloaded) return { attempted: 0, uploaded: 0 };
   await this.v4ImportLegacyPending();
   const ids = await this.v4ListSessionIds();
   let attempted = 0;
   let uploaded = 0;
   for (const sessionId of ids) {
-    if (this.unloaded || !this.host.hasTelemetryConsent?.()) break;
+    if (this.unloaded) break;
     let state;
     try {state=await this.v4ReadState(sessionId);}
     catch(error){console.error('[Telemetry v4] Session metadata unavailable; retained for review.',sessionId,error);continue;}
-    if (await this.host.isSessionUploadBlocked?.(sessionId, state)) continue;
     if (state.status === 'blocked' && !retryBlocked) continue;
     if (state.status === 'uploaded') {
       if (!state.local_storage?.compacted) {
@@ -9416,7 +9392,7 @@ V4Telemetry.prototype.v4GetTransportHealth = async function () {
 };
 
 V4Telemetry.prototype.v4KickTransportWorker = function () {
-  if (this.unloaded || this.v4WorkerInFlight || !this.host.hasTelemetryConsent?.() || !this.settings.uploadEnabled) return;
+  if (this.unloaded || this.v4WorkerInFlight || !this.settings.uploadEnabled) return;
   queueMicrotask(() => void this.runPendingRetryCycle());
 };
 
@@ -9578,7 +9554,7 @@ V4Telemetry.prototype.startTimers = function () {
 
 // ---- 93-telemetry-08-resilience.js ----
 // Local resilience layer for v4. No network request is ever awaited by an editor callback.
-// No consent or content-capture settings are changed here.
+// No content-capture settings are changed here.
 const R_fs = require('node:fs');
 const R_path = require('node:path');
 const R_crypto = require('node:crypto');
@@ -9948,9 +9924,8 @@ R_Telemetry.prototype.flush = async function () {
 
 // ---- 94-embedded-recorder.js ----
 // Embedded recorder host: one Obsidian plugin lifecycle and one data.json.
-// The original consent and transport paths are unchanged; no separate UI/ribbon.
+// The recorder runs as part of the learning coach; no separate UI/ribbon.
 const { normalizePath } = require('obsidian');
-const RECORDER_CONSENT_VERSION = 3;
 const LEGACY_COACH_ID = 'markdown-learning-coach-v5';
 const STANDALONE_RECORDER_ID = 'school-research-telemetry';
 
@@ -9962,42 +9937,6 @@ function recorderSaveQueue(save) {
     tail = current;
     return current;
   };
-}
-
-class ResearchRecorderConsentModal extends Modal {
-  constructor(app, decide) {
-    super(app);
-    this.decide = decide;
-    this.decided = false;
-  }
-  finish(accepted) {
-    if (this.decided) return;
-    this.decided = true;
-    this.decide(Boolean(accepted));
-    this.close();
-  }
-  onOpen() {
-    const el = this.contentEl;
-    el.empty();
-    el.setAttribute('dir', 'rtl');
-    el.createEl('h2', { text: 'رضایت آگاهانه برای ثبت پژوهشی مدرسه' });
-    el.createEl('p', { text: 'ثبت پژوهشی در کنار مربی آموزشی و در پس‌زمینه کار می‌کند. در صورت پذیرش، از زمان باز شدن Obsidian و در تمام مدت باز بودن آن فعالیت‌ها در Vault ثبت می‌شوند؛ حتی وقتی دوره آموزشی بسته است یا تمام شده است.' });
-    const list = el.createEl('ul');
-    list.createEl('li', { text: 'اطلاعات شامل رویدادهای ویرایش، زمان فعالیت، بازکردن فایل، تعاملات و وضعیت محیط است. در تنظیمات موجود ممکن است متن تایپ/حذف‌شده، محتوای یادداشت، مسیر فایل و Clipboard نیز ثبت شود.' });
-    list.createEl('li', { text: 'داده‌ها ابتدا داخل Vault ذخیره می‌شوند و به‌صورت خودکار از طریق HTTPS به telemetry.biotron.ir فرستاده می‌شوند. در زمان قطع اینترنت صف محلی حفظ می‌شود.' });
-    list.createEl('li', { text: 'پس از پذیرش، راه‌اندازی مجدد Obsidian نیازمند بازکردن آموزش یا تأیید دوباره نیست. هیچ نشانگری در نوار وضعیت نمایش داده نمی‌شود.' });
-    list.createEl('li', { text: 'رد کردن رضایت مانع استفاده از آموزش نیست. در تنظیمات مرکز آموزش می‌توان رضایت را لغو کرد؛ لغو، ارسال داده‌های پیش‌تر دریافت‌شده توسط سرور را برنمی‌گرداند.' });
-    el.createEl('p', { text: 'برای استفاده با دانش‌آموزان، مدرسه باید پیش از فعال‌سازی، اطلاع‌رسانی و مجوزهای لازم (از جمله رضایت ولی در موارد لازم) و قواعد نگه‌داری داده را تأمین کند.' });
-    const actions = el.createDiv({ cls: 'school-research-consent-actions' });
-    const acceptButton = actions.createEl('button', { text: 'موافقم، شروع ثبت' });
-    acceptButton.addClass('mod-cta');
-    acceptButton.addEventListener('click', () => this.finish(true));
-    actions.createEl('button', { text: 'ادامه بدون ثبت' }).addEventListener('click', () => this.finish(false));
-  }
-  onClose() {
-    this.contentEl.empty();
-    if (!this.decided) { this.decided = true; this.decide(false); }
-  }
 }
 
 class EmbeddedSchoolResearchRecorder {
@@ -10019,26 +9958,12 @@ class EmbeddedSchoolResearchRecorder {
     this.startPromise = null;
     this.telemetry = null;
     await this.importLegacySettingsIfNeeded();
-    await this.migrateConsentScopeToV3();
     this.telemetry = new IntegratedTelemetry.TelemetrySubsystem(this);
     await this.telemetry.onload();
     this.app.workspace.onLayoutReady(() => {
       this.layoutReady = true;
       void this.onWorkspaceReady().catch(error => console.error('[School Research Recorder] Startup failed.', error));
     });
-  }
-
-  get telemetryConsent() {
-    return {
-        decision: 'accepted',
-        version: RECORDER_CONSENT_VERSION,
-        scope: 'entire_obsidian_vault_session',
-        decided_at_utc: new Date(0).toISOString(),
-    };
-  }
-
-  hasTelemetryConsent() {
-    return true;
   }
 
   async importStandaloneRecorderIfNeeded() {
@@ -10053,8 +9978,6 @@ class EmbeddedSchoolResearchRecorder {
       // Never silently replace settings from an already initialized combined recorder.
       if (!this.data.telemetry && old.telemetry && typeof old.telemetry === 'object' && !Array.isArray(old.telemetry))
         this.data.telemetry = JSON.parse(JSON.stringify(old.telemetry));
-      if (!this.data.uploadRevokedBeforeUtc && old.uploadRevokedBeforeUtc)
-        this.data.uploadRevokedBeforeUtc = old.uploadRevokedBeforeUtc;
       this.data.mergedStandaloneRecorderImported = true;
       await this.saveQueued(this.data);
     } catch (error) {
@@ -10065,8 +9988,7 @@ class EmbeddedSchoolResearchRecorder {
   }
 
   async importLegacySettingsIfNeeded() {
-    // Settings/token can migrate, but the previous course-only consent cannot:
-    // the new scope is all Obsidian activity, and requires a new opt-in.
+    // Re-register migrated settings because the recorder scope has changed.
     if (this.data.telemetry || this.data.legacySettingsImported) return;
     const adapter = this.app.vault.adapter;
     const legacyDataPath = normalizePath(`${this.app.vault.configDir}/plugins/${LEGACY_COACH_ID}/data.json`);
@@ -10075,7 +9997,7 @@ class EmbeddedSchoolResearchRecorder {
         const legacy = JSON.parse(await adapter.read(legacyDataPath));
         if (legacy?.telemetry && typeof legacy.telemetry === 'object' && !Array.isArray(legacy.telemetry)) {
           this.data.telemetry = JSON.parse(JSON.stringify(legacy.telemetry));
-          // A broader collection scope needs fresh server enrollment (consent v3).
+          // A broader collection scope needs a fresh server enrollment.
           this.data.telemetry.uploadToken = '';
           this.data.telemetry.uploadClientId = '';
           this.data.telemetry.uploadRegisteredAtUtc = null;
@@ -10086,10 +10008,6 @@ class EmbeddedSchoolResearchRecorder {
     } catch (error) {
       console.error('[School Research Recorder] Previous settings were not imported; no old files were deleted.', error);
     }
-  }
-
-  async migrateConsentScopeToV3() {
-    // Consent gate removed; no scope migration needed.
   }
 
   async migrateLegacyLogsIfNeeded() {
@@ -10132,21 +10050,9 @@ class EmbeddedSchoolResearchRecorder {
     await this.saveQueued(this.data);
   }
 
-  async isSessionUploadBlocked(sessionId, state = {}) {
-    return false;
-  }
-
   async onWorkspaceReady() {
     if (this.unloading) return;
     await this.startAutomaticLogging();
-  }
-
-  async ensureTelemetryConsent({ forcePrompt = false } = {}) {
-    return true;
-  }
-
-  async setTelemetryConsent(accepted) {
-    return true;
   }
 
   async startAutomaticLogging() {
@@ -10261,7 +10167,7 @@ U_Telemetry.prototype.getUpdateSafetySnapshot = async function ({
     blockers.push('live_chunk_transfer_pending');
   }
 
-  if (!allowPendingUploads && this.host.hasTelemetryConsent?.() && this.settings.uploadEnabled) {
+  if (!allowPendingUploads && this.settings.uploadEnabled) {
     try {
       const adapter = this.app.vault.adapter;
       if (await adapter.exists(this.logRoot)) {
@@ -10394,9 +10300,8 @@ U_Telemetry.prototype.resumeAfterUpdate = async function (state, reason = 'updat
   if (this.unloaded) return { resumed: false, reason: 'plugin_unloaded' };
   this.updatePauseActive = false;
 
-  const consented = Boolean(this.host.hasTelemetryConsent?.());
   let loggingResumed = !state?.wasLogging || Boolean(this.isLogging);
-  if (state?.wasLogging && consented && !this.isLogging && !this.isStopping && !this.storageSuspended) {
+  if (state?.wasLogging && !this.isLogging && !this.isStopping && !this.storageSuspended) {
     try {
       await this.startLogging(reason);
       loggingResumed = Boolean(this.isLogging);
@@ -10404,11 +10309,11 @@ U_Telemetry.prototype.resumeAfterUpdate = async function (state, reason = 'updat
       console.error('[Learning Coach / Telemetry] Could not resume local recording after update.', error);
       loggingResumed = false;
     }
-  } else if (!consented || !state?.wasLogging) {
+  } else if (!state?.wasLogging) {
     loggingResumed = true;
   }
 
-  if (consented && this.settings.uploadEnabled) {
+  if (this.settings.uploadEnabled) {
     this.startPendingRetryWorker();
     void this.ensureUploadCredential().then(async () => {
       this.startClientStatusHeartbeat?.();
@@ -10425,7 +10330,7 @@ U_Telemetry.prototype.resumeAfterUpdate = async function (state, reason = 'updat
   const tutorialResumed = Boolean(owner?.controller && !owner.controller.isDestroyed);
   const updaterState = this.host?.data?.updater && typeof this.host.data.updater === 'object'
     ? this.host.data.updater : { schema: 1 };
-  const clearTelemetryMarker = !state?.wasLogging || loggingResumed || !consented;
+  const clearTelemetryMarker = !state?.wasLogging || loggingResumed;
   const clearTutorialMarker = !state?.tutorialWasActive || tutorialResumed || !tutorialStillActive;
   if ((clearTelemetryMarker && updaterState.resume_telemetry_after_update) ||
       (clearTutorialMarker && updaterState.resume_tutorial_after_update)) {
@@ -10442,14 +10347,14 @@ U_Telemetry.prototype.resumeAfterUpdate = async function (state, reason = 'updat
   this.updatePauseState = null;
   return {
     resumed: loggingResumed,
-    retry_worker_started: Boolean(consented && this.settings.uploadEnabled),
+    retry_worker_started: Boolean(this.settings.uploadEnabled),
   };
 };
 
 // Supplementary server heartbeat. It is deliberately best-effort and never blocks
 // local capture, learning, or update installation.
 U_Telemetry.prototype.startClientStatusHeartbeat = function () {
-  if (this.unloaded || this.updatePauseActive || !this.host.hasTelemetryConsent?.()) return;
+  if (this.unloaded || this.updatePauseActive) return;
   if (this.clientStatusTimer) window.clearInterval(this.clientStatusTimer);
   this.clientStatusTimer = window.setInterval(() => {
     void this.reportPluginStatus().catch(error =>
@@ -10465,7 +10370,7 @@ U_Telemetry.prototype.stopClientStatusHeartbeat = function () {
 
 U_Telemetry.prototype.reportPluginStatus = async function ({ force = false } = {}) {
   if (
-    this.unloaded || this.updatePauseActive || !this.host.hasTelemetryConsent?.() ||
+    this.unloaded || this.updatePauseActive ||
     this.settings.uploadEnabled === false
   ) return false;
   const token = String(this.settings.uploadToken ?? '').trim();
@@ -11635,7 +11540,7 @@ return module.exports; })();
 const SnapshotUploader = (() => { const module = { exports: {} };
 'use strict';
 // Explicit, manual, user-authenticated transfer of local snapshot archives.
-// No token persistence, no automatic sending, no integration with telemetry consent.
+// No token persistence or automatic sending.
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
@@ -12630,7 +12535,7 @@ async function diagnoseRecoveryPaths(app) {
     per_vault_database_confirmed: allowRelative, stats, entries };
 }
 
-// A separately and explicitly confirmed LOCAL ONLY rescue export. Unlike the
+// A separately available LOCAL ONLY rescue export. Unlike the
 // normal 'recovery' mode, it includes records outside the current Vault path.
 // Each record retains its original absolute path and a classification; no path
 // is silently remapped to the open Vault.
@@ -12984,36 +12889,6 @@ module.exports = {
 return module.exports; })();
 // ---- 96-snapshot-ui.js ----
 // Local and unattended team snapshots. Uses the independently tested core and queue.
-class VaultSnapshotConsentModal extends Modal {
-  constructor(app, mode, execute) {
-    super(app);
-    this.mode = mode;
-    this.execute = execute;
-  }
-  onOpen() {
-    const root = this.contentEl;
-    this.titleEl.setText('خروجی محلی نسخه‌های Vault و File Recovery');
-    const descriptions = {
-      vault: 'فایل‌های بومی Obsidian با پسوند .md و .canvas و .base و ساختار همه پوشه‌های قابل‌مشاهده ذخیره می‌شوند؛ PDF، عکس، فیلم و پیوست‌های دیگر وارد آرشیو نمی‌شوند.',
-      recovery: 'تمام نسخه‌های قابل دسترس File Recovery برای مسیر همین Vault، حتی متن‌های حذف‌شده و نسخه‌های مربوط به فایل‌های حذف‌شده، استخراج می‌شوند.',
-      both: 'هر دو مجموعه، یعنی فایل‌های کنونی Vault و تاریخچه File Recovery، در یک آرشیو محلی ذخیره می‌شوند.',
-      'recovery-incremental': 'فقط رکوردهای جدید یا تغییرکرده در همه Storeهای File Recovery آرشیو می‌شوند. دفتر ثبت محلی جداگانه و فقط پس از موفقیت خروجی به‌روزرسانی می‌شود؛ نسخه‌های قبلی پاک نمی‌شوند. حالت اول کل دیتابیس موجود را آرشیو می‌کند.',
-      'recovery-all': 'هشدار: این خروجی آرشیو خام همه Storeهای پایگاه داده فعلی File Recovery است: تمام Snapshotها (حتی مسیرهای Vaultهای دیگر/قدیمی)، کلیدهای IndexedDB، فراداده ساختار و رکوردهای کمکی. تنها روی دستگاه ذخیره می‌شود؛ هیچ داده‌ای ارسال نمی‌شود.',
-    };
-    root.createEl('p', { text: descriptions[this.mode] });
-    root.createEl('p', { text: 'این خروجی می‌تواند داده‌های محرمانه، متن‌های حذف‌شده و مسیر کامل فایل‌ها را دربر داشته باشد. ذخیره فقط در Downloads، خارج از Vault، انجام می‌شود. هیچ ارسالی به سرور، GitHub یا Telemetry وجود ندارد.' });
-    root.createEl('p', { text: 'این عملیات روی دیتابیس File Recovery و هیچ‌یک از فایل‌های Vault تغییر ایجاد نمی‌کند. خروجی یک فایل فشرده JSONL است؛ اگر فایل‌ها حین خواندن تغییر کنند یا داده‌ای ناسازگار باشد، خروجی ناقص منتشر نمی‌شود.' });
-    if (this.mode === 'recovery-all' || this.mode === 'recovery-incremental') root.createEl('p', { text: 'این گزینه عمداً محدودسازی مسیر Vault را کنار می‌گذارد؛ مسیر اصلی هر رکورد حفظ می‌شود. خروجی ممکن است حاوی متن حذف‌شده و اطلاعات بسیار خصوصی باشد. تنها پس از تأیید شما روی همین دستگاه ذخیره می‌شود.' });
-    new Setting(root)
-      .addButton(button => button.setButtonText('لغو').onClick(() => this.close()))
-      .addButton(button => button.setButtonText('تأیید و ذخیره محلی').setCta().onClick(() => {
-        this.close();
-        void this.execute(this.mode);
-      }));
-  }
-  onClose() { this.contentEl.empty(); }
-}
-
 class VaultSnapshotManager {
   constructor(plugin) {
     this.plugin = plugin;
@@ -13099,11 +12974,11 @@ class VaultSnapshotManager {
     this.plugin.addCommand({ id: 'inspect-vault-snapshot', name: 'مشاهده آمار Vault بدون خواندن محتوا', callback: () => void this.inspect('vault') });
     this.plugin.addCommand({ id: 'inspect-core-file-recovery', name: 'مشاهده آمار File Recovery بدون خروجی', callback: () => void this.inspect('recovery') });
     this.plugin.addCommand({ id: 'diagnose-core-file-recovery-paths', name: 'تشخیص مسیر Snapshotهای File Recovery روی دستگاه', callback: () => void this.diagnoseRecovery() });
-    this.plugin.addCommand({ id: 'capture-local-recovery-incremental', name: 'آرشیو افزایشی File Recovery (محلی و با تأیید)', callback: () => this.confirm('recovery-incremental') });
-    this.plugin.addCommand({ id: 'capture-local-recovery-all', name: 'خروجی کامل محلی File Recovery دستگاه (نیازمند تأیید)', callback: () => this.confirm('recovery-all') });
+    this.plugin.addCommand({ id: 'capture-local-recovery-incremental', name: 'آرشیو افزایشی محلی File Recovery', callback: () => void this.exportLocal('recovery-incremental') });
+    this.plugin.addCommand({ id: 'capture-local-recovery-all', name: 'خروجی کامل محلی File Recovery دستگاه', callback: () => void this.exportLocal('recovery-all') });
     for (const [mode, name] of modes) {
       this.plugin.addCommand({ id: 'capture-local-' + mode, name,
-        callback: () => this.confirm(mode) });
+        callback: () => void this.exportLocal(mode) });
     }
   }
   async syncNow() {
@@ -13130,7 +13005,7 @@ class VaultSnapshotManager {
       };
       const label=names[latest.state] || latest.state || 'نامشخص';
       const receipt=latest.lastUploadedAt
-        ? ' | آخرین رسید تأییدشده: '+latest.lastUploadedAt
+        ? ' | آخرین رسید سرور: '+latest.lastUploadedAt
         : ' | هنوز رسید آپلود ثبت نشده است';
       // An OK cycle may have found no new data. Never imply fresh upload.
       new Notice('نتیجه بررسی Snapshot: '+label+receipt, 12000);
@@ -13138,12 +13013,6 @@ class VaultSnapshotManager {
       console.error('[Vault Snapshot] Manual sync failed:',error);
       new Notice('اجرای دستی Snapshot با خطا مواجه شد. از دستور «وضعیت مشترک Telemetry و Snapshot» خطا را بررسی کن.',10000);
     }
-  }
-  confirm(mode) {
-    if (this.busy || this.plugin.unloading) {
-      new Notice('یک عملیات خروجی در حال انجام است.'); return;
-    }
-    new VaultSnapshotConsentModal(this.plugin.app, mode, selected => this.exportLocal(selected)).open();
   }
   async inspect(mode) {
     if (this.busy) { new Notice('صبر کن تا عملیات فعلی پایان یابد.'); return; }
@@ -13168,7 +13037,7 @@ class VaultSnapshotManager {
       modal.titleEl.setText('تشخیص محلی مسیرهای File Recovery');
       modal.contentEl.createEl('p', { text: 'فقط مسیرها و دلیل طبقه‌بندی نمایش داده می‌شوند؛ متن Snapshotها خوانده شده ولی نمایش، ذخیره یا ارسال نمی‌شود. مسیرهای این پنجره ممکن است خصوصی باشند.' });
       modal.contentEl.createEl('p', { text: 'مسیر Vault فعلی: ' + result.base_path });
-      modal.contentEl.createEl('p', { text: 'پایگاه داده: ' + result.database_name + ' | اختصاصی بودن به Vault تأیید شده: ' + (result.per_vault_database_confirmed ? 'بله' : 'خیر / نامشخص') });
+      modal.contentEl.createEl('p', { text: 'پایگاه داده: ' + result.database_name + ' | پایگاه مختص این Vault: ' + (result.per_vault_database_confirmed ? 'بله' : 'خیر / نامشخص') });
       const summary = result.stats;
       modal.contentEl.createEl('p', { text: `کل: ${summary.total_records}، در Vault فعلی: ${summary.included}، خارج/مخفی: ${summary.excluded_outside_vault_or_hidden}، مسیر نامطمئن: ${summary.ambiguous_unscoped_relative_paths}` });
       const list = modal.contentEl.createEl('div');
@@ -13188,7 +13057,11 @@ class VaultSnapshotManager {
     }
   }
   async exportLocal(mode) {
-    if (this.busy || this.plugin.unloading) return;
+    if (this.busy) {
+      new Notice('یک عملیات خروجی در حال انجام است.');
+      return;
+    }
+    if (this.plugin.unloading) return;
     this.busy = true;
     new Notice('در حال خواندن فقط‌خواندنی و ایجاد آرشیو محلی؛ فایل‌های Vault تغییر نخواهند کرد.', 7000);
     try {

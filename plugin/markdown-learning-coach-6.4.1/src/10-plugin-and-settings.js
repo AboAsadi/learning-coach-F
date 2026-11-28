@@ -73,10 +73,6 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     });
   }
 
-  hasTelemetryConsent() {
-    return true;
-  }
-
   // Legacy public entry point: start(false) and start(true) still launch Markdown.
   async start(reset = false) { return this.startCourse('markdown', reset); }
 
@@ -146,7 +142,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
         if (id === 'markdown') this.data.tutorial = next;
         this.data.activeCourseId = id;
         const pending = this.saveQueued(this.data);
-        // Course milestones are semantic telemetry, only after consent and while logging.
+        // Course milestones are semantic telemetry, only while logging.
         this.researchRecorder?.recordLearningEvent('learning_progress', {
           course_id: id, lesson_id: lessons[next.lessonIndex]?.id ?? null,
           stage: next.stage, completed_count: next.completed?.length ?? 0,
@@ -231,7 +227,7 @@ class CoachSettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName('جای ثابت مربی').setDesc('اگر خاموش باشد، مربی متناسب با فضای آزاد حرکت می‌کند.')
       .addToggle(toggle => toggle.setValue(this.plugin.settings.fixedPosition)
         .onChange(async value => { this.plugin.settings.fixedPosition = value; await this.plugin.saveSettings(); this.plugin.controller?.scheduleReposition(); }));
-    // Keep original consent/revocation accessible without a second settings page.
+    // Keep recorder settings accessible without a second settings page.
 
 const recorder = this.plugin.researchRecorder;
 if (recorder) {

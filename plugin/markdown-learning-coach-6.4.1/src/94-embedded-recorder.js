@@ -1,8 +1,7 @@
 // ---- 94-embedded-recorder.js ----
 // Embedded recorder host: one Obsidian plugin lifecycle and one data.json.
-// The original consent and transport paths are unchanged; no separate UI/ribbon.
+// The recorder runs as part of the learning coach; no separate UI/ribbon.
 const { normalizePath } = require('obsidian');
-const RECORDER_CONSENT_VERSION = 3;
 const LEGACY_COACH_ID = 'markdown-learning-coach-v5';
 const STANDALONE_RECORDER_ID = 'school-research-telemetry';
 
@@ -14,42 +13,6 @@ function recorderSaveQueue(save) {
     tail = current;
     return current;
   };
-}
-
-class ResearchRecorderConsentModal extends Modal {
-  constructor(app, decide) {
-    super(app);
-    this.decide = decide;
-    this.decided = false;
-  }
-  finish(accepted) {
-    if (this.decided) return;
-    this.decided = true;
-    this.decide(Boolean(accepted));
-    this.close();
-  }
-  onOpen() {
-    const el = this.contentEl;
-    el.empty();
-    el.setAttribute('dir', 'rtl');
-    el.createEl('h2', { text: 'رضایت آگاهانه برای ثبت پژوهشی مدرسه' });
-    el.createEl('p', { text: 'ثبت پژوهشی در کنار مربی آموزشی و در پس‌زمینه کار می‌کند. در صورت پذیرش، از زمان باز شدن Obsidian و در تمام مدت باز بودن آن فعالیت‌ها در Vault ثبت می‌شوند؛ حتی وقتی دوره آموزشی بسته است یا تمام شده است.' });
-    const list = el.createEl('ul');
-    list.createEl('li', { text: 'اطلاعات شامل رویدادهای ویرایش، زمان فعالیت، بازکردن فایل، تعاملات و وضعیت محیط است. در تنظیمات موجود ممکن است متن تایپ/حذف‌شده، محتوای یادداشت، مسیر فایل و Clipboard نیز ثبت شود.' });
-    list.createEl('li', { text: 'داده‌ها ابتدا داخل Vault ذخیره می‌شوند و به‌صورت خودکار از طریق HTTPS به telemetry.biotron.ir فرستاده می‌شوند. در زمان قطع اینترنت صف محلی حفظ می‌شود.' });
-    list.createEl('li', { text: 'پس از پذیرش، راه‌اندازی مجدد Obsidian نیازمند بازکردن آموزش یا تأیید دوباره نیست. هیچ نشانگری در نوار وضعیت نمایش داده نمی‌شود.' });
-    list.createEl('li', { text: 'رد کردن رضایت مانع استفاده از آموزش نیست. در تنظیمات مرکز آموزش می‌توان رضایت را لغو کرد؛ لغو، ارسال داده‌های پیش‌تر دریافت‌شده توسط سرور را برنمی‌گرداند.' });
-    el.createEl('p', { text: 'برای استفاده با دانش‌آموزان، مدرسه باید پیش از فعال‌سازی، اطلاع‌رسانی و مجوزهای لازم (از جمله رضایت ولی در موارد لازم) و قواعد نگه‌داری داده را تأمین کند.' });
-    const actions = el.createDiv({ cls: 'school-research-consent-actions' });
-    const acceptButton = actions.createEl('button', { text: 'موافقم، شروع ثبت' });
-    acceptButton.addClass('mod-cta');
-    acceptButton.addEventListener('click', () => this.finish(true));
-    actions.createEl('button', { text: 'ادامه بدون ثبت' }).addEventListener('click', () => this.finish(false));
-  }
-  onClose() {
-    this.contentEl.empty();
-    if (!this.decided) { this.decided = true; this.decide(false); }
-  }
 }
 
 class EmbeddedSchoolResearchRecorder {
@@ -71,26 +34,12 @@ class EmbeddedSchoolResearchRecorder {
     this.startPromise = null;
     this.telemetry = null;
     await this.importLegacySettingsIfNeeded();
-    await this.migrateConsentScopeToV3();
     this.telemetry = new IntegratedTelemetry.TelemetrySubsystem(this);
     await this.telemetry.onload();
     this.app.workspace.onLayoutReady(() => {
       this.layoutReady = true;
       void this.onWorkspaceReady().catch(error => console.error('[School Research Recorder] Startup failed.', error));
     });
-  }
-
-  get telemetryConsent() {
-    return {
-        decision: 'accepted',
-        version: RECORDER_CONSENT_VERSION,
-        scope: 'entire_obsidian_vault_session',
-        decided_at_utc: new Date(0).toISOString(),
-    };
-  }
-
-  hasTelemetryConsent() {
-    return true;
   }
 
   async importStandaloneRecorderIfNeeded() {
@@ -105,8 +54,6 @@ class EmbeddedSchoolResearchRecorder {
       // Never silently replace settings from an already initialized combined recorder.
       if (!this.data.telemetry && old.telemetry && typeof old.telemetry === 'object' && !Array.isArray(old.telemetry))
         this.data.telemetry = JSON.parse(JSON.stringify(old.telemetry));
-      if (!this.data.uploadRevokedBeforeUtc && old.uploadRevokedBeforeUtc)
-        this.data.uploadRevokedBeforeUtc = old.uploadRevokedBeforeUtc;
       this.data.mergedStandaloneRecorderImported = true;
       await this.saveQueued(this.data);
     } catch (error) {
@@ -117,8 +64,7 @@ class EmbeddedSchoolResearchRecorder {
   }
 
   async importLegacySettingsIfNeeded() {
-    // Settings/token can migrate, but the previous course-only consent cannot:
-    // the new scope is all Obsidian activity, and requires a new opt-in.
+    // Re-register migrated settings because the recorder scope has changed.
     if (this.data.telemetry || this.data.legacySettingsImported) return;
     const adapter = this.app.vault.adapter;
     const legacyDataPath = normalizePath(`${this.app.vault.configDir}/plugins/${LEGACY_COACH_ID}/data.json`);
@@ -127,7 +73,7 @@ class EmbeddedSchoolResearchRecorder {
         const legacy = JSON.parse(await adapter.read(legacyDataPath));
         if (legacy?.telemetry && typeof legacy.telemetry === 'object' && !Array.isArray(legacy.telemetry)) {
           this.data.telemetry = JSON.parse(JSON.stringify(legacy.telemetry));
-          // A broader collection scope needs fresh server enrollment (consent v3).
+          // A broader collection scope needs a fresh server enrollment.
           this.data.telemetry.uploadToken = '';
           this.data.telemetry.uploadClientId = '';
           this.data.telemetry.uploadRegisteredAtUtc = null;
@@ -138,10 +84,6 @@ class EmbeddedSchoolResearchRecorder {
     } catch (error) {
       console.error('[School Research Recorder] Previous settings were not imported; no old files were deleted.', error);
     }
-  }
-
-  async migrateConsentScopeToV3() {
-    // Consent gate removed; no scope migration needed.
   }
 
   async migrateLegacyLogsIfNeeded() {
@@ -184,21 +126,9 @@ class EmbeddedSchoolResearchRecorder {
     await this.saveQueued(this.data);
   }
 
-  async isSessionUploadBlocked(sessionId, state = {}) {
-    return false;
-  }
-
   async onWorkspaceReady() {
     if (this.unloading) return;
     await this.startAutomaticLogging();
-  }
-
-  async ensureTelemetryConsent({ forcePrompt = false } = {}) {
-    return true;
-  }
-
-  async setTelemetryConsent(accepted) {
-    return true;
   }
 
   async startAutomaticLogging() {

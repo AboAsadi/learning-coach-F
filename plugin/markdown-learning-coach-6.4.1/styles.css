@@ -266,9 +266,6 @@ body.theme-dark {
   .mlh-course, .mlh-launch, .mlh-progress-fill { animation:none!important; transition:none!important; }
 }
 
-.school-research-consent-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-start; margin-top: 18px; }
-
-
 /* Assigned plugins: keep administrator-provided entries visually distinct
    without changing the course hub or coach presentation. */
 .mll5-managed-assigned {
