@@ -32,7 +32,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Test metadata comparator and SQLite inspector
         run: |
-          node --test .devlab-harness/tests/compare-inventory.test.mjs
+          node --test .devlab-harness/tests/compare-inventory.test.mjs .devlab-harness/tests/compare-runs.test.mjs
           python -m unittest discover -s .devlab-harness/tests -p 'test_*.py'
       - name: Test loopback mock inside isolated network namespace
         env:
