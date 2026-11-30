@@ -19,3 +19,6 @@ node_modules/
 .devlab-historical/
 
 .devlab-crash/
+
+.devlab-manual-bundle/
+.devlab-pressure-reports/

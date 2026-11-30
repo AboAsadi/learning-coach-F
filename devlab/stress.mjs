@@ -1,0 +1,15 @@
+import {spawnSync} from 'node:child_process';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+if(process.env.DEVLAB_ISOLATED!=='1')throw Error('Requires isolated synthetic runner');
+const root=process.env.DEVLAB_ROOT,dir=path.join(root,'.devlab-pressure-reports');mkdirSync(dir,{recursive:true});
+const p=path.join(root,'plugin/markdown-learning-coach-6.4.1');
+const r=spawnSync(process.execPath,['tools/stress-recovery-sqlite.cjs'],{cwd:p,encoding:'utf8',timeout:600000,maxBuffer:8*1024*1024});
+writeFileSync(path.join(dir,'stress.log'),(r.stdout||'')+'\n'+(r.stderr||''));
+if(r.stdout)console.log(r.stdout);
+if(r.error||r.status!==0)throw Error('Metadata pressure benchmark failed');
+const levels=(r.stdout||'').split('\n').filter(s=>s.startsWith('{')).map(s=>JSON.parse(s));
+assert.equal(levels.at(-1)?.records,2000000);
+assert.ok((r.stdout||'').includes('PASS: two million indexed identities'));
+writeFileSync(path.join(dir,'pressure.json'),JSON.stringify({schema:1,passed:true,levels,scope:'Existing synthetic metadata-only benchmark, not full Electron UI or long-duration load'},null,2));

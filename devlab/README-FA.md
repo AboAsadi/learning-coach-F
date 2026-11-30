@@ -56,3 +56,10 @@ Actions 46503707504 (117ca95): 102/102 core regression، 2/2 updater contract، 
 
 ## آزمون Crash کامل نشست
 در یک PID namespace مستقل و با شبکه loopback-only روی runner موقت Linux، پس از ثبت شواهد ذخیره یادداشت و progress، PID 1 خود namespace خارج می‌شود و kernel پردازش‌های باقی‌مانده همان namespace را متوقف می‌کند؛ هیچ PID میزبان به صورت دلخواه هدف قرار نمی‌گیرد. سپس نشست تازه همان Vault مصنوعی را باز می‌کند و دو invariant را بررسی می‌کند. هیچ fallback آنلاین یا kill روی دستگاه واقعی وجود ندارد. این آزمون Crash پس از persist است؛ خرابی هنگام write یا قطع برق فیزیکی را پوشش نمی‌دهد. نتیجه CI هنوز بررسی نشده است.
+
+## فاز ۴ — شبکه، فشار و محیط دستی
+- اجرای 46507647013: دو نشست واقعی 6.4.1 و 6.4.2 و حفظ یادداشت/progress موفق؛ نتیجه کلی قرمز صرفاً audit رضایت. این ارتقای دستی است نه نصب خودکار امضاشده یا مهاجرت کامل DB.
+- `protocol-snapshot.mjs` تست واقعی U.testUpload با آرشیو مصنوعی در receiver محلی bundled، رد توکن نامعتبر و metadata-only network evidence را فراهم می‌کند؛ نه پروتکل کامل Telemetry v4، auto-sync یا receiver تولید.
+- `devlab-pressure.yml` آزمایش مستقل ۲ میلیون شناسه SQLite موجود را روی runner ایزوله اجرا می‌کند. `desktop-stress.e2e.mjs` ۵۰ یادداشت و ۱۵۰ ویرایش و ۲۵ حذف مصنوعی را در محیط واقعی می‌سنجد؛ هیچ threshold یا soak چندساعته ادعا نشده.
+- Artifact خصوصی devlab-manual-synthetic شامل چهار فایل پلاگین، یک Vault خالی مصنوعی، manifest هش و preflight چندسکویی است. فقط VM موقت با کارت شبکه قطع‌شده در hypervisor، بدون اطلاعات واقعی/پروفایل اصلی/پوشه مشترک. preflight فقط رابط‌های شبکه و فایل‌ها را می‌سنجد و تضمین isolation نیست. هیچ اجرای خودکار یا remote desktop عمومی ندارد. Windows/macOS با این روش دستی هنوز آزمون واقعی نشده‌اند.
+- تمام تغییرات جدید نیازمند بررسی CI هستند و شرط انتشار نیستند.

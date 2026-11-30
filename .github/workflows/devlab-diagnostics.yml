@@ -59,6 +59,14 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash .devlab-harness/scripts/offline-run.sh npm run devlab:prepare
+      - name: Snapshot protocol and metadata-only local network evidence
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/protocol-snapshot.mjs
+      - name: Prepare manual synthetic bundle for offline disposable VM
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/manual-bundle.mjs
       - name: Explicit consent startup audit (independent finding, not release gate)
         id: consent_audit
         continue-on-error: true
@@ -124,6 +132,14 @@ jobs:
         with:
           name: isolated-devlab-${{ github.run_attempt }}
           path: .devlab-reports/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devlab-manual-synthetic-${{ github.run_attempt }}
+          path: .devlab-manual-bundle/
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
