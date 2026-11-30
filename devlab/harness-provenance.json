@@ -1,6 +1,6 @@
 {
   "source": "helliprojects/obsidian-devlab",
-  "commit": "69f0968f5a55af2cecb108c2cb1a3e4ff6506666",
+  "commit": "50c71902eb318e7a90477d1c8bfd12267aa71f96",
   "files": {
     "package.json": "6bf3df95bcaf3fb0a6acd8216c34446134e39dee",
     "wdio.conf.mjs": "d46eb3789eb776dc1bb41da937d89f127306ce28",
@@ -17,8 +17,9 @@
     "tests/test_inspect_sqlite.py": "aad4bbf37fd669687895931855657d18c0f1b58b",
     "scripts/mock-loopback.mjs": "5951aeb45aafe6577f1a1237d06ba84035437eed",
     "tests/mock-loopback.test.mjs": "586398a527f69ad3192f084a95c651e8ffa20e72",
-    "scripts/report.mjs": "eef4de7156522c31364dc0108052d5bc7001c45b",
+    "scripts/report.mjs": "845b7fa2ea89cfcd382dcfee99497ca7c3458748",
     "scripts/compare-runs.mjs": "714ec36b5bbde35c6fe2055fd7ad248feaa541eb",
-    "tests/compare-runs.test.mjs": "9e0a7e5aa51931d05d11664b13286cdacdde962f"
+    "tests/compare-runs.test.mjs": "9e0a7e5aa51931d05d11664b13286cdacdde962f",
+    "tests/report.test.mjs": "3dfe713c0a81f459affeb27c51d800a5ee0b9dea"
   }
 }
