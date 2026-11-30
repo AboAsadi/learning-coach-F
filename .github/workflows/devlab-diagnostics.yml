@@ -104,3 +104,12 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
+      - name: Summarize consent audit without hiding failures
+        if: always()
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const p=".devlab-reports/consent-audit.json";let s="## Consent startup audit (synthetic)\n\n";if(!fs.existsSync(p)){s+="Not executed; no consent conclusion.\n";}else{const r=JSON.parse(fs.readFileSync(p));for(const x of r.results)s+="- "+x.status+": "+x.title+" — "+(x.actions.join(", ")||"no dispatch observed")+"\n";}s+="\nIndependent diagnostic only; not a configured release gate.\n";fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,s);'
+      - name: Mark diagnostic run failed if explicit consent audit failed
+        if: always() && steps.consent_audit.outcome == 'failure'
+        run: |
+          echo 'Consent startup audit failed; all available diagnostic artifacts were retained.'
+          exit 1
