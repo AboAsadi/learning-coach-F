@@ -16,5 +16,8 @@ test('report exposes failed consent and escapes untrusted synthetic values',()=>
   assert.match(html,/&lt;script&gt;bad/);
   assert.ok(!html.includes('<script>bad</script>'));
   assert.match(html,/No observations recorded/);
+  assert.match(html,/Historical manual upgrade/);
+  assert.match(html,/Not recorded/);
+  assert.match(html,/Synthetic protocol network metadata/);
  }finally{rmSync(d,{recursive:true,force:true});}
 });
