@@ -1,5 +1,4 @@
 name: Private DevLab diagnostics (independent)
-# Local orchestration fallback; runtime scripts and harness are still pinned to public DevLab.
 on:
   workflow_dispatch:
   pull_request:
@@ -24,14 +23,15 @@ jobs:
         with:
           python-version: '3.11'
       - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
-      - uses: actions/checkout@v5
-        with:
-          repository: helliprojects/obsidian-devlab
-          ref: c9f802e36f0d981a27e0e7e3fb283ef0a0e5c491
-          path: .devlab-harness
-          persist-credentials: false
+      - name: Materialize reviewed generic harness from private caller
+        run: |
+          test ! -e .devlab-harness
+          cp -a devlab/harness .devlab-harness
+          node devlab/verify-harness.mjs .devlab-harness
       - working-directory: .devlab-harness
         run: npm install --no-audit --no-fund
+      - name: Test metadata comparator
+        run: node --test .devlab-harness/tests/compare-inventory.test.mjs
       - name: Warm cache using only the public reference plugin
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
@@ -46,7 +46,7 @@ jobs:
       - name: Record warm versions and clear warm diagnostics
         id: versions
         run: |
-          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(".devlab-reports/runtime.json"));for(const [k,v] of [["app",r.appVersion],["installer",r.installerVersion]]){if(!/^\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?$/.test(v))throw Error("Invalid resolved version");fs.appendFileSync(process.env.GITHUB_OUTPUT,k+"="+v+"\n");}'
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(".devlab-reports/warm-versions.json"));for(const [k,v] of [["app",r.appVersion],["installer",r.installerVersion]]){if(!/^\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?$/.test(v))throw Error("Invalid resolved version");fs.appendFileSync(process.env.GITHUB_OUTPUT,k+"="+v+"\n");}'
           rm -rf .devlab-reports
       - name: Build and test caller offline (no dependency installation here)
         env:
@@ -74,11 +74,13 @@ jobs:
         run: |
           if [ -d .devlab-runtime/vault ] && [ -d .devlab-reports ]; then
             node .devlab-harness/scripts/inventory.mjs .devlab-runtime/vault .devlab-reports/vault-after.json
+            if [ -f .devlab-reports/vault-before.json ]; then node .devlab-harness/scripts/compare-inventory.mjs .devlab-reports/vault-before.json .devlab-reports/vault-after.json .devlab-reports/vault-diff.json; fi
           fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: isolated-devlab-${{ github.run_attempt }}
           path: .devlab-reports/
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
