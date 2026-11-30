@@ -22,7 +22,7 @@ writeFileSync(path.join(report,'core-regression.log'),(suite.stdout||'')+'\n'+(s
 if(suite.stdout)console.log(suite.stdout);
 if(suite.error||suite.status!==0)throw Error('Core regression suite failed; see report');
 
-const updater=spawnSync(process.execPath,['--test',path.join(repo,'devlab/updater-contract.test.mjs')],{cwd:repo,encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
+const updater=spawnSync(process.execPath,['--test',path.join(repo,'devlab/updater-contract.test.mjs'),path.join(repo,'devlab/updater-signed-synthetic.test.mjs')],{cwd:repo,encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
 writeFileSync(path.join(report,'updater-contract.log'),(updater.stdout||'')+'\n'+(updater.stderr||''));
 if(updater.stdout)console.log(updater.stdout);
 if(updater.error||updater.status!==0)throw Error('Updater contract test failed');
