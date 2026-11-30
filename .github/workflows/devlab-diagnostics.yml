@@ -1,4 +1,5 @@
 name: Private DevLab diagnostics (independent)
+# Local orchestration fallback; runtime scripts and harness are still pinned to public DevLab.
 on:
   workflow_dispatch:
   pull_request:
@@ -9,11 +10,75 @@ on:
 permissions:
   contents: read
 jobs:
-  desktop:
-    uses: helliprojects/obsidian-devlab/.github/workflows/isolated-e2e.yml@535c9275d54a9a376df431398961bd13d38f46a5
-    with:
-      harness_ref: 535c9275d54a9a376df431398961bd13d38f46a5
-      plugin_path: plugin/markdown-learning-coach-6.4.1
-      vault_path: devlab/test-vault
-      specs_path: devlab/e2e
-      extras: '["telemetry-v4-worker.js"]'
+  isolated:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
+      - uses: actions/checkout@v5
+        with:
+          repository: helliprojects/obsidian-devlab
+          ref: c9f802e36f0d981a27e0e7e3fb283ef0a0e5c491
+          path: .devlab-harness
+          persist-credentials: false
+      - working-directory: .devlab-harness
+        run: npm install --no-audit --no-fund
+      - name: Warm cache using only the public reference plugin
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: .devlab-harness/fixtures/smoke-plugin
+          DEVLAB_VAULT_PATH: .devlab-harness/fixtures/vault
+          DEVLAB_SPECS_PATH: .devlab-harness/fixtures/specs
+          DEVLAB_OBSIDIAN_VERSION: latest
+        run: |
+          node .devlab-harness/scripts/prepare.mjs
+          cd .devlab-harness
+          xvfb-run -a -s "-screen 0 1440x1000x24" npm run test:e2e
+      - name: Record warm versions and clear warm diagnostics
+        id: versions
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(".devlab-reports/runtime.json"));for(const [k,v] of [["app",r.appVersion],["installer",r.installerVersion]]){if(!/^\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?$/.test(v))throw Error("Invalid resolved version");fs.appendFileSync(process.env.GITHUB_OUTPUT,k+"="+v+"\n");}'
+          rm -rf .devlab-reports
+      - name: Build and test caller offline (no dependency installation here)
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh npm run devlab:prepare
+      - name: Prepare disposable private test vault
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: plugin/markdown-learning-coach-6.4.1
+          DEVLAB_VAULT_PATH: devlab/test-vault
+          DEVLAB_SPECS_PATH: devlab/e2e
+          DEVLAB_EXTRAS: '["telemetry-v4-worker.js"]'
+          DEVLAB_OBSIDIAN_VERSION: ${{ steps.versions.outputs.app }}
+          DEVLAB_INSTALLER_VERSION: ${{ steps.versions.outputs.installer }}
+        run: |
+          node .devlab-harness/scripts/prepare.mjs
+          node .devlab-harness/scripts/inventory.mjs .devlab-runtime/vault .devlab-reports/vault-before.json
+      - name: Run caller inside isolated network namespace
+        working-directory: .devlab-harness
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash scripts/offline-run.sh xvfb-run -a -s "-screen 0 1440x1000x24" npm run test:e2e
+      - name: Inspect disposable vault after test
+        if: always()
+        run: |
+          if [ -d .devlab-runtime/vault ] && [ -d .devlab-reports ]; then
+            node .devlab-harness/scripts/inventory.mjs .devlab-runtime/vault .devlab-reports/vault-after.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-devlab-${{ github.run_attempt }}
+          path: .devlab-reports/
+          if-no-files-found: warn
+          retention-days: 7
