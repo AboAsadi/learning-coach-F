@@ -1,6 +1,16 @@
 name: Private DevLab diagnostics (independent)
 on:
   workflow_dispatch:
+    inputs:
+      soak_seconds:
+        description: 'Synthetic desktop soak duration (20s, 30min, 2h)'
+        type: choice
+        options: ['20', '1800', '7200']
+        default: '20'
+      historical_622:
+        description: 'Run only if verified source envelope and four files are present in private checkout'
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'devlab/**'
@@ -11,7 +21,7 @@ permissions:
 jobs:
   isolated:
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
         with:
@@ -106,6 +116,11 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash .devlab-harness/scripts/offline-run.sh node devlab/historical-run.mjs
+      - name: Optional signed-artifact historical 6.2.2 manual upgrade
+        if: github.event_name == 'workflow_dispatch' && inputs.historical_622 && steps.desktop_run.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/historical-run.mjs 6.2.2
       - name: Prepare disposable crash fixture
         id: crash_prepare
         if: always() && steps.desktop_run.outcome == 'success'
@@ -123,6 +138,12 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash .devlab-harness/scripts/offline-run.sh node devlab/crash-recover.mjs
+      - name: Time-bounded synthetic desktop soak (short smoke on PR)
+        if: always() && steps.desktop_run.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          SOAK_SECONDS: ${{ inputs.soak_seconds || '20' }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/soak-run.mjs "$SOAK_SECONDS"
       - name: Build offline HTML report
         if: always()
         run: |

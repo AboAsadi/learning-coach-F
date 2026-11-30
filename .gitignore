@@ -22,3 +22,6 @@ node_modules/
 
 .devlab-manual-bundle/
 .devlab-pressure-reports/
+
+.devlab-soak/
+.devlab-historical-622/

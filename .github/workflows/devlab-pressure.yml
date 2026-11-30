@@ -5,6 +5,9 @@ on:
     paths:
       - 'devlab/stress.mjs'
       - '.github/workflows/devlab-pressure.yml'
+concurrency:
+  group: devlab-pressure-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
