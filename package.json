@@ -1,0 +1,8 @@
+{
+  "name": "learning-coach-devlab-consumer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "devlab:prepare": "node devlab/prepare.mjs"
+  }
+}

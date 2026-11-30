@@ -9,3 +9,9 @@ node_modules/
 **/participant-*-archive.zip
 **/file-recovery-export*
 **/snapshot-runtime.json
+
+# Disposable private DevLab runtime and reports
+.devlab-harness/
+.devlab-runtime/
+.devlab-reports/
+.obsidian-cache/

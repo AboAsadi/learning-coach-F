@@ -1,0 +1,19 @@
+name: Private DevLab diagnostics (independent)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'devlab/**'
+      - '.github/workflows/devlab-diagnostics.yml'
+      - 'package.json'
+permissions:
+  contents: read
+jobs:
+  desktop:
+    uses: helliprojects/obsidian-devlab/.github/workflows/isolated-e2e.yml@535c9275d54a9a376df431398961bd13d38f46a5
+    with:
+      harness_ref: 535c9275d54a9a376df431398961bd13d38f46a5
+      plugin_path: plugin/markdown-learning-coach-6.4.1
+      vault_path: devlab/test-vault
+      specs_path: devlab/e2e
+      extras: '["telemetry-v4-worker.js"]'
