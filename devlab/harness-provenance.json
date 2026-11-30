@@ -1,6 +1,6 @@
 {
   "source": "helliprojects/obsidian-devlab",
-  "commit": "d49f9e5b14363501d48079ae679b450a2e1fae8b",
+  "commit": "1765ef3c4d0974221cd47245cf55c3e1d2a71b3f",
   "files": {
     "package.json": "6bf3df95bcaf3fb0a6acd8216c34446134e39dee",
     "wdio.conf.mjs": "788bfec8fa97dd3f9b15fe813d11f6118f261a6d",
@@ -17,11 +17,13 @@
     "tests/test_inspect_sqlite.py": "aad4bbf37fd669687895931855657d18c0f1b58b",
     "scripts/mock-loopback.mjs": "5951aeb45aafe6577f1a1237d06ba84035437eed",
     "tests/mock-loopback.test.mjs": "586398a527f69ad3192f084a95c651e8ffa20e72",
-    "scripts/report.mjs": "298ac5569c51256c90d8cc9513bf65adffee225b",
+    "scripts/report.mjs": "a93f7436d26a95fb28086905b06a812a000fa368",
     "scripts/compare-runs.mjs": "714ec36b5bbde35c6fe2055fd7ad248feaa541eb",
     "tests/compare-runs.test.mjs": "9e0a7e5aa51931d05d11664b13286cdacdde962f",
     "tests/report.test.mjs": "e59c83803f9f846af7f3d80a239678fb0df27c33",
     "scripts/crash-run.sh": "4d9ef0fd27d52aa51cb1f6be8a8cf7ffadf621d0",
-    "scripts/crash-supervisor.mjs": "4af1ca8634300f4efddee75e0f2090d98e82be73"
+    "scripts/crash-supervisor.mjs": "4af1ca8634300f4efddee75e0f2090d98e82be73",
+    "scripts/manual-observer.mjs": "e0d229e43e0bbafd76aa0e819ee18a6d8e7197ca",
+    "tests/manual-observer.test.mjs": "cd98732a5d8634275ea1297ca71f953b389ce1f1"
   }
 }
