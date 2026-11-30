@@ -17,3 +17,5 @@ node_modules/
 .obsidian-cache/
 
 .devlab-historical/
+
+.devlab-crash/

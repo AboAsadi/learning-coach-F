@@ -98,6 +98,23 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash .devlab-harness/scripts/offline-run.sh node devlab/historical-run.mjs
+      - name: Prepare disposable crash fixture
+        id: crash_prepare
+        if: always() && steps.desktop_run.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/crash-prepare.mjs
+      - name: Deliberately interrupt isolated PID namespace
+        id: crash_interrupt
+        if: always() && steps.crash_prepare.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/crash-run.sh
+      - name: Recover in a new isolated desktop session
+        if: always() && steps.crash_interrupt.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/crash-recover.mjs
       - name: Build offline HTML report
         if: always()
         run: |
