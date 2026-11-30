@@ -1,17 +1,22 @@
 {
   "source": "helliprojects/obsidian-devlab",
-  "commit": "b79cd014aadb3e7c9f765a0bb1c4472467132584",
+  "commit": "da863af5870415ff7e8429725c0df43bbe8d421b",
   "files": {
     "package.json": "6bf3df95bcaf3fb0a6acd8216c34446134e39dee",
     "wdio.conf.mjs": "d46eb3789eb776dc1bb41da937d89f127306ce28",
     "scripts/prepare.mjs": "ddd26294968176865296ef19c7d05c5235f86c54",
     "scripts/offline-run.sh": "b018d7680b81c2fdeba9f2473967196b2b0bcba1",
-    "scripts/inventory.mjs": "75f808f8b07ba19bc237a8959710c66d4862b4de",
-    "scripts/compare-inventory.mjs": "b40c67c5bbb747dea9997bc3ca2c7cde559b3b28",
-    "tests/compare-inventory.test.mjs": "d642c75aa30432071fdf1d2e35f10aa34d6267bf",
+    "scripts/inventory.mjs": "6821353503fd519882838c9e90fdfb2f996035aa",
+    "scripts/compare-inventory.mjs": "2d9ab0fec83cb3f16e744965ba81897914bb556f",
+    "tests/compare-inventory.test.mjs": "654373026267b9c0e494066b2681029833a147d8",
     "fixtures/smoke-plugin/manifest.json": "052e626d9565727c3c4e404fca51c29e04075cdc",
     "fixtures/smoke-plugin/main.js": "bdf02e0a2ac65422ee87c3549081f385b553f6c5",
     "fixtures/vault/Welcome.md": "3569610bf733b56a7561abfa3abd094d3fb0f4ce",
-    "fixtures/specs/smoke.e2e.mjs": "f80aac64fa1367bffef61939d6c6c0ddb5f66cd2"
+    "fixtures/specs/smoke.e2e.mjs": "f80aac64fa1367bffef61939d6c6c0ddb5f66cd2",
+    "scripts/inspect-sqlite.py": "002d039e547fc791c0a46491f38b10d65d394a19",
+    "tests/test_inspect_sqlite.py": "aad4bbf37fd669687895931855657d18c0f1b58b",
+    "scripts/mock-loopback.mjs": "5951aeb45aafe6577f1a1237d06ba84035437eed",
+    "tests/mock-loopback.test.mjs": "586398a527f69ad3192f084a95c651e8ffa20e72",
+    "scripts/report.mjs": "eef4de7156522c31364dc0108052d5bc7001c45b"
   }
 }

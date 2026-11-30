@@ -30,8 +30,14 @@ jobs:
           node devlab/verify-harness.mjs .devlab-harness
       - working-directory: .devlab-harness
         run: npm install --no-audit --no-fund
-      - name: Test metadata comparator
-        run: node --test .devlab-harness/tests/compare-inventory.test.mjs
+      - name: Test metadata comparator and SQLite inspector
+        run: |
+          node --test .devlab-harness/tests/compare-inventory.test.mjs
+          python -m unittest discover -s .devlab-harness/tests -p 'test_*.py'
+      - name: Test loopback mock inside isolated network namespace
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node --test .devlab-harness/tests/mock-loopback.test.mjs
       - name: Warm cache using only the public reference plugin
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
@@ -65,6 +71,7 @@ jobs:
           node .devlab-harness/scripts/prepare.mjs
           node .devlab-harness/scripts/inventory.mjs .devlab-runtime/vault .devlab-reports/vault-before.json
       - name: Run caller inside isolated network namespace
+        id: desktop_run
         working-directory: .devlab-harness
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
@@ -76,6 +83,13 @@ jobs:
             node .devlab-harness/scripts/inventory.mjs .devlab-runtime/vault .devlab-reports/vault-after.json
             if [ -f .devlab-reports/vault-before.json ]; then node .devlab-harness/scripts/compare-inventory.mjs .devlab-reports/vault-before.json .devlab-reports/vault-after.json .devlab-reports/vault-diff.json; fi
           fi
+      - name: Inspect SQLite only after successful desktop run
+        if: steps.desktop_run.outcome == 'success'
+        run: python .devlab-harness/scripts/inspect-sqlite.py .devlab-runtime/vault .devlab-reports/sqlite-inspection.json
+      - name: Build offline HTML report
+        if: always()
+        run: |
+          if [ -d .devlab-reports ]; then node .devlab-harness/scripts/report.mjs .devlab-reports; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

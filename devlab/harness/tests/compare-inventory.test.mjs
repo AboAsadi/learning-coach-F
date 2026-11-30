@@ -8,3 +8,5 @@ test('classifies added, removed and size-changed files',()=>{
  assert.deepEqual(a.removed.map(x=>x.path),['old.md']);
  assert.deepEqual(a.changed.map(x=>x.path),['edit.md']);
 });
+
+test('detects equal-size files with changed hashes',()=>{const f=sha256=>({path:'test.md',kind:'file',size:2,sha256});assert.equal(compare({files:[f('a')]},{files:[f('b')]}).changed.length,1);});
