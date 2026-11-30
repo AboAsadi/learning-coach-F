@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
@@ -92,6 +93,11 @@ jobs:
       - name: Inspect SQLite only after successful desktop run
         if: steps.desktop_run.outcome == 'success'
         run: python .devlab-harness/scripts/inspect-sqlite.py .devlab-runtime/vault .devlab-reports/sqlite-inspection.json
+      - name: Historical 6.4.1 to 6.4.2 manual upgrade in two isolated sessions
+        if: steps.desktop_run.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/historical-run.mjs
       - name: Build offline HTML report
         if: always()
         run: |

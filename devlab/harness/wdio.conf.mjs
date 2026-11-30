@@ -1,7 +1,10 @@
 import {readFileSync,mkdirSync,writeFileSync,appendFileSync} from 'node:fs';
 import path from 'node:path';
 const root=process.env.DEVLAB_ROOT||process.cwd();
-const settings=JSON.parse(readFileSync(path.join(root,'.devlab-runtime','config.json'),'utf8'));
+const configPath=path.resolve(root,process.env.DEVLAB_CONFIG_FILE||'.devlab-runtime/config.json');
+const relative=path.relative(root,configPath);
+if(relative.startsWith('..'+path.sep)||relative==='..'||path.isAbsolute(relative))throw Error('Config outside disposable workspace');
+const settings=JSON.parse(readFileSync(configPath,'utf8'));
 const report=settings.report;
 mkdirSync(report,{recursive:true});
 let sequence=0;

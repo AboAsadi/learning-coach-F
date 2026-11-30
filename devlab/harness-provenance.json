@@ -1,9 +1,9 @@
 {
   "source": "helliprojects/obsidian-devlab",
-  "commit": "50c71902eb318e7a90477d1c8bfd12267aa71f96",
+  "commit": "eb1557335da26cb4d9ed4c1c380cb89793d37b3b",
   "files": {
     "package.json": "6bf3df95bcaf3fb0a6acd8216c34446134e39dee",
-    "wdio.conf.mjs": "d46eb3789eb776dc1bb41da937d89f127306ce28",
+    "wdio.conf.mjs": "788bfec8fa97dd3f9b15fe813d11f6118f261a6d",
     "scripts/prepare.mjs": "ddd26294968176865296ef19c7d05c5235f86c54",
     "scripts/offline-run.sh": "b018d7680b81c2fdeba9f2473967196b2b0bcba1",
     "scripts/inventory.mjs": "6821353503fd519882838c9e90fdfb2f996035aa",

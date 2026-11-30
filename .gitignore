@@ -15,3 +15,5 @@ node_modules/
 .devlab-runtime/
 .devlab-reports/
 .obsidian-cache/
+
+.devlab-historical/
