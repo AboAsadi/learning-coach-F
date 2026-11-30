@@ -58,6 +58,12 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash .devlab-harness/scripts/offline-run.sh npm run devlab:prepare
+      - name: Explicit consent startup audit (independent finding, not release gate)
+        id: consent_audit
+        continue-on-error: true
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/consent-audit.mjs
       - name: Prepare disposable private test vault
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
