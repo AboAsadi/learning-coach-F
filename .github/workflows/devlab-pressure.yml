@@ -1,10 +1,6 @@
 name: Private DevLab pressure experiment (independent)
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'devlab/stress.mjs'
-      - '.github/workflows/devlab-pressure.yml'
 concurrency:
   group: devlab-pressure-${{ github.ref }}
   cancel-in-progress: true

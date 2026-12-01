@@ -57,9 +57,7 @@ jobs:
           DEVLAB_SPECS_PATH: .devlab-harness/fixtures/specs
           DEVLAB_OBSIDIAN_VERSION: latest
         run: |
-          node .devlab-harness/scripts/prepare.mjs
-          cd .devlab-harness
-          xvfb-run -a -s "-screen 0 1440x1000x24" npm run test:e2e
+          bash .devlab-harness/scripts/warm-reference.sh
       - name: Record warm versions and clear warm diagnostics
         id: versions
         run: |
