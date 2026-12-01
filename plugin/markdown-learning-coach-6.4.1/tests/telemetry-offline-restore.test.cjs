@@ -27,6 +27,7 @@ test('offline review preserves latest post-migration ACK and source bytes, refus
  const result=JSON.parse(fs.readFileSync(output,'utf8'));
  assert.deepEqual(result.legacyState,state);assert.equal(result.legacyState.chunks[0].acked,true);
  assert.deepEqual(fs.readFileSync(T.dbFile(file)),before);assert.deepEqual(fs.readFileSync(file),marker);
+ for(const suffix of ['-wal','-shm','-journal'])assert.equal(fs.existsSync(T.dbFile(file)+suffix),false);
  assert.throws(()=>R.writeCandidate(source,session,vault,output),/output_must_be_new/);
  assert.throws(()=>R.writeCandidate(source,session,vault,path.join(source,'new.json')),/output_must_be_new/);
  assert.throws(()=>R.extract(source,session,'other-vault'),/identity_mismatch/);

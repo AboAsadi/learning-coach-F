@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Offline recovery candidate only. Never invoke the live state-store writer.
-const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib'),os=require('node:os');
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const safeId=x=>typeof x==='string'&&/^[A-Za-z0-9._-]{1,200}$/.test(x)&&x!=='.'&&x!=='..';
@@ -45,10 +45,17 @@ function extract(root,session,vault){
  requireThat(!exists(path.join(dir,'forensic.pending.jsonl'))||regular(path.join(dir,'forensic.pending.jsonl')).size===0,'pending_forensic_payload_present');
  const rawDir=path.join(dir,'raw');
  if(exists(rawDir)){directory(rawDir);requireThat(fs.readdirSync(rawDir).length===0,'unsealed_raw_payload_present');}
- const original=sha(read(dbPath));const markerText=read(marker,1024).toString('utf8');
- const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(dbPath,{readOnly:true});
- let result;
+ const dbBytes=read(dbPath),original=sha(dbBytes),markerText=read(marker,1024).toString('utf8');
+ // SQLite WAL mode can create sidecars even on a readOnly connection.
+ // Inspect a private disposable copy, never open the input DB with SQLite.
+ const tmpBase=fs.realpathSync(os.tmpdir());
+ requireThat(tmpBase!==root&&!tmpBase.startsWith(root+path.sep),'temporary_directory_inside_source');
+ const scratch=fs.mkdtempSync(path.join(tmpBase,'lc-telemetry-sql-review-'));
+ let result,db;
  try{
+  const scratchDb=path.join(scratch,'state.sqlite3');
+  fs.writeFileSync(scratchDb,dbBytes,{flag:'wx',mode:0o600});
+  const {DatabaseSync}=require('node:sqlite');db=new DatabaseSync(scratchDb,{readOnly:true});
   db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF;');
   requireThat(db.prepare('PRAGMA user_version').get().user_version===1,'unsupported_sqlite_schema');
   requireThat(db.prepare('PRAGMA integrity_check').all().every(r=>r.integrity_check==='ok')&&!db.prepare('PRAGMA foreign_key_check').all().length,'sqlite_integrity_failed');
@@ -80,11 +87,13 @@ function extract(root,session,vault){
   const batches=db.prepare('SELECT * FROM stream_batches').all();
   for(const b of batches){
    requireThat(Object.hasOwn(streams,b.stream)&&Number.isSafeInteger(b.records)&&b.records>0,'invalid_stream_batch');
-   const rows=streams[b.stream].rows.filter(r=>r.sq>=b.first_sq&&r.sq<=b.last_sq);
-   requireThat(rows.length===b.records&&rows[0].q===b.first_q&&rows.at(-1).q===b.last_q&&rows[0].sq===b.first_sq&&rows.at(-1).sq===b.last_sq,'canonical_batch_coverage_mismatch');
+   const rows=streams[b.stream].rows;
+   const lower=(sq,strict)=>{let lo=0,hi=rows.length;while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid].sq<sq||(strict&&rows[mid].sq===sq))lo=mid+1;else hi=mid;}return lo;};
+   const start=lower(b.first_sq,false),end=lower(b.last_sq,true);
+   requireThat(end-start===b.records&&rows[start].q===b.first_q&&rows[end-1].q===b.last_q&&rows[start].sq===b.first_sq&&rows[end-1].sq===b.last_sq,'canonical_batch_coverage_mismatch');
   }
   result={schema:'lc-telemetry-offline-recovery-candidate-v1',kind:'private-review-only-not-downgrade-authorization',revision:row.revision,databaseSha256:original,legacyState:state,artifacts,canonical:Object.fromEntries(Object.entries(streams).map(([k,v])=>[k,v.evidence])),limitations:['Batch ranges and counts are not full payload equivalence.','No live state, SQLite markers, or payloads are changed.','No automatic restore or downgrade; compacted sessions require separate review.']};
- }finally{db.close();}
+ }finally{try{if(db)db.close();}finally{fs.rmSync(scratch,{recursive:true,force:true});}}
  requireThat(sha(read(dbPath))===original&&read(marker,1024).toString('utf8')===markerText,'source_changed_during_review');
  for(const suffix of ['-wal','-shm','-journal'])requireThat(!exists(dbPath+suffix),'source_sidecar_changed');
  return result;
@@ -95,7 +104,7 @@ function writeCandidate(root,session,vault,output){
  requireThat(output!==root&&!output.startsWith(root+path.sep)&&!exists(output),'output_must_be_new_and_outside_source');
  const result=extract(root,session,vault);
  const fd=fs.openSync(output,'wx',0o600);
- try{fs.writeFileSync(fd,JSON.stringify(result,null,2)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ try{fs.writeFileSync(fd,JSON.stringify(result,null,2)+'\n');fs.fsyncSync(fd);}catch(e){try{fs.unlinkSync(output);}catch{}throw e;}finally{fs.closeSync(fd);}
  return {ok:true,kind:result.kind,revision:result.revision,chunkCount:result.legacyState.chunks.length};
 }
 if(require.main===module){
