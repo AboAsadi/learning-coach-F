@@ -35,7 +35,40 @@ function scanStream(root,session,stream){
  }
  return {rows,evidence:{records:rows.length,bytes:b.length,sha256:sha(b)}};
 }
-function extract(root,session,vault){
+// Verify compressed member bytes, not canonical event equivalence.
+function verifyIndexedPack(dir,state){
+ const storage=state.local_storage,meta=storage.forensic_archive;
+ requireThat(state.status==='uploaded'&&state.session_closed===true&&state.chunks.length>0&&state.chunks.every(c=>c.acked===true)&&state.bundle?.acked===true&&state.metadata?.acked===true,'compacted_receipts_incomplete');
+ requireThat(meta?.file==='forensic-archive.pkm4pack'&&meta.codec==='pkm-v4-pack1','invalid_pack_metadata');
+ const manifest=JSON.parse(read(path.join(dir,'local-storage.json'),1024*1024).toString('utf8'));
+ requireThat(require('node:util').isDeepStrictEqual(manifest,storage),'local_storage_manifest_mismatch');
+ const p=path.join(dir,meta.file),buf=read(p);
+ requireThat(hash(meta.sha256)&&meta.bytes===buf.length&&sha(buf)===meta.sha256,'pack_checksum_mismatch');
+ let pos=0;
+ function take(n){requireThat(Number.isSafeInteger(n)&&n>=0&&n<=buf.length-pos,'pack_truncated');const part=buf.subarray(pos,pos+n);pos+=n;return part;}
+ function uvar(){
+  let value=0,mult=1;
+  for(let i=0;i<8;i++){const b=take(1)[0];value+=(b&127)*mult;requireThat(Number.isSafeInteger(value),'pack_integer_invalid');if(!(b&128))return value;mult*=128;}
+  throw Error('pack_integer_invalid');
+ }
+ requireThat(take(8).equals(Buffer.from('PKM4PK01'))&&uvar()===1,'pack_format_invalid');
+ const identity=crypto.createHash('sha256').update(state.participant_id+'\0'+state.session_id+'\0pack').digest().subarray(0,16);
+ requireThat(take(16).equals(identity),'pack_identity_mismatch');
+ const count=uvar();requireThat(count===state.chunks.length&&count===meta.chunks&&count>=1&&count<=64,'pack_chunk_count_mismatch');
+ const desc=[];let totalRaw=0,totalEvents=0;
+ for(let i=0;i<count;i++){
+  const id=String(uvar()).padStart(8,'0'),digest=take(32).toString('hex'),bytes=uvar(),raw=uvar(),events=uvar(),first=uvar(),last=uvar(),c=state.chunks[i];
+  requireThat(id===c.id&&digest===c.sha256&&bytes===c.bytes&&raw===c.raw_bytes&&events===c.event_count&&first===(c.first_q??0)&&last===(c.last_q??0),'pack_index_mismatch');
+  totalRaw+=raw;totalEvents+=events;requireThat(Number.isSafeInteger(totalRaw)&&Number.isSafeInteger(totalEvents),'pack_count_overflow');
+  desc.push({id,sha256:digest,bytes});
+ }
+ for(const c of desc)requireThat(sha(take(c.bytes))===c.sha256,'pack_member_checksum_mismatch');
+ requireThat(pos===buf.length&&totalRaw===meta.raw_bytes&&totalEvents===meta.event_count,'pack_trailing_or_count_mismatch');
+ requireThat(storage.final_bundle?.file===state.bundle.file&&storage.final_bundle.sha256===state.bundle.sha256&&storage.final_bundle.bytes===state.bundle.bytes&&storage.final_bundle.codec===state.bundle.codec&&storage.metadata_ref===state.metadata.id,'compacted_bundle_reference_mismatch');
+ return {bytes:buf.length,sha256:meta.sha256,members:desc,rawBytes:totalRaw,eventCount:totalEvents};
+}
+
+function extract(root,session,vault,{compactedReview=false}={}){
  requireThat(safeId(session)&&typeof vault==='string'&&vault.length>0&&vault.length<=512,'invalid_identity');
  root=path.resolve(root);directory(root);
  const transport=path.join(root,'.transport-v4'),dir=path.join(transport,session);directory(transport);directory(dir);
@@ -66,7 +99,8 @@ function extract(root,session,vault){
   requireThat(row&&Number.isSafeInteger(row.revision)&&row.revision>=0,'invalid_state_revision');
   const state=JSON.parse(row.body);
   requireThat(state&&state.schema_version==='4.0.0'&&state.transport_version===4&&state.session_id===session&&typeof state.participant_id==='string'&&state.participant_id.length>0,'invalid_state');
-  requireThat(!state.local_storage?.compacted,'compacted_session_requires_separate_archive_review');
+  const compacted=state.local_storage?.compacted===true;
+  requireThat(compacted===compactedReview,compacted?'compacted_session_requires_separate_archive_review':'not_compacted_session');
   requireThat(!db.prepare('SELECT digest FROM journal_intents WHERE completed_at IS NULL').get(),'pending_sqlite_intent');
   const chunks=db.prepare('SELECT * FROM chunks ORDER BY id').all();
   state.chunks=chunks.map(r=>{
@@ -78,39 +112,40 @@ function extract(root,session,vault){
   requireThat(Number.isSafeInteger(state.next_chunk_id)&&state.next_chunk_id>0&&state.chunks.every(c=>Number(c.id)<state.next_chunk_id),'invalid_next_chunk');
   const chunkDir=path.join(dir,'chunks');
   if(exists(chunkDir)){directory(chunkDir);const known=new Set(state.chunks.map(c=>c.file));requireThat(fs.readdirSync(chunkDir).every(f=>known.has(f)),'unindexed_chunk_or_temporary_file');}
-  const artifacts={chunks:state.chunks.map(c=>artifact(path.join(chunkDir,c.file),c))};
+  const artifacts=compacted?{pack:verifyIndexedPack(dir,state)}:{chunks:state.chunks.map(c=>artifact(path.join(chunkDir,c.file),c))};
+  if(compacted&&exists(chunkDir))for(const c of state.chunks)if(exists(path.join(chunkDir,c.file)))artifact(path.join(chunkDir,c.file),c);
   if(state.bundle){requireThat(state.bundle.file==='final-bundle.pkm4.gz','invalid_bundle_path');artifacts.bundle=artifact(path.join(dir,state.bundle.file),state.bundle);}
   else requireThat(!exists(path.join(dir,'final-bundle.pkm4.gz')),'unindexed_bundle');
   if(state.metadata){requireThat(hash(state.metadata.id)&&state.metadata.file===state.metadata.id+'.json.gz','invalid_metadata_path');artifacts.metadata=artifact(path.join(transport,'_metadata',state.metadata.file),state.metadata);}
   const streams={};
   for(const name of Object.keys(STREAMS))streams[name]=scanStream(root,session,name);
   const batches=db.prepare('SELECT * FROM stream_batches').all();
-  for(const b of batches){
+  if(!compacted)for(const b of batches){
    requireThat(Object.hasOwn(streams,b.stream)&&Number.isSafeInteger(b.records)&&b.records>0,'invalid_stream_batch');
    const rows=streams[b.stream].rows;
    const lower=(sq,strict)=>{let lo=0,hi=rows.length;while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid].sq<sq||(strict&&rows[mid].sq===sq))lo=mid+1;else hi=mid;}return lo;};
    const start=lower(b.first_sq,false),end=lower(b.last_sq,true);
    requireThat(end-start===b.records&&rows[start].q===b.first_q&&rows[end-1].q===b.last_q&&rows[start].sq===b.first_sq&&rows[end-1].sq===b.last_sq,'canonical_batch_coverage_mismatch');
   }
-  result={schema:'lc-telemetry-offline-recovery-candidate-v1',kind:'private-review-only-not-downgrade-authorization',revision:row.revision,databaseSha256:original,legacyState:state,artifacts,canonical:Object.fromEntries(Object.entries(streams).map(([k,v])=>[k,v.evidence])),limitations:['Batch ranges and counts are not full payload equivalence.','No live state, SQLite markers, or payloads are changed.','No automatic restore or downgrade; compacted sessions require separate review.']};
+  result={schema:'lc-telemetry-offline-recovery-candidate-v1',kind:compacted?'compacted-archive-integrity-only-not-downgrade-authorization':'private-review-only-not-downgrade-authorization',revision:row.revision,databaseSha256:original,legacyState:state,artifacts,canonical:Object.fromEntries(Object.entries(streams).map(([k,v])=>[k,v.evidence])),limitations:compacted?['Exact compressed member checks only; canonical coverage and payload equivalence not proven.','Repacked archives with different indexed chunk boundaries are refused.','No automatic restore or downgrade.']:['Batch ranges and counts are not full payload equivalence.','No live state, SQLite markers, or payloads are changed.','No automatic restore or downgrade; compacted sessions require separate review.']};
  }finally{try{if(db)db.close();}finally{fs.rmSync(scratch,{recursive:true,force:true});}}
  requireThat(sha(read(dbPath))===original&&read(marker,1024).toString('utf8')===markerText,'source_changed_during_review');
  for(const suffix of ['-wal','-shm','-journal'])requireThat(!exists(dbPath+suffix),'source_sidecar_changed');
  return result;
 }
-function writeCandidate(root,session,vault,output){
+function writeCandidate(root,session,vault,output,options){
  root=path.resolve(root);output=path.resolve(output);
  const parent=path.dirname(output);directory(parent);
  requireThat(output!==root&&!output.startsWith(root+path.sep)&&!exists(output),'output_must_be_new_and_outside_source');
- const result=extract(root,session,vault);
+ const result=extract(root,session,vault,options);
  const fd=fs.openSync(output,'wx',0o600);
  try{fs.writeFileSync(fd,JSON.stringify(result,null,2)+'\n');fs.fsyncSync(fd);}catch(e){try{fs.unlinkSync(output);}catch{}throw e;}finally{fs.closeSync(fd);}
  return {ok:true,kind:result.kind,revision:result.revision,chunkCount:result.legacyState.chunks.length};
 }
 if(require.main===module){
  try{
-  requireThat(process.argv.length===7&&process.argv[2]==='--offline-copy','usage_offline_copy_logroot_session_vault_output');
-  console.log(JSON.stringify(writeCandidate(...process.argv.slice(3))));
+  requireThat(process.argv.length===7&&['--offline-copy','--offline-compacted-copy'].includes(process.argv[2]),'usage_offline_copy_logroot_session_vault_output');
+  console.log(JSON.stringify(writeCandidate(...process.argv.slice(3),{compactedReview:process.argv[2]==='--offline-compacted-copy'})));
  }catch(e){console.error('Offline recovery review failed. Source left unchanged. Inspect the private copy locally.');process.exitCode=1;}
 }
 module.exports={extract,writeCandidate};

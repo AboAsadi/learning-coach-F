@@ -50,3 +50,27 @@ test('offline review refuses raw WAL, SQLite sidecars and compacted session',opt
  const state=await T.read(file,defaults,vault);state.local_storage={compacted:true};await T.write(file,state,vault);
  assert.throws(()=>R.extract(source,session,vault),/compacted_session/);
 }));
+
+test('compacted review verifies exact indexed pack and bundle, rejects modified pack and reference mismatch',opts,()=>fixture(async({root,source,dir,file,defaults})=>{
+ const state=await T.read(file,defaults,vault),c=state.chunks[0],member=fs.readFileSync(path.join(dir,'chunks',c.file));
+ c.raw_bytes=member.length;c.event_count=1;
+ const uvar=n=>{const out=[];while(n>=128){out.push(n%128+128);n=Math.floor(n/128);}out.push(n);return Buffer.from(out);};
+ const identity=require('node:crypto').createHash('sha256').update(state.participant_id+'\0'+session+'\0pack').digest().subarray(0,16);
+ const pack=Buffer.concat([Buffer.from('PKM4PK01'),uvar(1),identity,uvar(1),uvar(1),Buffer.from(c.sha256,'hex'),uvar(c.bytes),uvar(c.raw_bytes),uvar(c.event_count),uvar(1),uvar(1),member]);
+ const bundle=Buffer.from('synthetic-bundle'),metadata=Buffer.from('synthetic-metadata'),id=O.sha('metadata identity');
+ fs.writeFileSync(path.join(dir,'forensic-archive.pkm4pack'),pack);fs.writeFileSync(path.join(dir,'final-bundle.pkm4.gz'),bundle);
+ const metaDir=path.join(source,'.transport-v4','_metadata');fs.mkdirSync(metaDir);fs.writeFileSync(path.join(metaDir,id+'.json.gz'),metadata);
+ state.status='uploaded';state.session_closed=true;
+ state.bundle={file:'final-bundle.pkm4.gz',bytes:bundle.length,sha256:O.sha(bundle),codec:'pkm-v4-bundle-bin1',acked:true};
+ state.metadata={id,file:id+'.json.gz',bytes:metadata.length,sha256:O.sha(metadata),acked:true};
+ state.local_storage={compacted:true,forensic_archive:{file:'forensic-archive.pkm4pack',sha256:O.sha(pack),bytes:pack.length,chunks:1,event_count:1,raw_bytes:c.raw_bytes,codec:'pkm-v4-pack1'},final_bundle:{file:state.bundle.file,sha256:state.bundle.sha256,bytes:state.bundle.bytes,codec:state.bundle.codec},metadata_ref:id};
+ await T.write(file,state,vault);fs.writeFileSync(path.join(dir,'local-storage.json'),JSON.stringify(state.local_storage));
+ fs.rmSync(path.join(dir,'chunks'),{recursive:true});fs.unlinkSync(path.join(source,'forensic-raw-'+session+'.jsonl'));
+ const result=R.extract(source,session,vault,{compactedReview:true});
+ assert.equal(result.kind,'compacted-archive-integrity-only-not-downgrade-authorization');assert.equal(result.artifacts.pack.members[0].sha256,c.sha256);
+ fs.writeFileSync(path.join(dir,'forensic-archive.pkm4pack'),Buffer.concat([pack,Buffer.from('bad')]));
+ assert.throws(()=>R.extract(source,session,vault,{compactedReview:true}),/pack_checksum_mismatch/);
+ fs.writeFileSync(path.join(dir,'forensic-archive.pkm4pack'),pack);
+ fs.writeFileSync(path.join(dir,'local-storage.json'),'{}');
+ assert.throws(()=>R.extract(source,session,vault,{compactedReview:true}),/local_storage_manifest_mismatch/);
+}));
