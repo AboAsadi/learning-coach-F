@@ -74,3 +74,16 @@ test('compacted review verifies exact indexed pack and bundle, rejects modified 
  fs.writeFileSync(path.join(dir,'local-storage.json'),'{}');
  assert.throws(()=>R.extract(source,session,vault,{compactedReview:true}),/local_storage_manifest_mismatch/);
 }));
+
+test('exact journal verification detects changed payload with identical sequence and handles group order',opts,()=>fixture(async({source,file,defaults})=>{
+ const stream=path.join(source,'forensic-raw-'+session+'.jsonl');
+ const research=path.join(source,'research-events-'+session+'.jsonl');
+ const journal={version:1,session_id:session,groups:{research:[{q:2,sq:1,x:{value:'synthetic'}}],forensic:[{q:3,sq:2,x:{value:'original'}}]}};
+ await T.beginJournal(file,defaults,vault,journal);await T.finishJournal(file,defaults,vault,journal);
+ fs.appendFileSync(stream,JSON.stringify(journal.groups.forensic[0])+'\n');
+ fs.writeFileSync(research,JSON.stringify(journal.groups.research[0])+'\n');
+ assert.equal(R.extract(source,session,vault,{verifyPayload:true}).verifiedJournalDigests,2);
+ fs.writeFileSync(research,JSON.stringify({q:2,sq:1,x:{value:'changed'}})+'\n');
+ assert.equal(R.extract(source,session,vault).verifiedJournalDigests,null);
+ assert.throws(()=>R.extract(source,session,vault,{verifyPayload:true}),/journal_payload_digest_mismatch/);
+}));

@@ -31,7 +31,7 @@ function scanStream(root,session,stream){
   if(!line.trim())continue;
   const r=JSON.parse(line);
   requireThat(Number.isSafeInteger(r.q)&&r.q>q&&Number.isSafeInteger(r.sq)&&r.sq>sq,'canonical_sequence_invalid');
-  q=r.q;sq=r.sq;rows.push({q,sq});
+  q=r.q;sq=r.sq;rows.push({q,sq,record:r});
  }
  return {rows,evidence:{records:rows.length,bytes:b.length,sha256:sha(b)}};
 }
@@ -68,7 +68,35 @@ function verifyIndexedPack(dir,state){
  return {bytes:buf.length,sha256:meta.sha256,members:desc,rawBytes:totalRaw,eventCount:totalEvents};
 }
 
-function extract(root,session,vault,{compactedReview=false}={}){
+// The journal hash includes group insertion order; SQLite stores no such order.
+// Try at most 5! orders, with a bounded total hashing budget. Do not equate
+// unindexed pre-migration records or compacted codec data with exact journals.
+function verifyJournalDigests(db,session,groups){
+ const intents=db.prepare('SELECT digest FROM journal_intents ORDER BY digest').all();
+ const prefix='{"version":1,"session_id":'+JSON.stringify(session)+',"groups":{';
+ let verified=0,budget=512*1024*1024;
+ for(const {digest} of intents){
+  requireThat(hash(digest)&&groups.has(digest),'journal_index_missing');
+  const items=groups.get(digest);
+  requireThat(items.length>0&&items.length<=5,'journal_group_count_invalid');
+  const entries=items.map(([name,records])=>JSON.stringify(name)+':'+JSON.stringify(records));
+  const size=Buffer.byteLength(prefix)+2+entries.reduce((n,e)=>n+Buffer.byteLength(e)+1,0);
+  requireThat(size<=32*1024*1024,'journal_payload_too_large');
+  function search(order,remaining){
+   if(!remaining.length){
+    budget-=size;requireThat(budget>=0,'journal_hash_budget_exceeded');
+    return sha(prefix+order.join(',')+'}}')===digest;
+   }
+   for(let i=0;i<remaining.length;i++)if(search([...order,remaining[i]],remaining.filter((_,k)=>k!==i)))return true;
+   return false;
+  }
+  requireThat(search([],entries),'journal_payload_digest_mismatch');
+  verified++;
+ }
+ return verified;
+}
+
+function extract(root,session,vault,{compactedReview=false,verifyPayload=false}={}){
  requireThat(safeId(session)&&typeof vault==='string'&&vault.length>0&&vault.length<=512,'invalid_identity');
  root=path.resolve(root);directory(root);
  const transport=path.join(root,'.transport-v4'),dir=path.join(transport,session);directory(transport);directory(dir);
@@ -119,15 +147,18 @@ function extract(root,session,vault,{compactedReview=false}={}){
   if(state.metadata){requireThat(hash(state.metadata.id)&&state.metadata.file===state.metadata.id+'.json.gz','invalid_metadata_path');artifacts.metadata=artifact(path.join(transport,'_metadata',state.metadata.file),state.metadata);}
   const streams={};
   for(const name of Object.keys(STREAMS))streams[name]=scanStream(root,session,name);
-  const batches=db.prepare('SELECT * FROM stream_batches').all();
+  const batches=db.prepare('SELECT * FROM stream_batches').all(),groups=new Map();
+  requireThat(!compacted||!verifyPayload,'compacted_payload_equivalence_not_proven');
   if(!compacted)for(const b of batches){
    requireThat(Object.hasOwn(streams,b.stream)&&Number.isSafeInteger(b.records)&&b.records>0,'invalid_stream_batch');
    const rows=streams[b.stream].rows;
    const lower=(sq,strict)=>{let lo=0,hi=rows.length;while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid].sq<sq||(strict&&rows[mid].sq===sq))lo=mid+1;else hi=mid;}return lo;};
    const start=lower(b.first_sq,false),end=lower(b.last_sq,true);
    requireThat(end-start===b.records&&rows[start].q===b.first_q&&rows[end-1].q===b.last_q&&rows[start].sq===b.first_sq&&rows[end-1].sq===b.last_sq,'canonical_batch_coverage_mismatch');
+   if(verifyPayload){if(!groups.has(b.digest))groups.set(b.digest,[]);groups.get(b.digest).push([b.stream,rows.slice(start,end).map(r=>r.record)]);}
   }
-  result={schema:'lc-telemetry-offline-recovery-candidate-v1',kind:compacted?'compacted-archive-integrity-only-not-downgrade-authorization':'private-review-only-not-downgrade-authorization',revision:row.revision,databaseSha256:original,legacyState:state,artifacts,canonical:Object.fromEntries(Object.entries(streams).map(([k,v])=>[k,v.evidence])),limitations:compacted?['Exact compressed member checks only; canonical coverage and payload equivalence not proven.','Repacked archives with different indexed chunk boundaries are refused.','No automatic restore or downgrade.']:['Batch ranges and counts are not full payload equivalence.','No live state, SQLite markers, or payloads are changed.','No automatic restore or downgrade; compacted sessions require separate review.']};
+  const verifiedJournalDigests=verifyPayload?verifyJournalDigests(db,session,groups):null;
+  result={verifiedJournalDigests,schema:'lc-telemetry-offline-recovery-candidate-v1',kind:compacted?'compacted-archive-integrity-only-not-downgrade-authorization':'private-review-only-not-downgrade-authorization',revision:row.revision,databaseSha256:original,legacyState:state,artifacts,canonical:Object.fromEntries(Object.entries(streams).map(([k,v])=>[k,v.evidence])),limitations:compacted?['Exact compressed member checks only; canonical coverage and payload equivalence not proven.','Repacked archives with different indexed chunk boundaries are refused.','No automatic restore or downgrade.']:[verifyPayload?'Indexed completed journal digests matched; unindexed records and remote receipts are not proven.':'Batch ranges and counts are not full payload equivalence.','No live state, SQLite markers, or payloads are changed.','No automatic restore or downgrade; compacted sessions require separate review.']};
  }finally{try{if(db)db.close();}finally{fs.rmSync(scratch,{recursive:true,force:true});}}
  requireThat(sha(read(dbPath))===original&&read(marker,1024).toString('utf8')===markerText,'source_changed_during_review');
  for(const suffix of ['-wal','-shm','-journal'])requireThat(!exists(dbPath+suffix),'source_sidecar_changed');
@@ -144,8 +175,8 @@ function writeCandidate(root,session,vault,output,options){
 }
 if(require.main===module){
  try{
-  requireThat(process.argv.length===7&&['--offline-copy','--offline-compacted-copy'].includes(process.argv[2]),'usage_offline_copy_logroot_session_vault_output');
-  console.log(JSON.stringify(writeCandidate(...process.argv.slice(3),{compactedReview:process.argv[2]==='--offline-compacted-copy'})));
+  requireThat(process.argv.length===7&&['--offline-copy','--offline-compacted-copy','--offline-exact-journals'].includes(process.argv[2]),'usage_offline_copy_logroot_session_vault_output');
+  console.log(JSON.stringify(writeCandidate(...process.argv.slice(3),{compactedReview:process.argv[2]==='--offline-compacted-copy',verifyPayload:process.argv[2]==='--offline-exact-journals'})));
  }catch(e){console.error('Offline recovery review failed. Source left unchanged. Inspect the private copy locally.');process.exitCode=1;}
 }
 module.exports={extract,writeCandidate};
