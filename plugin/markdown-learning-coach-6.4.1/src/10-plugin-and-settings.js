@@ -6,7 +6,7 @@
 class MarkdownLearningCoachV5Plugin extends Plugin {
   async onload() {
     // Recover an interrupted signed update before trusting the installed runtime files.
-    await PluginAutoUpdater.recoverInterruptedInstall(this);
+    const updateRecovery = await PluginAutoUpdater.recoverInterruptedInstall(this, { finalize: false });
     const loaded = await this.loadData();
     this.data = loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded : {};
     this.settings = normalizeSettings(this.data.settings);
@@ -39,7 +39,8 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.addCommand({ id: 'stop-contextual-markdown-coach', name: 'بستن مربی شناور', callback: () => this.stop(true) });
     // Telemetry is isolated: a recorder failure must not block lessons or notes.
     this.researchRecorder = new EmbeddedSchoolResearchRecorder(this);
-    try { await this.researchRecorder.onload(); }
+    let recorderReady = false;
+    try { await this.researchRecorder.onload(); recorderReady = true; }
     catch (error) { console.error('[School Research Recorder] Embedded startup failed; the coach stays available.', error); }
 
     // Compatibility bridge: the signed updater and assignment client use the same
@@ -47,8 +48,28 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.telemetry = this.researchRecorder.telemetry;
     this.updater = new PluginAutoUpdater.AutoUpdater(this);
     this.managedPluginClient = new AssignedPluginsClient.Client(this);
-    try { await this.updater.onload(); }
-    catch (error) { console.error('[Learning Coach Updater] Startup deferred safely.', error); }
+    try {
+      await this.updater.onload();
+      if (updateRecovery.reason === 'verified_pending_startup') {
+        if (!recorderReady || !this.updater.pluginDir || typeof this.telemetry?.getUpdateSafetySnapshot !== 'function') {
+          throw new Error('update_startup_health_check_failed');
+        }
+        await this.updater.persistState({ update_status: 'installed', pending_version: null,
+          last_error_code: null, installed_version: updateRecovery.version });
+        await PluginAutoUpdater.recoverInterruptedInstall(this);
+      } else if (updateRecovery.reason === 'rolled_back') {
+        await this.updater.persistState({ update_status: 'rolled_back', pending_version: null,
+          installed_version: updateRecovery.version });
+      }
+    } catch (error) {
+      if (updateRecovery.reason === 'verified_pending_startup') {
+        // Keep verified files and journal; do not automatically downgrade migrated data.
+        this.updater.onunload();
+        await this.updater.persistState({ update_status: 'installed_pending_restart',
+          pending_version: updateRecovery.version, last_error_code: 'update_startup_health_check_failed' }).catch(() => {});
+      }
+      console.error('[Learning Coach Updater] Startup deferred safely.', error);
+    }
 
     this.app.workspace.onLayoutReady(async () => {
       if (this.unloading) return;
@@ -304,7 +325,7 @@ if (recorder) {
           try {
             const result = await updater.checkForUpdates({ manual: true });
             if (result?.status === 'updated') new Notice(`نسخه ${result.version || ''} با موفقیت نصب شد.`);
-            else if (result?.status === 'installed_pending_restart') new Notice('فایل‌های نسخه جدید نصب شدند؛ Obsidian را راه‌اندازی مجدد کن.');
+            else if (result?.status === 'installed_pending_restart') new Notice('فایل‌های نسخه جدید نصب شدند؛ Obsidian را کاملاً ببند و دوباره باز کن.');
             else if (result?.status === 'up_to_date') new Notice('نسخه فعلی آخرین نسخه است.');
             else if (result?.status === 'outside_rollout') new Notice('این نصب هنوز در گروه انتشار این نسخه قرار ندارد.');
             else if (result?.status === 'deferred') new Notice(`به‌روزرسانی ایمن به تعویق افتاد: ${result.error || 'خطای نامشخص'}`);

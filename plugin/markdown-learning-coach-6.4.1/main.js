@@ -673,7 +673,7 @@ const PluginAutoUpdater = (() => {
     }
   }
 
-  async function recoverInterruptedInstall(host) {
+  async function recoverInterruptedInstall(host, { finalize = true } = {}) {
     let pluginDir;
     try { pluginDir = getPluginDirectory(host); }
     catch (_error) { return { recovered: false, reason: 'filesystem_unavailable' }; }
@@ -686,7 +686,7 @@ const PluginAutoUpdater = (() => {
     const manifestPath = path.join(pluginDir, 'manifest.json');
     let diskVersion = null;
     try { diskVersion = (await readJson(manifestPath)).version ?? null; } catch (_error) { diskVersion = null; }
-    let installedHashesMatch = journal.phase === 'installed' && diskVersion === journal.to_version && host.manifest?.version === journal.to_version;
+    let installedHashesMatch = journal.phase === 'installed' && diskVersion === journal.to_version;
     if (installedHashesMatch) {
       for (const fileName of AutoUpdaterCore.ALLOWED_FILES) {
         const expected = journal.file_hashes?.[fileName];
@@ -697,6 +697,10 @@ const PluginAutoUpdater = (() => {
       }
     }
     if (installedHashesMatch) {
+      // A stale Obsidian manifest cache is not proof of corrupted installed bytes.
+      // Refuse to run a mismatched runtime; retain both verified files and journal.
+      if (host.manifest?.version !== journal.to_version) throw new Error('update_full_restart_required');
+      if (!finalize) return { recovered: true, reason: 'verified_pending_startup', version: diskVersion };
       await fsp.unlink(journalPath);
       await cleanupStage(pluginDir, journal.release_id);
       await pruneBackups(pluginDir);
@@ -705,6 +709,8 @@ const PluginAutoUpdater = (() => {
     await restoreFromBackup(pluginDir, journal);
     await fsp.unlink(journalPath).catch(() => {});
     await cleanupStage(pluginDir, journal.release_id);
+    // Do not continue executing a newly loaded runtime against restored older files.
+    if (host.manifest?.version !== journal.from_version) throw new Error('update_rollback_restart_required');
     return { recovered: true, reason: 'rolled_back', version: journal.from_version };
   }
 
@@ -864,6 +870,7 @@ const PluginAutoUpdater = (() => {
 
     async checkForUpdates({ manual = false } = {}) {
       if (this.stopped || !this.pluginDir) return { status: 'unavailable' };
+      if (await exists(path.join(this.pluginDir, JOURNAL_NAME))) return { status: 'installed_pending_restart' };
       if (this.busy) {
         if (manual && this.pendingRelease) return await this.processPendingUpdate({ manual: true });
         return { status: 'busy' };
@@ -1084,8 +1091,9 @@ const PluginAutoUpdater = (() => {
     }
 
     async applyRelease(release, stageDir, { manual = false, pauseState = null } = {}) {
-      const manager = this.host.app?.plugins;
-      const canReload = typeof manager?.disablePlugin === 'function' && typeof manager?.enablePlugin === 'function';
+      // Obsidian's private disable/enable API can reuse a stale manifest on Windows.
+      // Never hot reload a signed update. Full application restart is the commit boundary.
+      if (await exists(path.join(this.pluginDir, JOURNAL_NAME))) throw new Error('update_journal_already_exists');
       const backupDir = await this.createBackupDirectory(release);
       const backupRelative = path.relative(this.pluginDir, backupDir);
       const journalPath = path.join(this.pluginDir, JOURNAL_NAME);
@@ -1104,7 +1112,6 @@ const PluginAutoUpdater = (() => {
       journal.phase = 'applying';
       await atomicWriteJson(journalPath, journal);
       let filesTouched = false;
-      let pluginDisabled = false;
 
       try {
         // Persist the final controller snapshot before destroying its UI resources.
@@ -1139,47 +1146,23 @@ const PluginAutoUpdater = (() => {
         journal.phase = 'installed';
         journal.installed_at_utc = new Date().toISOString();
         await atomicWriteJson(journalPath, journal);
-        await this.persistState({ update_status: canReload ? 'reloading' : 'installed_pending_restart', pending_version: release.version });
+        await this.persistState({ update_status: 'installed_pending_restart', pending_version: release.version });
 
-        if (!canReload) {
-          // No stable PluginManager reload API: leave verified files in place for next Obsidian launch.
-          // The old runtime remains active, so explicitly resume the logger and retry worker.
-          if (pauseState?.tutorialWasActive) {
-            const courseState = this.host.data?.courses?.[this.host.activeCourseId] || this.host.data?.tutorial;
-            if (courseState?.active && courseState?.stage !== 'FINISHED' && !this.host.controller) {
-              if (typeof this.host.startCourse === 'function') await this.host.startCourse(this.host.activeCourseId || 'markdown', false);
-              else if (typeof this.host.start === 'function') await this.host.start(false);
-            }
+        // Keep the old runtime functional until the user fully restarts Obsidian.
+        if (pauseState?.tutorialWasActive) {
+          const courseState = this.host.data?.courses?.[this.host.activeCourseId] || this.host.data?.tutorial;
+          if (courseState?.active && courseState?.stage !== 'FINISHED' && !this.host.controller) {
+            if (typeof this.host.startCourse === 'function') await this.host.startCourse(this.host.activeCourseId || 'markdown', false);
+            else if (typeof this.host.start === 'function') await this.host.start(false);
           }
-          await this.host.telemetry?.resumeAfterUpdate?.(
-            pauseState,
-            manual ? 'manual_update_installed_pending_restart' : 'scheduled_update_installed_pending_restart'
-          );
-          this.pendingRelease = null;
-          this.onunload();
-          return { status: 'installed_pending_restart' };
         }
-
-        const pluginId = this.host.manifest.id;
-        await manager.disablePlugin(pluginId);
-        pluginDisabled = true;
-        await manager.enablePlugin(pluginId);
-        pluginDisabled = false;
-        await new Promise(resolve => setTimeout(resolve, 1200));
-        const loaded = manager.plugins?.[pluginId] ?? manager.plugins?.get?.(pluginId) ?? null;
-        const loadedVersion = loaded?.manifest?.version ?? manager.manifests?.[pluginId]?.version ?? null;
-        if (loadedVersion !== release.version || typeof loaded?.telemetry?.getUpdateSafetySnapshot !== 'function' || !loaded?.updater) {
-          throw new Error('plugin_reload_health_check_failed');
-        }
-        await loaded.updater.persistState({
-          update_status: 'installed',
-          pending_version: null,
-          last_error_code: null,
-          installed_version: release.version,
-        }).catch(error => console.warn('[Learning Coach Updater] Installed status could not be saved:', error));
+        await this.host.telemetry?.resumeAfterUpdate?.(
+          pauseState,
+          manual ? 'manual_update_installed_pending_restart' : 'scheduled_update_installed_pending_restart'
+        );
         this.pendingRelease = null;
-        this.failureCount = 0;
-        return { status: 'updated' };
+        this.onunload();
+        return { status: 'installed_pending_restart' };
       } catch (error) {
         try {
           if (!filesTouched) {
@@ -1189,11 +1172,9 @@ const PluginAutoUpdater = (() => {
             this.host.telemetry?.startPendingRetryWorker?.();
             throw error;
           }
-          if (canReload && !pluginDisabled) await manager.disablePlugin(this.host.manifest.id).catch(() => {});
           await restoreFromBackup(this.pluginDir, journal);
           await fsp.unlink(journalPath).catch(() => {});
           await cleanupStage(this.pluginDir, journal.release_id);
-          if (canReload) await manager.enablePlugin(this.host.manifest.id);
           await this.persistState({ update_status: 'rolled_back', pending_version: null, last_error_code: String(error?.message || 'rollback_after_update_failure').slice(0, 80) }).catch(() => {});
         } catch (rollbackError) {
           if (rollbackError === error) throw error;
@@ -1216,7 +1197,7 @@ const PluginAutoUpdater = (() => {
 class MarkdownLearningCoachV5Plugin extends Plugin {
   async onload() {
     // Recover an interrupted signed update before trusting the installed runtime files.
-    await PluginAutoUpdater.recoverInterruptedInstall(this);
+    const updateRecovery = await PluginAutoUpdater.recoverInterruptedInstall(this, { finalize: false });
     const loaded = await this.loadData();
     this.data = loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded : {};
     this.settings = normalizeSettings(this.data.settings);
@@ -1249,7 +1230,8 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.addCommand({ id: 'stop-contextual-markdown-coach', name: 'بستن مربی شناور', callback: () => this.stop(true) });
     // Telemetry is isolated: a recorder failure must not block lessons or notes.
     this.researchRecorder = new EmbeddedSchoolResearchRecorder(this);
-    try { await this.researchRecorder.onload(); }
+    let recorderReady = false;
+    try { await this.researchRecorder.onload(); recorderReady = true; }
     catch (error) { console.error('[School Research Recorder] Embedded startup failed; the coach stays available.', error); }
 
     // Compatibility bridge: the signed updater and assignment client use the same
@@ -1257,8 +1239,28 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.telemetry = this.researchRecorder.telemetry;
     this.updater = new PluginAutoUpdater.AutoUpdater(this);
     this.managedPluginClient = new AssignedPluginsClient.Client(this);
-    try { await this.updater.onload(); }
-    catch (error) { console.error('[Learning Coach Updater] Startup deferred safely.', error); }
+    try {
+      await this.updater.onload();
+      if (updateRecovery.reason === 'verified_pending_startup') {
+        if (!recorderReady || !this.updater.pluginDir || typeof this.telemetry?.getUpdateSafetySnapshot !== 'function') {
+          throw new Error('update_startup_health_check_failed');
+        }
+        await this.updater.persistState({ update_status: 'installed', pending_version: null,
+          last_error_code: null, installed_version: updateRecovery.version });
+        await PluginAutoUpdater.recoverInterruptedInstall(this);
+      } else if (updateRecovery.reason === 'rolled_back') {
+        await this.updater.persistState({ update_status: 'rolled_back', pending_version: null,
+          installed_version: updateRecovery.version });
+      }
+    } catch (error) {
+      if (updateRecovery.reason === 'verified_pending_startup') {
+        // Keep verified files and journal; do not automatically downgrade migrated data.
+        this.updater.onunload();
+        await this.updater.persistState({ update_status: 'installed_pending_restart',
+          pending_version: updateRecovery.version, last_error_code: 'update_startup_health_check_failed' }).catch(() => {});
+      }
+      console.error('[Learning Coach Updater] Startup deferred safely.', error);
+    }
 
     this.app.workspace.onLayoutReady(async () => {
       if (this.unloading) return;
@@ -1514,7 +1516,7 @@ if (recorder) {
           try {
             const result = await updater.checkForUpdates({ manual: true });
             if (result?.status === 'updated') new Notice(`نسخه ${result.version || ''} با موفقیت نصب شد.`);
-            else if (result?.status === 'installed_pending_restart') new Notice('فایل‌های نسخه جدید نصب شدند؛ Obsidian را راه‌اندازی مجدد کن.');
+            else if (result?.status === 'installed_pending_restart') new Notice('فایل‌های نسخه جدید نصب شدند؛ Obsidian را کاملاً ببند و دوباره باز کن.');
             else if (result?.status === 'up_to_date') new Notice('نسخه فعلی آخرین نسخه است.');
             else if (result?.status === 'outside_rollout') new Notice('این نصب هنوز در گروه انتشار این نسخه قرار ندارد.');
             else if (result?.status === 'deferred') new Notice(`به‌روزرسانی ایمن به تعویق افتاد: ${result.error || 'خطای نامشخص'}`);
