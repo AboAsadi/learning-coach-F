@@ -13,7 +13,7 @@ describe('Time-bounded synthetic desktop soak',()=>{
    if(p?.manifest?.version!=='6.4.2')throw Error('Wrong plugin');
    await app.vault.create('Soak-invariant.md','# Synthetic soak invariant\n');
   });
-  const start=performance.now();let batches=0,maxMs=0,last=null;
+  const start=performance.now();let batches=0,maxMs=0,last=null,checkpoint=false;
   do{
    const sample=await browser.executeObsidian(async({app},n)=>{
     const start=performance.now(),p=app.plugins.getPlugin('markdown-learning-coach-v5');
@@ -30,6 +30,10 @@ describe('Time-bounded synthetic desktop soak',()=>{
    },batches);
    batches++;maxMs=Math.max(maxMs,sample.durationMs);last=sample;
    appendFileSync(path.join(report,'samples.jsonl'),JSON.stringify({batch:batches,elapsedMs:Math.round(performance.now()-start),...sample})+'\n');
+   if(!checkpoint&&performance.now()-start>=1800*1000){
+    checkpoint=true;
+    writeFileSync(path.join(report,'checkpoint-30min.json'),JSON.stringify({passed:true,elapsedMs:Math.round(performance.now()-start),batches,scope:'30-minute checkpoint within continuous synthetic session'},null,2));
+   }
    await new Promise(resolve=>setTimeout(resolve,Math.min(5000,Math.max(0,seconds*1000-(performance.now()-start)))));
   }while(performance.now()-start<seconds*1000);
   const elapsedMs=Math.round(performance.now()-start);

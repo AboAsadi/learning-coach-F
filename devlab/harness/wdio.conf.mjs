@@ -5,6 +5,8 @@ const configPath=path.resolve(root,process.env.DEVLAB_CONFIG_FILE||'.devlab-runt
 const relative=path.relative(root,configPath);
 if(relative.startsWith('..'+path.sep)||relative==='..'||path.isAbsolute(relative))throw Error('Config outside disposable workspace');
 const settings=JSON.parse(readFileSync(configPath,'utf8'));
+const testTimeoutMs=settings.testTimeoutMs??90000;
+if(!Number.isInteger(testTimeoutMs)||testTimeoutMs<90000||testTimeoutMs>7320000)throw Error('Invalid bounded test timeout');
 const report=settings.report;
 mkdirSync(report,{recursive:true});
 let sequence=0;
@@ -18,7 +20,7 @@ export const config={
  cacheDir:path.join(root,'.obsidian-cache'),
  logLevel:'warn',outputDir:path.join(report,'logs'),
  waitforTimeout:15000,connectionRetryTimeout:120000,connectionRetryCount:1,
- mochaOpts:{ui:'bdd',timeout:90000},
+ mochaOpts:{ui:'bdd',timeout:testTimeoutMs},
  before:async()=>{
   timeline('session.ready');
   await browser.setWindowSize(1440,1000);

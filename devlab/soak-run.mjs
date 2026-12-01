@@ -13,7 +13,7 @@ for(const f of ['main.js','manifest.json','styles.css','telemetry-v4-worker.js']
 copyFileSync(path.join(root,'devlab/soak/soak.e2e.mjs'),path.join(specs,'soak.e2e.mjs'));
 writeFileSync(path.join(vault,'Welcome.md'),'# Synthetic soak fixture\n');
 const cfg=JSON.parse(readFileSync(path.join(root,'.devlab-runtime','config.json')));
-writeFileSync(path.join(dir,'config.json'),JSON.stringify({...cfg,plugin,vault,specs,report,id},null,2));
+writeFileSync(path.join(dir,'config.json'),JSON.stringify({...cfg,plugin,vault,specs,report,id,testTimeoutMs:Math.max(90000,(seconds+120)*1000)},null,2));
 const r=spawnSync('xvfb-run',['-a','-s','-screen 0 1440x1000x24','npm','run','test:e2e'],{cwd:harness,stdio:'inherit',timeout:(seconds+180)*1000,env:{...process.env,DEVLAB_CONFIG_FILE:'.devlab-soak/config.json',DEVLAB_SOAK_SECONDS:String(seconds),DEVLAB_SOAK_REPORT:report}});
 if(r.error||r.status!==0)throw Error('Soak session failed');
 const evidence=JSON.parse(readFileSync(path.join(report,'summary.json')));
