@@ -1,0 +1,30 @@
+{
+  "source": "helliprojects/obsidian-devlab",
+  "commit": "5515538beb0e7acbe224ed3080102baca44b665d",
+  "files": {
+    "package.json": "6bf3df95bcaf3fb0a6acd8216c34446134e39dee",
+    "wdio.conf.mjs": "788bfec8fa97dd3f9b15fe813d11f6118f261a6d",
+    "scripts/prepare.mjs": "ddd26294968176865296ef19c7d05c5235f86c54",
+    "scripts/offline-run.sh": "b018d7680b81c2fdeba9f2473967196b2b0bcba1",
+    "scripts/inventory.mjs": "6821353503fd519882838c9e90fdfb2f996035aa",
+    "scripts/compare-inventory.mjs": "2d9ab0fec83cb3f16e744965ba81897914bb556f",
+    "tests/compare-inventory.test.mjs": "654373026267b9c0e494066b2681029833a147d8",
+    "fixtures/smoke-plugin/manifest.json": "052e626d9565727c3c4e404fca51c29e04075cdc",
+    "fixtures/smoke-plugin/main.js": "bdf02e0a2ac65422ee87c3549081f385b553f6c5",
+    "fixtures/vault/Welcome.md": "3569610bf733b56a7561abfa3abd094d3fb0f4ce",
+    "fixtures/specs/smoke.e2e.mjs": "f80aac64fa1367bffef61939d6c6c0ddb5f66cd2",
+    "scripts/inspect-sqlite.py": "002d039e547fc791c0a46491f38b10d65d394a19",
+    "tests/test_inspect_sqlite.py": "aad4bbf37fd669687895931855657d18c0f1b58b",
+    "scripts/mock-loopback.mjs": "5951aeb45aafe6577f1a1237d06ba84035437eed",
+    "tests/mock-loopback.test.mjs": "586398a527f69ad3192f084a95c651e8ffa20e72",
+    "scripts/report.mjs": "a93f7436d26a95fb28086905b06a812a000fa368",
+    "scripts/compare-runs.mjs": "714ec36b5bbde35c6fe2055fd7ad248feaa541eb",
+    "tests/compare-runs.test.mjs": "9e0a7e5aa51931d05d11664b13286cdacdde962f",
+    "tests/report.test.mjs": "e59c83803f9f846af7f3d80a239678fb0df27c33",
+    "scripts/crash-run.sh": "4d9ef0fd27d52aa51cb1f6be8a8cf7ffadf621d0",
+    "scripts/crash-supervisor.mjs": "4af1ca8634300f4efddee75e0f2090d98e82be73",
+    "scripts/manual-observer.mjs": "e0d229e43e0bbafd76aa0e819ee18a6d8e7197ca",
+    "tests/manual-observer.test.mjs": "cd98732a5d8634275ea1297ca71f953b389ce1f1",
+    "scripts/warm-reference.sh": "ffa20a28751e553a02826d45df480ef72fdd109b"
+  }
+}

@@ -1,0 +1,173 @@
+name: Private DevLab diagnostics (independent)
+on:
+  workflow_dispatch:
+    inputs:
+      soak_seconds:
+        description: 'Synthetic desktop soak duration (20s, 30min, 2h)'
+        type: choice
+        options: ['20', '1800', '7200']
+        default: '20'
+      historical_622:
+        description: 'Run only if verified source envelope and four files are present in private checkout'
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'devlab/**'
+      - '.github/workflows/devlab-diagnostics.yml'
+      - 'package.json'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
+      - name: Materialize reviewed generic harness from private caller
+        run: |
+          test ! -e .devlab-harness
+          cp -a devlab/harness .devlab-harness
+          node devlab/verify-harness.mjs .devlab-harness
+      - working-directory: .devlab-harness
+        run: npm install --no-audit --no-fund
+      - name: Test metadata comparator and SQLite inspector
+        run: |
+          node --test .devlab-harness/tests/compare-inventory.test.mjs .devlab-harness/tests/compare-runs.test.mjs .devlab-harness/tests/report.test.mjs .devlab-harness/tests/manual-observer.test.mjs
+          python -m unittest discover -s .devlab-harness/tests -p 'test_*.py'
+      - name: Test loopback mock inside isolated network namespace
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node --test .devlab-harness/tests/mock-loopback.test.mjs
+      - name: Warm cache using only the public reference plugin
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: .devlab-harness/fixtures/smoke-plugin
+          DEVLAB_VAULT_PATH: .devlab-harness/fixtures/vault
+          DEVLAB_SPECS_PATH: .devlab-harness/fixtures/specs
+          DEVLAB_OBSIDIAN_VERSION: latest
+        run: |
+          bash .devlab-harness/scripts/warm-reference.sh
+      - name: Record warm versions and clear warm diagnostics
+        id: versions
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(".devlab-reports/warm-versions.json"));for(const [k,v] of [["app",r.appVersion],["installer",r.installerVersion]]){if(!/^\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?$/.test(v))throw Error("Invalid resolved version");fs.appendFileSync(process.env.GITHUB_OUTPUT,k+"="+v+"\n");}'
+          rm -rf .devlab-reports
+      - name: Build and test caller offline (no dependency installation here)
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh npm run devlab:prepare
+      - name: Snapshot protocol and metadata-only local network evidence
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/protocol-snapshot.mjs
+      - name: Prepare manual synthetic bundle for offline disposable VM
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/manual-bundle.mjs
+      - name: Explicit consent startup audit (independent finding, not release gate)
+        id: consent_audit
+        continue-on-error: true
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/consent-audit.mjs
+      - name: Prepare disposable private test vault
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: plugin/markdown-learning-coach-6.4.1
+          DEVLAB_VAULT_PATH: devlab/test-vault
+          DEVLAB_SPECS_PATH: devlab/e2e
+          DEVLAB_EXTRAS: '["telemetry-v4-worker.js"]'
+          DEVLAB_OBSIDIAN_VERSION: ${{ steps.versions.outputs.app }}
+          DEVLAB_INSTALLER_VERSION: ${{ steps.versions.outputs.installer }}
+        run: |
+          node .devlab-harness/scripts/prepare.mjs
+          node .devlab-harness/scripts/inventory.mjs .devlab-runtime/vault .devlab-reports/vault-before.json
+      - name: Run caller inside isolated network namespace
+        id: desktop_run
+        working-directory: .devlab-harness
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash scripts/offline-run.sh xvfb-run -a -s "-screen 0 1440x1000x24" npm run test:e2e
+      - name: Inspect disposable vault after test
+        if: always()
+        run: |
+          if [ -d .devlab-runtime/vault ] && [ -d .devlab-reports ]; then
+            node .devlab-harness/scripts/inventory.mjs .devlab-runtime/vault .devlab-reports/vault-after.json
+            if [ -f .devlab-reports/vault-before.json ]; then node .devlab-harness/scripts/compare-inventory.mjs .devlab-reports/vault-before.json .devlab-reports/vault-after.json .devlab-reports/vault-diff.json; fi
+          fi
+      - name: Inspect SQLite only after successful desktop run
+        if: steps.desktop_run.outcome == 'success'
+        run: python .devlab-harness/scripts/inspect-sqlite.py .devlab-runtime/vault .devlab-reports/sqlite-inspection.json
+      - name: Historical 6.4.1 to 6.4.2 manual upgrade in two isolated sessions
+        if: steps.desktop_run.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/historical-run.mjs
+      - name: Optional signed-artifact historical 6.2.2 manual upgrade
+        if: github.event_name == 'workflow_dispatch' && inputs.historical_622 && steps.desktop_run.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/historical-run.mjs 6.2.2
+      - name: Prepare disposable crash fixture
+        id: crash_prepare
+        if: always() && steps.desktop_run.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/crash-prepare.mjs
+      - name: Deliberately interrupt isolated PID namespace
+        id: crash_interrupt
+        if: always() && steps.crash_prepare.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/crash-run.sh
+      - name: Recover in a new isolated desktop session
+        if: always() && steps.crash_interrupt.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/crash-recover.mjs
+      - name: Time-bounded synthetic desktop soak (short smoke on PR)
+        if: always() && steps.desktop_run.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          SOAK_SECONDS: ${{ inputs.soak_seconds || '20' }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/soak-run.mjs "$SOAK_SECONDS"
+      - name: Build offline HTML report
+        if: always()
+        run: |
+          if [ -d .devlab-reports ]; then node .devlab-harness/scripts/report.mjs .devlab-reports; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-devlab-${{ github.run_attempt }}
+          path: .devlab-reports/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devlab-manual-synthetic-${{ github.run_attempt }}
+          path: .devlab-manual-bundle/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Summarize consent audit without hiding failures
+        if: always()
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const p=".devlab-reports/consent-audit.json";let s="## Consent startup audit (synthetic)\n\n";if(!fs.existsSync(p)){s+="Not executed; no consent conclusion.\n";}else{const r=JSON.parse(fs.readFileSync(p));for(const x of r.results)s+="- "+x.status+": "+x.title+" — "+(x.actions.join(", ")||"no dispatch observed")+"\n";}s+="\nIndependent diagnostic only; not a configured release gate.\n";fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,s);'
+      - name: Mark diagnostic run failed if explicit consent audit failed
+        if: always() && steps.consent_audit.outcome == 'failure'
+        run: |
+          echo 'Consent startup audit failed; all available diagnostic artifacts were retained.'
+          exit 1

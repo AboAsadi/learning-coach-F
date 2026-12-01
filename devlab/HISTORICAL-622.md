@@ -1,0 +1,10 @@
+# Historical 6.2.2 offline artifact intake
+The Git history reviewed begins with the exact 6.4.1 import. The 6.2.2 package is not in that reviewed history. Do not fetch it from the real update endpoint as part of a diagnostic session.
+ 
+An authorized operator may supply an existing, separately obtained copy of the signed channel envelope (named channel-envelope.json) and the four release files main.js, manifest.json, styles.css, telemetry-v4-worker.js in a new private input folder. No production signing key, tokens, user profiles, Vaults or participant data.
+ 
+```bash
+node devlab/verify-historical-622.mjs INPUT_FOLDER NEW_OUTPUT_FOLDER
+```
+ 
+This verifier uses the pinned trusted public key, checks signature over exact payload bytes, checks 6.2.2 identity and all four SHA-256 values before producing a fresh directory. It does not retrieve or publish anything and is not the Auto Updater. Use the resulting artifact only in the disconnected disposable lab. The historical-run workflow currently automates 6.4.1 -> 6.4.2, not 6.2.2 -> 6.4.2; adding a 6.2.2 scenario requires the actual verified package and checking its command/state schema. Never run either historic version with real data or a production network. The intake script has not yet been exercised against the genuine 6.2.2 envelope.

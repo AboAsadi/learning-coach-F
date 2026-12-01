@@ -1,0 +1,41 @@
+name: Private DevLab core and consent (independent)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'devlab/**'
+      - 'plugin/**'
+      - '.github/workflows/devlab-core.yml'
+permissions:
+  contents: read
+jobs:
+  offline-core:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y iproute2 util-linux
+      - run: node devlab/verify-harness.mjs devlab/harness
+      - name: Core regressions and synthetic updater
+        id: core
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash devlab/harness/scripts/offline-run.sh node devlab/prepare.mjs
+      - name: Consent startup diagnostic (synthetic)
+        if: always() && steps.core.outcome == 'success'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash devlab/harness/scripts/offline-run.sh node devlab/consent-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devlab-core-diagnostics
+          path: .devlab-reports/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
