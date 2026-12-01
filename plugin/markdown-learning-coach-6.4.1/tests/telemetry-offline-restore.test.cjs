@@ -68,6 +68,24 @@ test('compacted review verifies exact indexed pack and bundle, rejects modified 
  fs.rmSync(path.join(dir,'chunks'),{recursive:true});fs.unlinkSync(path.join(source,'forensic-raw-'+session+'.jsonl'));
  const result=R.extract(source,session,vault,{compactedReview:true});
  assert.equal(result.kind,'compacted-archive-integrity-only-not-downgrade-authorization');assert.equal(result.artifacts.pack.members[0].sha256,c.sha256);
+ const C=require('../tools/build-legacy-telemetry-copy.cjs'),out=path.join(root,'compacted-candidate');
+ assert.throws(()=>C.build(source,vault,out),/compacted_session_requires_separate_archive_review/);
+ assert.equal(fs.existsSync(out),false);
+ const built=C.build(source,vault,out,{includeCompacted:true});
+ assert.equal(built.compactedSessions,1);assert.equal(built.verifiedJournalDigests,0);
+ const rel=path.relative(source,dir),legacy=path.join(out,'legacy-logRoot',rel),snapshot=path.join(out,'source-snapshot',rel);
+ assert.deepEqual(JSON.parse(fs.readFileSync(path.join(legacy,'state.json'))),state);
+ assert.equal(fs.existsSync(path.join(legacy,'state.sqlite3')),false);
+ for(const name of ['forensic-archive.pkm4pack','final-bundle.pkm4.gz','local-storage.json']){
+  assert.deepEqual(fs.readFileSync(path.join(legacy,name)),fs.readFileSync(path.join(dir,name)));
+  assert.deepEqual(fs.readFileSync(path.join(snapshot,name)),fs.readFileSync(path.join(dir,name)));
+ }
+ assert.deepEqual(fs.readFileSync(path.join(snapshot,'state.sqlite3')),fs.readFileSync(path.join(dir,'state.sqlite3')));
+ const info=JSON.parse(fs.readFileSync(path.join(out,'review.json')));
+ assert.equal(info.sessions[0].mode,'compacted-archive-byte-preserved');
+ assert.equal(info.sessions[0].verifiedJournalDigests,null);
+ assert.equal(fs.existsSync(path.join(out,'legacy-logRoot','forensic-raw-'+session+'.jsonl')),false);
+
  fs.writeFileSync(path.join(dir,'forensic-archive.pkm4pack'),Buffer.concat([pack,Buffer.from('bad')]));
  assert.throws(()=>R.extract(source,session,vault,{compactedReview:true}),/pack_checksum_mismatch/);
  fs.writeFileSync(path.join(dir,'forensic-archive.pkm4pack'),pack);

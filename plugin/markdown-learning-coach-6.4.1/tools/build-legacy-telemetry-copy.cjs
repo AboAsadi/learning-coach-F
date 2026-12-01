@@ -36,7 +36,7 @@ function copyInventory(src,dst,entries,changes=new Map()){
   writeNew(p,changes.get(e.path)??bytes);
  }
 }
-function build(source,vault,output){
+function build(source,vault,output,{includeCompacted=false}={}){
  source=path.resolve(source);output=path.resolve(output);directory(source);directory(path.dirname(output));
  check(!inside(source,output)&&!inside(output,source)&&!exists(output),'output_must_be_new_and_outside_source');
  const original=inventory(source),transport=path.join(source,'.transport-v4');directory(transport);
@@ -46,12 +46,18 @@ function build(source,vault,output){
  for(const id of sessions){
   check(/^[A-Za-z0-9._-]{1,200}$/.test(id)&&id!=='.'&&id!=='..','invalid_session');
   const dir=path.join(transport,id);directory(dir);
-  const review=extract(source,id,vault,{verifyPayload:true});
-  // Refuses compacted and unmigrated sessions, open intents, raw WAL and sidecars.
+  let review;
+  try{review=extract(source,id,vault,{verifyPayload:true});}
+  catch(e){
+   if(!includeCompacted||e.message!=='compacted_session_requires_separate_archive_review')throw e;
+   review=extract(source,id,vault,{compactedReview:true});
+  }
+  // For compacted sessions keep the verified original pack, bundle and metadata.
+  // Never synthesize canonical JSONL or change ACKs from lossy codec output.
   const rel=path.relative(source,dir),marker=path.join(rel,'state.json'),db=path.join(rel,'state.sqlite3');
   check(original.some(e=>e.path===marker&&e.kind==='file')&&original.some(e=>e.path===db&&e.sha256===review.databaseSha256),'source_inventory_mismatch');
   changes.set(marker,Buffer.from(JSON.stringify(review.legacyState)+'\n'));changes.set(db,null);
-  reports.push({session:id,revision:review.revision,verifiedJournalDigests:review.verifiedJournalDigests,stateSha256:sha(changes.get(marker)),originalDatabaseSha256:review.databaseSha256});
+  reports.push({session:id,revision:review.revision,mode:review.legacyState.local_storage?.compacted===true?'compacted-archive-byte-preserved':'exact-indexed-journals',verifiedJournalDigests:review.verifiedJournalDigests,stateSha256:sha(changes.get(marker)),originalDatabaseSha256:review.databaseSha256,artifacts:review.artifacts});
  }
  // Refuse unknown SQLite stores/markers anywhere in the candidate rather than
  // accidentally opening them with a legacy runtime. Frozen backups stay in snapshot.
@@ -67,14 +73,14 @@ function build(source,vault,output){
   const expected=original.filter(e=>changes.get(e.path)!==null).map(e=>changes.has(e.path)?{...e,bytes:changes.get(e.path).length,sha256:sha(changes.get(e.path))}:e);
   assert.deepEqual(inventory(legacy),expected,'legacy_inventory_verification_failed');
   assert.deepEqual(inventory(source),original,'source_changed_during_build');
-  const report={kind:'synthetic-legacy-candidate-not-downgrade-authorization',sourceInventorySha256:sha(JSON.stringify(original)),legacyInventorySha256:sha(JSON.stringify(expected)),sessions:reports,limitations:['Only frozen, migrated, noncompacted Telemetry sessions accepted.','No actual 6.2.2 runtime or remote receipt reconciliation tested.','Recovery and Snapshot stores are outside this tool.','Do not install or upload this output.']};
+  const report={kind:'synthetic-legacy-candidate-not-downgrade-authorization',sourceInventorySha256:sha(JSON.stringify(original)),legacyInventorySha256:sha(JSON.stringify(expected)),sessions:reports,limitations:['Only frozen, migrated Telemetry sessions accepted. Compacted sessions require explicit opt-in and exact indexed pack validation.','Compacted archive bytes are retained; canonical JSONL and original journal digests cannot be reconstructed or claimed equivalent.','No actual 6.2.2 runtime or remote receipt reconciliation tested.','Recovery and Snapshot stores are outside this tool.','Do not install or upload this output.']};
   writeNew(path.join(output,'review.json'),JSON.stringify(report,null,2)+'\n');
   writeNew(path.join(output,'COMPLETE'),sha(fs.readFileSync(path.join(output,'review.json')))+'\n');
-  return {ok:true,kind:report.kind,sessions:reports.length,verifiedJournalDigests:reports.reduce((n,r)=>n+r.verifiedJournalDigests,0),sourceUnchanged:true};
+  return {ok:true,kind:report.kind,sessions:reports.length,verifiedJournalDigests:reports.reduce((n,r)=>n+(r.verifiedJournalDigests??0),0),compactedSessions:reports.filter(r=>r.mode==='compacted-archive-byte-preserved').length,sourceUnchanged:true};
  }catch(e){fs.rmSync(output,{recursive:true,force:true});throw e;}
 }
 if(require.main===module){
- try{check(process.argv.length===6&&process.argv[2]==='--synthetic-copy','usage');console.log(JSON.stringify(build(...process.argv.slice(3))));}
+ try{check(process.argv.length===6&&['--synthetic-copy','--synthetic-copy-with-compacted'].includes(process.argv[2]),'usage');console.log(JSON.stringify(build(...process.argv.slice(3),{includeCompacted:process.argv[2]==='--synthetic-copy-with-compacted'})));}
  catch(e){console.error('Synthetic legacy candidate refused; inspect the local copy.');process.exitCode=1;}
 }
 module.exports={build};
