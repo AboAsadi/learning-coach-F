@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        experiment: ${{ fromJSON(github.event.action == 'synchronize' && '["historical-622"]' || '["historical-622","soak-2h"]') }}
+        experiment: [historical-622, soak-2h]
     runs-on: ubuntu-22.04
     timeout-minutes: 150
     steps:
