@@ -87,3 +87,22 @@ test('exact journal verification detects changed payload with identical sequence
  assert.equal(R.extract(source,session,vault).verifiedJournalDigests,null);
  assert.throws(()=>R.extract(source,session,vault,{verifyPayload:true}),/journal_payload_digest_mismatch/);
 }));
+
+test('legacy-format sandbox retains exact source and current ACK while refusing payload mismatch',opts,()=>fixture(async({root,source,file,state})=>{
+ const C=require('../tools/build-legacy-telemetry-copy.cjs'),out=path.join(root,'candidate');
+ const before=fs.readFileSync(T.dbFile(file)),marker=fs.readFileSync(file);
+ const result=C.build(source,vault,out);
+ assert.equal(result.sessions,1);assert.equal(result.verifiedJournalDigests,1);
+ assert.equal(result.sourceUnchanged,true);
+ const rel=path.relative(source,file),legacyFile=path.join(out,'legacy-logRoot',rel),snapshotFile=path.join(out,'source-snapshot',rel);
+ assert.deepEqual(JSON.parse(fs.readFileSync(legacyFile)),state);
+ assert.equal(fs.existsSync(T.dbFile(legacyFile)),false);
+ assert.deepEqual(fs.readFileSync(T.dbFile(snapshotFile)),before);
+ assert.deepEqual(fs.readFileSync(snapshotFile),marker);
+ assert.deepEqual(fs.readFileSync(T.dbFile(file)),before);
+ assert.deepEqual(fs.readFileSync(file),marker);
+ assert.ok(fs.existsSync(path.join(out,'COMPLETE')));
+ assert.throws(()=>C.build(source,vault,out),/output_must_be_new/);
+ fs.writeFileSync(path.join(source,'forensic-raw-'+session+'.jsonl'),'{"q":1,"sq":1,"x":"tampered"}\n');
+ const bad=path.join(root,'bad');assert.throws(()=>C.build(source,vault,bad),/journal_payload_digest_mismatch/);assert.equal(fs.existsSync(bad),false);
+}));
