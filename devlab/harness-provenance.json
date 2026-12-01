@@ -1,6 +1,6 @@
 {
   "source": "helliprojects/obsidian-devlab",
-  "commit": "4f75940633d96b5fb5543b672016b971db7d10fb",
+  "commit": "03346db10c6d7292181a334b03022cdb45fc4622",
   "files": {
     "package.json": "6bf3df95bcaf3fb0a6acd8216c34446134e39dee",
     "wdio.conf.mjs": "ea61c520a6b613bcc54c562357a26510f822ae59",
@@ -25,6 +25,8 @@
     "scripts/crash-supervisor.mjs": "4af1ca8634300f4efddee75e0f2090d98e82be73",
     "scripts/manual-observer.mjs": "e0d229e43e0bbafd76aa0e819ee18a6d8e7197ca",
     "tests/manual-observer.test.mjs": "cd98732a5d8634275ea1297ca71f953b389ce1f1",
-    "scripts/warm-reference.sh": "ffa20a28751e553a02826d45df480ef72fdd109b"
+    "scripts/warm-reference.sh": "ffa20a28751e553a02826d45df480ef72fdd109b",
+    "scripts/manual-dashboard.mjs": "1fd6e9cb637e61d7ef6a3a833d81448bf16bf71f",
+    "tests/manual-dashboard.test.mjs": "3aa37327b282ae4d19d04630b3e3306af4f405e2"
   }
 }
