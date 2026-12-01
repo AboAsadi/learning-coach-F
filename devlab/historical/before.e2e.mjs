@@ -9,7 +9,10 @@ describe('Historical synthetic session',()=>{
    const id='markdown-learning-coach-v5',p=app.plugins.getPlugin(id);
    if(p?.manifest?.version!==version)throw Error('Wrong historical version');
    await app.vault.create('Historical-invariant.md','# Historical synthetic invariant\n');
-   await p.startCourse('markdown');if(p.controller?.state?.active!==true)throw Error('Course failed to start');
+   if(typeof p.startCourse==='function')await p.startCourse('markdown');
+   else if(typeof p.start==='function')await p.start();
+   else throw Error('Historical course start API unavailable');
+   if(p.controller?.state?.active!==true)throw Error('Course failed to start');
    await p.stop(true);
    const d=JSON.parse(await app.vault.adapter.read(app.vault.configDir+'/plugins/'+id+'/data.json'));
    const s=d.courses?.markdown??d.tutorial;

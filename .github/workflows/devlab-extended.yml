@@ -1,0 +1,100 @@
+name: Private DevLab extended experiments (independent)
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, reopened]
+    paths:
+      - '.github/workflows/devlab-extended.yml'
+      - 'devlab/acquire-historical-622.mjs'
+permissions:
+  contents: read
+jobs:
+  experiment:
+    strategy:
+      fail-fast: false
+      matrix:
+        experiment: [historical-622, soak-2h]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
+      - name: Materialize reviewed generic harness from private caller
+        run: |
+          test ! -e .devlab-harness
+          cp -a devlab/harness .devlab-harness
+          node devlab/verify-harness.mjs .devlab-harness
+      - working-directory: .devlab-harness
+        run: npm install --no-audit --no-fund
+      - name: Test metadata comparator and SQLite inspector
+        run: |
+          node --test .devlab-harness/tests/compare-inventory.test.mjs .devlab-harness/tests/compare-runs.test.mjs .devlab-harness/tests/report.test.mjs .devlab-harness/tests/manual-observer.test.mjs
+          python -m unittest discover -s .devlab-harness/tests -p 'test_*.py'
+      - name: Test loopback mock inside isolated network namespace
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node --test .devlab-harness/tests/mock-loopback.test.mjs
+      - name: Read-only acquire exact historical release artifacts
+        if: matrix.experiment == 'historical-622'
+        run: node devlab/acquire-historical-622.mjs
+      - name: Warm cache using only the public reference plugin
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: .devlab-harness/fixtures/smoke-plugin
+          DEVLAB_VAULT_PATH: .devlab-harness/fixtures/vault
+          DEVLAB_SPECS_PATH: .devlab-harness/fixtures/specs
+          DEVLAB_OBSIDIAN_VERSION: latest
+        run: |
+          bash .devlab-harness/scripts/warm-reference.sh
+      - name: Record warm versions and clear warm diagnostics
+        id: versions
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(".devlab-reports/warm-versions.json"));for(const [k,v] of [["app",r.appVersion],["installer",r.installerVersion]]){if(!/^\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?$/.test(v))throw Error("Invalid resolved version");fs.appendFileSync(process.env.GITHUB_OUTPUT,k+"="+v+"\n");}'
+          rm -rf .devlab-reports
+      - name: Build and test caller offline (no dependency installation here)
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh npm run devlab:prepare
+      - name: Prepare disposable private test vault
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: plugin/markdown-learning-coach-6.4.1
+          DEVLAB_VAULT_PATH: devlab/test-vault
+          DEVLAB_SPECS_PATH: devlab/e2e
+          DEVLAB_EXTRAS: '["telemetry-v4-worker.js"]'
+          DEVLAB_OBSIDIAN_VERSION: ${{ steps.versions.outputs.app }}
+          DEVLAB_INSTALLER_VERSION: ${{ steps.versions.outputs.installer }}
+        run: |
+          node .devlab-harness/scripts/prepare.mjs
+          node .devlab-harness/scripts/inventory.mjs .devlab-runtime/vault .devlab-reports/vault-before.json
+      - name: Historical 6.2.2 manual upgrade in two isolated sessions
+        if: matrix.experiment == 'historical-622'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/historical-run.mjs 6.2.2
+      - name: Two-hour isolated synthetic desktop soak
+        if: matrix.experiment == 'soak-2h'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/soak-run.mjs 7200
+      - name: Render offline experiment report
+        if: always()
+        run: |
+          if [ -d .devlab-reports ]; then node .devlab-harness/scripts/report.mjs .devlab-reports; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devlab-extended-${{ matrix.experiment }}
+          path: .devlab-reports/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
