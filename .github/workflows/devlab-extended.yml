@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        experiment: [historical-622, soak-2h]
+        experiment: ${{ fromJSON(github.event.action == 'synchronize' && '["historical-note-only"]' || '["historical-622","historical-note-only","soak-2h"]') }}
     runs-on: ubuntu-22.04
     timeout-minutes: 150
     steps:
@@ -46,7 +46,7 @@ jobs:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash .devlab-harness/scripts/offline-run.sh node --test .devlab-harness/tests/mock-loopback.test.mjs
       - name: Read-only acquire exact historical release artifacts
-        if: matrix.experiment == 'historical-622'
+        if: startsWith(matrix.experiment, 'historical-')
         run: node devlab/acquire-historical-622.mjs
       - name: Warm cache using only the public reference plugin
         env:
@@ -83,6 +83,11 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash .devlab-harness/scripts/offline-run.sh node devlab/historical-run.mjs 6.2.2
+      - name: Historical 6.2.2 note-only manual upgrade (separate coverage)
+        if: matrix.experiment == 'historical-note-only'
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node devlab/historical-run.mjs 6.2.2 note-only
       - name: Two-hour isolated synthetic desktop soak
         if: matrix.experiment == 'soak-2h'
         env:
