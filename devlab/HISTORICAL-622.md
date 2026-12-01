@@ -11,3 +11,5 @@ This verifier uses the pinned trusted public key, checks signature over exact pa
 
 ## Extended experiment
 A separate workflow can acquire the exact public signed stable 6.2.2 envelope and four artifacts in a read-only bounded acquisition step before any private plugin launch. It stops on mismatched version, invalid signature or hash; no redirects, upload, enrollment or publication. The historical build executes only in the isolated Linux lab. If stable changes, supply a saved signed package. No complete database migration or production auto-update result is implied. A separate two-hour synthetic soak records a 30-minute checkpoint. No release or consent architecture changes.
+
+First extended run 46601166486: exact 6.2.2 Ed25519 and four SHA-256 files verified; the first real historical session failed with File already exists. The revised test separates identity, fixture creation, course start/stop and persisted-state verification into explicit steps. A pre-existing fixture is accepted only with the exact synthetic bytes; no invariant or version check is removed. Historical retry on PR synchronization does not launch a second two-hour soak.

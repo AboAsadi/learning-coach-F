@@ -45,7 +45,7 @@ const run=(stage,plugin)=>{
  for(const name of Object.keys(expected))copyFileSync(path.join(plugin,name),path.join(dest,name));
  const cfg=path.join(dir,stage+'.json');
  writeFileSync(cfg,JSON.stringify({...base,plugin,vault,specs,report,id},null,2));
- const r=spawnSync('xvfb-run',['-a','-s','-screen 0 1440x1000x24','npm','run','test:e2e'],{cwd:harness,stdio:'inherit',timeout:150000,env:{...process.env,DEVLAB_CONFIG_FILE:path.relative(root,cfg),DEVLAB_HISTORICAL_REPORT:reports,DEVLAB_HISTORICAL_VERSION:mode}});
+ const r=spawnSync('xvfb-run',['-a','-s','-screen 0 1440x1000x24','npm','run','test:e2e'],{cwd:harness,stdio:'inherit',timeout:180000,env:{...process.env,DEVLAB_CONFIG_FILE:path.relative(root,cfg),DEVLAB_HISTORICAL_REPORT:reports,DEVLAB_HISTORICAL_VERSION:mode}});
  if(r.error||r.status!==0)throw Error(stage+' desktop session failed');
 };
 run('before',old);
