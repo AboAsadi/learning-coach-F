@@ -700,12 +700,21 @@ const PluginAutoUpdater = (() => {
       // A stale Obsidian manifest cache is not proof of corrupted installed bytes.
       // Refuse to run a mismatched runtime; retain both verified files and journal.
       if (host.manifest?.version !== journal.to_version) throw new Error('update_full_restart_required');
-      if (!finalize) return { recovered: true, reason: 'verified_pending_startup', version: diskVersion };
+      if (!finalize) {
+        // Persist this before the new runtime starts any SQLite/data migration.
+        // Subsequent failures must not silently downgrade executable files alone.
+        if (journal.startup_attempted !== true) {
+          journal.startup_attempted = true;
+          await atomicWriteJson(journalPath, journal);
+        }
+        return { recovered: true, reason: 'verified_pending_startup', version: diskVersion };
+      }
       await fsp.unlink(journalPath);
       await cleanupStage(pluginDir, journal.release_id);
       await pruneBackups(pluginDir);
       return { recovered: true, reason: 'committed', version: diskVersion };
     }
+    if (journal.startup_attempted === true) throw new Error('update_recovery_requires_manual_restore');
     await restoreFromBackup(pluginDir, journal);
     await fsp.unlink(journalPath).catch(() => {});
     await cleanupStage(pluginDir, journal.release_id);
@@ -1508,7 +1517,7 @@ if (recorder) {
       .setDesc('نسخه‌ها با امضای Ed25519 و SHA-256 بررسی می‌شوند. ثبت پژوهشی پیش از نصب به‌صورت امن متوقف و پس از آن بازیابی می‌شود.')
       .addButton(button => {
         button.setButtonText('بررسی و به‌روزرسانی');
-        button.setDisabled(!updater);
+        button.setDisabled(!updater || updaterState.update_status === 'installed_pending_restart');
         button.onClick(async () => {
           if (!updater) { new Notice('به‌روزرسان در این محیط در دسترس نیست.'); return; }
           button.setDisabled(true);

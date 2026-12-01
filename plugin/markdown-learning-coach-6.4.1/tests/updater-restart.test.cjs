@@ -46,3 +46,13 @@ test('unfinished journal prevents another installation and check from overwritin
  assert.equal((await second.checkForUpdates({manual:true})).status,'installed_pending_restart');
  await x.check(x.next);assert.ok(fs.existsSync(x.journal));
 });
+
+test('after verified startup begins, later tampering cannot silently restore old code over migrated state',async t=>{
+ const x=await fixture(t);await x.updater.applyRelease(x.release,x.stage,{manual:true});
+ assert.equal((await x.recover('6.4.4',{finalize:false})).reason,'verified_pending_startup');
+ assert.equal(JSON.parse(await fsp.readFile(x.journal)).startup_attempted,true);
+ await fsp.writeFile(path.join(x.dir,'main.js'),'tampered after startup');
+ await assert.rejects(()=>x.recover('6.4.4'),/update_recovery_requires_manual_restore/);
+ assert.equal(JSON.parse(await fsp.readFile(path.join(x.dir,'manifest.json'))).version,'6.4.4');
+ assert.ok(fs.existsSync(x.journal));
+});

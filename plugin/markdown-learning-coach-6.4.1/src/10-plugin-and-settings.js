@@ -317,7 +317,7 @@ if (recorder) {
       .setDesc('نسخه‌ها با امضای Ed25519 و SHA-256 بررسی می‌شوند. ثبت پژوهشی پیش از نصب به‌صورت امن متوقف و پس از آن بازیابی می‌شود.')
       .addButton(button => {
         button.setButtonText('بررسی و به‌روزرسانی');
-        button.setDisabled(!updater);
+        button.setDisabled(!updater || updaterState.update_status === 'installed_pending_restart');
         button.onClick(async () => {
           if (!updater) { new Notice('به‌روزرسان در این محیط در دسترس نیست.'); return; }
           button.setDisabled(true);
