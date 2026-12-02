@@ -49,8 +49,9 @@ jobs:
       - run: |
           cp -a devlab/harness .devlab-harness
           node devlab/verify-harness.mjs .devlab-harness
+          cp devlab/data-checks/harness-package-lock.json .devlab-harness/package-lock.json
       - working-directory: .devlab-harness
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Warm the desktop cache using the public reference plugin
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
@@ -58,6 +59,7 @@ jobs:
           DEVLAB_VAULT_PATH: .devlab-harness/fixtures/vault
           DEVLAB_SPECS_PATH: .devlab-harness/fixtures/specs
           DEVLAB_OBSIDIAN_VERSION: 1.15.1
+          DEVLAB_INSTALLER_VERSION: 1.15.1
         run: bash .devlab-harness/scripts/warm-reference.sh
       - name: Pin resolved desktop versions for the offline run
         id: versions
