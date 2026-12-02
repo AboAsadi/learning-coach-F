@@ -42,7 +42,9 @@ describe('Visual regression for the real Learning Coach course-library dialog', 
       platform: process.platform, arch: process.arch };
     assert.equal(identity.app, '1.15.1');
     for (const { id, theme, width, height } of cases) {
-      await browser.setWindowSize(width, height);
+      await browser.sendCommandAndGetResult('Emulation.setDeviceMetricsOverride', {
+        width, height, deviceScaleFactor: 1, mobile: false
+      });
       await browser.execute(value => {
         document.body.classList.toggle('theme-dark', value === 'dark');
         document.body.classList.toggle('theme-light', value === 'light');
@@ -57,7 +59,7 @@ describe('Visual regression for the real Learning Coach course-library dialog', 
       await browser.waitUntil(async () => Boolean(await observe()), { timeout: 10000 });
       await browser.executeAsync(done => document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(done))));
       const state = await observe();
-      assert.equal(state.viewport.dpr, 1);
+      assert.deepEqual(state.viewport, { width, height, dpr: 1 });
       assert.equal(state.theme, theme);
       assert.equal(state.direction, 'rtl');
       assert.equal(state.persian && state.descriptionVisible && state.zOrder, true);
