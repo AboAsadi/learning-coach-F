@@ -95,6 +95,7 @@ jobs:
             .devlab-snapshot-fixture/manifest.json
             .devlab-reports/snapshot-restore.json
             .devlab-reports/core-recovery-restore.json
+            .devlab-reports/scenario-trace.jsonl
             .devlab-reports/junit-*.xml
             .devlab-reports/runtime.json
             .devlab-reports/*-runtime-probe.json

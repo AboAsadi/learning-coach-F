@@ -6,6 +6,7 @@ import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { evidenceFor, makeFixture, sha256 } from './fixture.mjs';
 import { restoreSnapshot } from './restore.mjs';
+import { generateVaultScenario, transition } from './scenario-engine.mjs';
 
 function archive(files) {
   const schema = 'learning-coach-local-snapshot-v2';
@@ -47,4 +48,21 @@ test('rejects repeated, unknown, missing and corrupt data before creating a rest
     await assert.rejects(restoreSnapshot(artifact, destination, expected));
     await assert.rejects(lstat(destination), { code: 'ENOENT' });
   }
+});
+
+test('generates and replays bounded Vault state transitions across seeds', () => {
+  const orders = new Set();
+  for (let index = 0; index < 16; index++) {
+    const fixture = makeFixture('sequence-' + index);
+    const plan = generateVaultScenario(fixture);
+    assert.deepEqual(generateVaultScenario(fixture), plan);
+    const model = new Map(fixture.before);
+    for (const step of plan) transition(model, step);
+    assert.deepEqual(evidenceFor(model), evidenceFor(fixture.after));
+    assert.equal(plan.length, 8);
+    orders.add(plan.map(step => step.id).join('/'));
+  }
+  assert.ok(orders.size >= 8, 'Seeds should exercise different legal action orders');
+  assert.throws(() => transition(new Map(), { operation: 'delete', path: 'absent.md' }), /existing path/);
+  assert.throws(() => transition(new Map(), { operation: 'unsupported', path: 'absent.md' }), /Unsupported/);
 });
