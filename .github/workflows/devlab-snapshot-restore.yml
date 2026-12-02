@@ -1,9 +1,10 @@
 name: Private DevLab data and snapshot restore
 on:
   push:
-    branches: [feature/devlab-snapshot-restore]
+    branches: [feature/devlab-snapshot-restore, feature/devlab-desktop-evidence]
     paths:
       - 'devlab/snapshot-restore/**'
+      - 'devlab/native-recovery-import/**'
       - 'devlab/data-checks/**'
       - '.github/workflows/devlab-snapshot-restore.yml'
   workflow_dispatch:
@@ -87,6 +88,15 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash scripts/offline-run.sh xvfb-run -a -s "-screen 0 1440x1000x24" npm run test:e2e
+      - name: Prepare a second disposable Vault and WebdriverIO session
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: node devlab/native-recovery-import/prepare.mjs
+      - name: Import and reopen real IndexedDB File Recovery data offline
+        working-directory: .devlab-harness
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash scripts/offline-run.sh env DEVLAB_CONFIG_FILE=.devlab-native-import/config.json xvfb-run -a -s "-screen 0 1440x1000x24" npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -99,5 +109,8 @@ jobs:
             .devlab-reports/junit-*.xml
             .devlab-reports/runtime.json
             .devlab-reports/*-runtime-probe.json
+            .devlab-reports/native-import/indexeddb-restore.json
+            .devlab-reports/native-import/junit-*.xml
+            .devlab-reports/native-import/runtime.json
           include-hidden-files: true
           retention-days: 7

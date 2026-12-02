@@ -22,16 +22,21 @@ describe('Native File Recovery in the synthetic desktop profile', () => {
     const vault = join(root, '.devlab-runtime', 'vault');
     const fact = await browser.executeObsidian(async ({ app }, expectedVault, id) => {
       if (app.vault.adapter.getBasePath() !== expectedVault) return { disposable: false };
+      if (localStorage.getItem('devlab.synthetic.recovery.source') !== null) throw new Error('Source profile reused');
+      localStorage.setItem('devlab.synthetic.recovery.source', 'only-in-source');
       const core = app.internalPlugins.plugins['file-recovery']?.instance;
       const db = await core?.db;
       return {
         disposable: true,
+        storageOrigin: window.location.origin,
         nativeWriter: typeof core?.forceAdd === 'function',
         backups: Boolean(db && Array.from(db.objectStoreNames).includes('backups')),
         pluginVersion: app.plugins.getPlugin(id)?.manifest?.version
       };
     }, vault, plugin);
-    assert.deepEqual({ ...fact, pluginVersion: Boolean(fact.pluginVersion) }, {
+    const { storageOrigin, ...native } = fact;
+    assert.match(storageOrigin, /^app:\/\//);
+    assert.deepEqual({ ...native, pluginVersion: Boolean(native.pluginVersion) }, {
       disposable: true, nativeWriter: true, backups: true, pluginVersion: true
     });
 
@@ -57,6 +62,8 @@ describe('Native File Recovery in the synthetic desktop profile', () => {
     assert.equal(check.valid, true);
     assert.equal(check.mode, 'recovery');
     assert.equal(check.compressed_sha256, sha256(archive.bytes));
+    await writeFile(join(root, '.devlab-snapshot-fixture', 'native-recovery-source.jsonl.gz'),
+      archive.bytes, { flag: 'wx', mode: 0o600 });
     const lines = gunzipSync(archive.bytes, { maxOutputLength: 2 * 1024 * 1024 }).toString('utf8').trimEnd().split('\n');
     const history = lines.map(line => JSON.parse(line))
       .filter(record => record.type === 'file_recovery_snapshot' && record.relative_path === relative)
@@ -79,7 +86,8 @@ describe('Native File Recovery in the synthetic desktop profile', () => {
       schema: 1, seed, source: 'native-file-recovery-indexeddb', pluginVersion: fact.pluginVersion,
       obsidianVersion: await browser.getObsidianVersion(),
       installerVersion: await browser.getObsidianInstallerVersion(),
-      archiveSha256: check.compressed_sha256, sourceDeleted: true, restored, result: 'PASS'
+      archiveSha256: check.compressed_sha256, sourceDeleted: true, restored, result: 'PASS',
+      storageOrigin: fact.storageOrigin
     }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   });
 });
