@@ -55,13 +55,13 @@ async function buildClient(origin, folder, defaults) {
   const codec = await readFile(new URL('91-telemetry-06-telemetry-codec-v4.js', src), 'utf8');
   const settings = uploadSource.split('\n').filter(line => /^const V4_(MAX_BATCH_COMPRESSED_BYTES|MIN_PACK_BYTES|MAX_RESPONSE_BYTES) = /.test(line));
   assert.equal(settings.length, 3);
-  const encode = vm.runInNewContext([
+  const { encode, encodeBundle } = vm.runInNewContext([
     codec, settings.join('\n'),
     part(uploadSource, 'function v4ProtocolError', 'IntegratedTelemetry.DEFAULT_SETTINGS.'),
     part(uploadSource, 'function v4Sha256Buffer', 'async function v4Sha256File'),
     part(uploadSource, 'V4Telemetry.prototype.v4NormalizeUrl', 'V4Telemetry.prototype.v4MetadataExistsRemotely'),
     part(uploadSource, 'V4Telemetry.prototype.v4BuildChunkPackBuffer', 'V4Telemetry.prototype.v4GetServerStatus'),
-    'v4cEncodeRecordSet;'
+    '({ encode: v4cEncodeRecordSet, encodeBundle: v4cEncodeBundle });'
   ].join('\n'), {
     require(name) {
       assert.equal(name, 'crypto');
@@ -70,7 +70,7 @@ async function buildClient(origin, folder, defaults) {
     Buffer, V4Telemetry, V4_http: input, V4_fs: fs, V4_crypto: crypto,
     V4_https: { request() { throw new Error('HTTPS transport unavailable in loopback fixture'); } }
   }, { filename: 'learning-coach-v4-transport-fixture', timeout: 1000 });
-  return { client: new V4Telemetry(), encode };
+  return { client: new V4Telemetry(), encode, encodeBundle };
 }
 
 function inspectPack(payload, chunks) {
@@ -187,7 +187,7 @@ test('real v4 chunk transport retains pending bytes through failures and reconci
     receiver.close(resolve);
     receiver.closeAllConnections();
   }));
-  const { client, encode } = await buildClient('http://127.0.0.1:' + receiver.address().port, folder, defaults);
+  const { client, encode, encodeBundle } = await buildClient('http://127.0.0.1:' + receiver.address().port, folder, defaults);
   t.after(() => client.v4HttpAgent?.destroy());
   chunks = [1, 2].map(n => {
     const id = String(n).padStart(8, '0');
@@ -230,9 +230,25 @@ test('real v4 chunk transport retains pending bytes through failures and reconci
     assert.deepEqual(stored.get(meta.id), bytes);
   }
   if (process.env.DEVLAB_WIRE_FIXTURE) {
+    const environment = { platform: 'synthetic-linux', fixture: 'devlab-v4' };
+    const environmentJson = Buffer.from(JSON.stringify(environment));
+    const metadata = gzipSync(environmentJson);
+    const metadataId = hash(environmentJson);
+    const summary = { session_id: session, fixture: 'devlab-v4' };
+    const sessionState = { session_id: session, status: 'completed', environment_ref: metadataId };
+    const streams = {
+      research: [{ v: 2, q: 1, sq: 1, t: 1, e: 'synthetic-lesson', c: 'lab', s: 'fixture' }],
+      episodes: [], checkpoints: [], errors: []
+    };
+    const counts = { forensic: { 'synthetic-lesson': 4 }, research: { 'synthetic-lesson': 1 },
+      episodes: {}, checkpoints: {}, errors: {} };
+    const bundle = gzipSync(encodeBundle({ participantId: participant, sessionId: session,
+      environmentRef: metadataId, streams, summary, session: sessionState, expectedEventCounts: counts }));
     await writeFile(process.env.DEVLAB_WIRE_FIXTURE, JSON.stringify({
-      schema: 1, participant, session, packSha256: hash(wirePack),
+      schema: 2, participant, session, packSha256: hash(wirePack),
       packBase64: wirePack.toString('base64'),
+      metadata: { id: metadataId, sha256: hash(metadata), base64: metadata.toString('base64'), environment },
+      bundle: { sha256: hash(bundle), base64: bundle.toString('base64'), streams, summary, counts },
       chunks: chunks.map(({ meta, events }) => ({
         id: meta.id, sha256: meta.sha256, bytes: meta.bytes, rawBytes: meta.raw_bytes, events
       }))
