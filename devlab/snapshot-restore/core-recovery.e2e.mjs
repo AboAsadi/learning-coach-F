@@ -57,6 +57,8 @@ describe('Native File Recovery in the synthetic desktop profile', () => {
     assert.equal(check.valid, true);
     assert.equal(check.mode, 'recovery');
     assert.equal(check.compressed_sha256, sha256(archive.bytes));
+    await writeFile(join(root, '.devlab-snapshot-fixture', 'native-recovery-source.jsonl.gz'),
+      archive.bytes, { flag: 'wx', mode: 0o600 });
     const lines = gunzipSync(archive.bytes, { maxOutputLength: 2 * 1024 * 1024 }).toString('utf8').trimEnd().split('\n');
     const history = lines.map(line => JSON.parse(line))
       .filter(record => record.type === 'file_recovery_snapshot' && record.relative_path === relative)
