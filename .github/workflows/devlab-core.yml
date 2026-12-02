@@ -1,4 +1,4 @@
-name: Private DevLab core and consent (independent)
+name: Private DevLab core (independent)
 on:
   workflow_dispatch:
   pull_request:
@@ -26,11 +26,10 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash devlab/harness/scripts/offline-run.sh node devlab/prepare.mjs
-      - name: Consent startup diagnostic (synthetic)
-        if: always() && steps.core.outcome == 'success'
+      - name: Real Telemetry v4 sender and synthetic receiver on isolated loopback
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
-        run: bash devlab/harness/scripts/offline-run.sh node devlab/consent-audit.mjs
+        run: bash devlab/harness/scripts/offline-run.sh node --test devlab/data-checks/telemetry-loopback.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

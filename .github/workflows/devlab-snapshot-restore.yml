@@ -1,0 +1,103 @@
+name: Private DevLab data and snapshot restore
+on:
+  push:
+    branches: [feature/devlab-snapshot-restore]
+    paths:
+      - 'devlab/snapshot-restore/**'
+      - 'devlab/data-checks/**'
+      - '.github/workflows/devlab-snapshot-restore.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    if: github.repository == 'AboAsadi/learning-coach-F'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+        node: ['22', '24']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            devlab/snapshot-restore
+            devlab/data-checks
+            plugin/markdown-learning-coach-6.4.1/src
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Verify seeded snapshot and telemetry metadata invariants
+        run: node --test devlab/snapshot-restore/restore.test.mjs devlab/data-checks/telemetry-migration.test.mjs
+
+  desktop:
+    if: github.repository == 'AboAsadi/learning-coach-F'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
+      - run: |
+          cp -a devlab/harness .devlab-harness
+          node devlab/verify-harness.mjs .devlab-harness
+          cp devlab/data-checks/harness-package-lock.json .devlab-harness/package-lock.json
+      - working-directory: .devlab-harness
+        run: npm ci --no-audit --no-fund
+      - name: Warm the desktop cache using the public reference plugin
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: .devlab-harness/fixtures/smoke-plugin
+          DEVLAB_VAULT_PATH: .devlab-harness/fixtures/vault
+          DEVLAB_SPECS_PATH: .devlab-harness/fixtures/specs
+          DEVLAB_OBSIDIAN_VERSION: 1.15.1
+          DEVLAB_INSTALLER_VERSION: 1.15.1
+        run: bash .devlab-harness/scripts/warm-reference.sh
+      - name: Pin resolved desktop versions for the offline run
+        id: versions
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(".devlab-reports/warm-versions.json"));for(const [k,v] of [["app",r.appVersion],["installer",r.installerVersion]]){if(!/^\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?$/.test(v))throw Error("Invalid resolved version");fs.appendFileSync(process.env.GITHUB_OUTPUT,k+"="+v+"\n");}'
+          rm -rf .devlab-reports
+      - name: Build Learning Coach and generate the synthetic Vault offline
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: |
+          bash .devlab-harness/scripts/offline-run.sh node plugin/markdown-learning-coach-6.4.1/build.mjs
+          bash .devlab-harness/scripts/offline-run.sh node devlab/snapshot-restore/fixture.mjs .devlab-snapshot-fixture
+      - name: Prepare disposable snapshot rehearsal
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: plugin/markdown-learning-coach-6.4.1
+          DEVLAB_VAULT_PATH: .devlab-snapshot-fixture/vault
+          DEVLAB_SPECS_PATH: devlab/snapshot-restore
+          DEVLAB_EXTRAS: '["telemetry-v4-worker.js"]'
+          DEVLAB_OBSIDIAN_VERSION: ${{ steps.versions.outputs.app }}
+          DEVLAB_INSTALLER_VERSION: ${{ steps.versions.outputs.installer }}
+        run: node .devlab-harness/scripts/prepare.mjs
+      - name: Capture and restore two real snapshots without egress
+        working-directory: .devlab-harness
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash scripts/offline-run.sh xvfb-run -a -s "-screen 0 1440x1000x24" npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learning-coach-snapshot-restore-${{ github.run_attempt }}
+          path: |
+            .devlab-snapshot-fixture/manifest.json
+            .devlab-reports/snapshot-restore.json
+            .devlab-reports/core-recovery-restore.json
+            .devlab-reports/scenario-trace.jsonl
+            .devlab-reports/junit-*.xml
+            .devlab-reports/runtime.json
+            .devlab-reports/*-runtime-probe.json
+          include-hidden-files: true
+          retention-days: 7
