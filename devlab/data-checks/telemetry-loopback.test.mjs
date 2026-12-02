@@ -118,6 +118,7 @@ test('real v4 chunk transport retains pending bytes through failures and reconci
   const stored = new Map();
   let handlerError;
   let chunks;
+  let wirePack;
   const receiver = http.createServer(async (req, res) => {
     try {
       const step = steps[seen.length];
@@ -147,6 +148,7 @@ test('real v4 chunk transport retains pending bytes through failures and reconci
       assert.equal(req.headers['x-content-sha256'], hash(packed));
       const requested = step === 'retry' ? chunks.slice(1) : chunks;
       inspectPack(packed, requested);
+      if (step === 'duplicate') wirePack = packed;
       if (step === '401' || step === '429' || step === '500') {
         send(Number(step), { ok: false }, step === '429' ? { 'Retry-After': '2' } : {});
         return;
@@ -195,7 +197,7 @@ test('real v4 chunk transport retains pending bytes through failures and reconci
     const raw = events.map(e => JSON.stringify(e)).join('\n') + '\n';
     const rawBytes = Buffer.byteLength(raw);
     const bytes = gzipSync(encode(events, 'event', { identity: `${participant}\0${session}\0${id}`, rawBytes }));
-    return { bytes, meta: { id, file: id + '.pkt4.gz', sha256: hash(bytes), bytes: bytes.length,
+    return { bytes, events, meta: { id, file: id + '.pkt4.gz', sha256: hash(bytes), bytes: bytes.length,
       raw_bytes: rawBytes, event_count: events.length, first_q: events[0].q, last_q: events.at(-1).q, acked: false } };
   });
   for (const { meta, bytes } of chunks) await writeFile(join(folder, meta.file), bytes);
@@ -226,6 +228,15 @@ test('real v4 chunk transport retains pending bytes through failures and reconci
   for (const { meta, bytes } of chunks) {
     assert.deepEqual(await readFile(join(folder, meta.file)), bytes);
     assert.deepEqual(stored.get(meta.id), bytes);
+  }
+  if (process.env.DEVLAB_WIRE_FIXTURE) {
+    await writeFile(process.env.DEVLAB_WIRE_FIXTURE, JSON.stringify({
+      schema: 1, participant, session, packSha256: hash(wirePack),
+      packBase64: wirePack.toString('base64'),
+      chunks: chunks.map(({ meta, events }) => ({
+        id: meta.id, sha256: meta.sha256, bytes: meta.bytes, rawBytes: meta.raw_bytes, events
+      }))
+    }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   }
   t.diagnostic('v4 real client created 9 loopback requests, 2 distinct stored chunks, 2 durable ACKs and 0 lost payloads');
 });
