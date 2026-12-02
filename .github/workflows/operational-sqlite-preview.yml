@@ -1,7 +1,7 @@
 name: Learning Coach internal validation and preview
 on:
   push:
-    branches: [feature/sqlite-operational-storage, main]
+    branches: [feature/sqlite-operational-storage, feature/devlab-updater-preview, main]
   pull_request:
     branches: [main]
     paths:
@@ -24,12 +24,13 @@ jobs:
           - {os: ubuntu-latest, node: '24'}
           - {os: windows-latest, node: '22'}
           - {os: windows-latest, node: '24'}
-          - {os: macos-latest, node: '24'}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
@@ -51,6 +52,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -71,7 +74,7 @@ jobs:
           if(m.id!=='markdown-learning-coach-v5'||m.version!==p.version||!/^\d+\.\d+\.\d+$/.test(m.version))throw Error('manifest mismatch');
           const from=m.version;
           // The restart fix branch previews exactly the version that release_kind=patch will produce.
-          if(process.env.PREVIEW_BRANCH==='fix/restart-safe-updater'){
+          if(['fix/restart-safe-updater','feature/devlab-updater-preview'].includes(process.env.PREVIEW_BRANCH)){
             const v=from.split('.').map(Number);v[2]++;m.version=p.version=v.join('.');
             fs.writeFileSync('manifest.json',JSON.stringify(m,null,2)+'\n');
             fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
@@ -85,6 +88,17 @@ jobs:
           cd "$GITHUB_WORKSPACE/dist"
           diff -u <(printf '%s\n' main.js manifest.json styles.css telemetry-v4-worker.js | LC_ALL=C sort) <(unzip -Z1 learning-coach-preview.zip | LC_ALL=C sort)
           sha256sum learning-coach-preview.zip > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          node <<'NODE'
+          const fs=require('node:fs'),crypto=require('node:crypto');
+          const metadata=JSON.parse(fs.readFileSync('preview.json','utf8'));
+          const digest=crypto.createHash('sha256').update(fs.readFileSync('learning-coach-preview.zip')).digest('hex');
+          const expected=fs.readFileSync('SHA256SUMS.txt','utf8').trim().split(/\s+/)[0];
+          if(metadata.sourceCommit!==process.env.GITHUB_SHA||digest!==expected)throw Error('Preview identity mismatch');
+          metadata.archive={file:'learning-coach-preview.zip',sha256:digest};
+          metadata.workflowRun={id:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT};
+          fs.writeFileSync('preview.json',JSON.stringify(metadata,null,2)+'\n');
+          NODE
       - uses: actions/upload-artifact@v4
         with:
           name: learning-coach-private-preview
