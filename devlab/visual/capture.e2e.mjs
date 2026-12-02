@@ -31,7 +31,7 @@ async function observe() {
   });
 }
 
-describe('Visual regression for the real Learning Coach course-library dialog', () => {
+describe('Visual regression for the real Learning Coach course-library sidebar', () => {
   it('captures bounded Persian RTL regions in two themes and window sizes', async () => {
     assert.equal(process.env.DEVLAB_ISOLATED, '1');
     const phase = process.env.DEVLAB_VISUAL_PHASE;
@@ -76,7 +76,11 @@ describe('Visual regression for the real Learning Coach course-library dialog', 
         assert.equal((await observe()).descriptionVisible, false);
         await writeFile(join(dir, 'negative-dark-narrow.png'), Buffer.from(await browser.takeScreenshot(), 'base64'), { flag: 'wx' });
       }
-      await browser.keys('Escape');
+      await browser.executeObsidian(({ app }) => {
+        app.workspace.iterateAllLeaves(leaf => {
+          if (leaf.view.containerEl.querySelector('.mlh-header')) leaf.detach();
+        });
+      });
       await browser.waitUntil(async () => !(await observe()), { timeout: 5000 });
     }
   });
