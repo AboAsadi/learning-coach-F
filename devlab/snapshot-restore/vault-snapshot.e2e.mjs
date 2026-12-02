@@ -1,38 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { browser } from '@wdio/globals';
 import { evidenceFor, makeFixture, seed } from './fixture.mjs';
 import { restoreSnapshot } from './restore.mjs';
 
-const plugin = 'markdown-learning-coach-v5';
-const prefix = 'learning-coach-vault-';
-
-async function captureArchive() {
-  const downloads = await browser.executeObsidian(({ require }) => {
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const location = path.join(require('node:os').homedir(), 'Downloads');
-    fs.mkdirSync(location, { recursive: true, mode: 0o700 });
-    return location;
-  });
-  const listCompleted = () => browser.executeObsidian(({ require }, location, prefix) =>
-    require('node:fs').readdirSync(location).filter(
-      (name) => name.startsWith(prefix) && name.endsWith('.jsonl.gz')
-    ), downloads, prefix);
-  const old = new Set(await listCompleted());
-  await browser.executeObsidianCommand(`${plugin}:capture-local-vault`);
-  let added;
-  await browser.waitUntil(async () => {
-    added = (await listCompleted()).filter((name) => !old.has(name));
-    return added.length > 0;
-  }, { timeout: 20000, interval: 200, timeoutMsg: 'Vault command did not publish a completed local Snapshot' });
-  assert.equal(added.length, 1, 'Expected exactly one completed snapshot for the command');
-  assert.match(added[0], /^learning-coach-vault-[0-9TZ-]+-[a-f0-9]{12}\.jsonl\.gz$/);
-  const file = join(downloads, added[0]);
-  assert.equal(dirname(file), downloads);
-  return readFile(file);
-}
+import { captureArchive, plugin } from './capture.mjs';
 
 describe('Learning Coach seeded Vault snapshot restoration', () => {
   it('restores two snapshots into fresh Vaults and verifies exact content', async () => {
@@ -48,7 +21,7 @@ describe('Learning Coach seeded Vault snapshot restoration', () => {
     }), plugin);
     assert.equal(initial.vaultPath, join(root, '.devlab-runtime', 'vault'));
     assert.match(initial.pluginVersion, /^\d+\.\d+\.\d+/);
-    const a = await restoreSnapshot(await captureArchive(), join(runRoot, 'restored-before'), before);
+    const a = await restoreSnapshot((await captureArchive(browser, 'vault')).bytes, join(runRoot, 'restored-before'), before);
 
     await browser.executeObsidian(async ({ app }, paths, contents) => {
       const file = name => {
@@ -65,7 +38,7 @@ describe('Learning Coach seeded Vault snapshot restoration', () => {
       created: after.get(actions.created).toString('utf8')
     });
 
-    const b = await restoreSnapshot(await captureArchive(), join(runRoot, 'restored-after'), after);
+    const b = await restoreSnapshot((await captureArchive(browser, 'vault')).bytes, join(runRoot, 'restored-after'), after);
     assert.notEqual(a.archiveSha256, b.archiveSha256);
     for (const [file, bytes] of excluded) {
       assert.deepEqual(await readFile(join(initial.vaultPath, file)), bytes,

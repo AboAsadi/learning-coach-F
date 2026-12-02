@@ -26,6 +26,10 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash devlab/harness/scripts/offline-run.sh node devlab/prepare.mjs
+      - name: Real Telemetry v4 sender and synthetic receiver on isolated loopback
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash devlab/harness/scripts/offline-run.sh node --test devlab/data-checks/telemetry-loopback.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
