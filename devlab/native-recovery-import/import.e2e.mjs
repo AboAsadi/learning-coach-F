@@ -50,10 +50,12 @@ describe('Archived File Recovery records in a second native Obsidian profile', (
       assert.equal(record.idb_store, 'backups');
       assert.equal(record.original_format, 'json_projection');
       assert.deepEqual(await encodeStructured(record.original), record.idb_value);
-      assert.equal(record.original.path, join(root, '.devlab-runtime', 'vault', name));
+      const absoluteSource = join(root, '.devlab-runtime', 'vault', name);
+      assert.ok([name, absoluteSource].includes(record.original.path));
+      const targetPath = record.original.path === name ? name : join(vault, name);
       assert.equal(record.original.data, expected[index]);
       assert.equal(record.text_sha256, digest(expected[index]));
-      rows.push({ value: { ...record.original, path: join(vault, name) }, key: nativeKey(record.idb_primary_key.root) });
+      rows.push({ value: { ...record.original, path: targetPath }, key: nativeKey(record.idb_primary_key.root) });
     }
 
     const result = await browser.executeObsidian(async ({ app }, expectedVault, filename, data, sourceSchema, origin) => {

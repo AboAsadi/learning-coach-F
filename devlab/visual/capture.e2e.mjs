@@ -57,8 +57,11 @@ describe('Visual regression for the real Learning Coach course-library dialog', 
       }, theme);
       await browser.executeObsidianCommand(command);
       await browser.waitUntil(async () => Boolean(await observe()), { timeout: 10000 });
+      await browser.execute(() => document.querySelector('.mlh-header').scrollIntoView({ block: 'start', inline: 'nearest' }));
       await browser.executeAsync(done => document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(done))));
       const state = await observe();
+      await writeFile(join(dir, id + '.png'), Buffer.from(await browser.takeScreenshot(), 'base64'), { flag: 'wx' });
+      await writeFile(join(dir, id + '.json'), JSON.stringify({ ...identity, ...state }, null, 2), { flag: 'wx' });
       assert.deepEqual(state.viewport, { width, height, dpr: 1 });
       assert.equal(state.theme, theme);
       assert.equal(state.direction, 'rtl');
@@ -66,9 +69,8 @@ describe('Visual regression for the real Learning Coach course-library dialog', 
       assert.equal(state.overflows, false);
       assert.ok(state.crop.width > 100 && state.crop.height > 50);
       assert.ok(state.crop.x >= 0 && state.crop.y >= 0 && state.crop.x + state.crop.width <= state.viewport.width &&
-        state.crop.y + state.crop.height <= state.viewport.height);
-      await writeFile(join(dir, id + '.png'), Buffer.from(await browser.takeScreenshot(), 'base64'), { flag: 'wx' });
-      await writeFile(join(dir, id + '.json'), JSON.stringify({ ...identity, ...state }, null, 2), { flag: 'wx' });
+        state.crop.y + state.crop.height <= state.viewport.height,
+      `Course header clipped in ${id}: ${JSON.stringify(state.crop)}`);
       if (phase === 'replay' && id === 'dark-narrow') {
         await browser.execute(() => { document.querySelector('.mlh-header-desc').style.visibility = 'hidden'; });
         assert.equal((await observe()).descriptionVisible, false);
