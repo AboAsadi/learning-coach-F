@@ -39,7 +39,7 @@ describe('Archived File Recovery records in a second native Obsidian profile', (
     assert.equal(verified.compressed_sha256, source.archiveSha256);
     const records = gunzipSync(await readFile(archive), { maxOutputLength: 2 * 1024 * 1024 })
       .toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line));
-    const schema = records[0].recovery_database.stores.find(store => store.name === 'backups');
+    const schema = records[0].recovery_database.object_stores.find(store => store.name === 'backups');
     assert.ok(schema?.idb_count_verified);
     const history = records.filter(record => record.type === 'file_recovery_snapshot' && record.relative_path === name)
       .sort((a, b) => a.original.ts - b.original.ts);
@@ -56,9 +56,12 @@ describe('Archived File Recovery records in a second native Obsidian profile', (
       rows.push({ value: { ...record.original, path: join(vault, name) }, key: nativeKey(record.idb_primary_key.root) });
     }
 
-    const result = await browser.executeObsidian(async ({ app }, expectedVault, filename, data, sourceSchema) => {
+    const result = await browser.executeObsidian(async ({ app }, expectedVault, filename, data, sourceSchema, origin) => {
       if (app.vault.adapter.getBasePath() !== expectedVault || app.vault.getAbstractFileByPath(filename)) {
         throw new Error('Import target is not the expected empty synthetic Vault');
+      }
+      if (window.location.origin !== origin || localStorage.getItem('devlab.synthetic.recovery.source') !== null) {
+        throw new Error('Destination profile has the wrong origin or retained the source profile marker');
       }
       const request = pending => typeof pending?.then === 'function' ? pending : new Promise((ok, fail) => {
         pending.onsuccess = () => ok(pending.result);
@@ -94,7 +97,7 @@ describe('Archived File Recovery records in a second native Obsidian profile', (
       } finally {
         reopened.close();
       }
-    }, vault, name, rows, schema);
+    }, vault, name, rows, schema, source.storageOrigin);
 
     assert.equal(result.before, 0);
     assert.equal(result.dbVersion, records[0].recovery_database.database_version);
@@ -111,7 +114,7 @@ describe('Archived File Recovery records in a second native Obsidian profile', (
       schema: 1, result: 'PASS', sourceArchiveSha256: verified.compressed_sha256,
       obsidianVersion: await browser.getObsidianVersion(), installerVersion: await browser.getObsidianInstallerVersion(),
       databaseVersion: result.dbVersion, initialRecordCount: result.before, reopenedRecordCount: result.readKeys.length,
-      timestampsPreserved: true, nativeRevisions: result.values.map(value => digest(value.data)),
+      timestampsPreserved: true, distinctProfile: true, nativeRevisions: result.values.map(value => digest(value.data)),
       restoredNoteSha256: digest(await readFile(join(vault, name), 'utf8'))
     }, null, 2) + '\n', { flag: 'wx' });
   });
