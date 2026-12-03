@@ -94,13 +94,29 @@ test('Git workshop requires the actual simulation and question, persists progres
   ];
   await coach.render();
   assert.equal(coach.card.querySelector('.mll5-quick-check'), undefined);
+  const sceneControl = label => coach.card.find(node => node.tag === 'button' && node.attrs['aria-label'] === label);
+  assert.equal(coach.card.querySelector('.mlg-prompt').attrs['data-mlg-reveal'], 'prompt');
+  assert.equal(coach.card.querySelector('.mlg-rail-icons').attrs['data-mlg-reveal'], 'rail');
+  assert.equal(coach.card.querySelector('.mlg-editor-body').attrs['data-mlg-reveal'], 'editor');
+  assert.equal(sceneControl('Source Control').parent, coach.card.querySelector('.mlg-rail-icons'));
+  assert.equal(sceneControl('Source Control').attrs['data-mlg-reveal'], 'control');
+  assert.equal(sceneControl('Extensions').attrs['data-mlg-reveal'], 'next-control');
+  assert.equal(sceneControl('Source Control').attrs['data-mlg-hinted'], undefined);
   await coach.card.click('Extensions');
   assert.match(coach.card.querySelector('.mlg-feedback').text, /نصب افزونه/);
   await coach.card.click('راهنمای این کلیک');
   assert.equal(coach.card.querySelector('.mlg-feedback').attrs['data-result'], 'hint');
+  assert.equal(sceneControl('Source Control').attrs['data-mlg-hinted'], '');
+  assert.equal(sceneControl('Extensions').attrs['data-mlg-hinted'], undefined);
 
   for (const [i, actions] of clicks.entries()) {
     for (const action of actions) {
+      if (action === '+ Stage Changes') {
+        assert.equal(sceneControl(action).parent, coach.card.querySelector('.mlg-file-tools'));
+        assert.ok(coach.card.querySelector('.mlg-diff-side'));
+      }
+      if (action === 'Create new branch…') assert.equal(sceneControl(action).parent, coach.card.querySelector('.mlg-picker'));
+      if (action === 'main') assert.equal(sceneControl(action).parent, coach.card.querySelector('.mlg-status-branch'));
       if (action === 'Save') {
         await coach.card.click('Save');
         assert.equal(coach.card.querySelector('.mlg-feedback').attrs['data-result'], 'retry');
