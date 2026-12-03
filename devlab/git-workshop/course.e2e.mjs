@@ -35,6 +35,9 @@ describe('Git workshop UI in the real Learning Coach', () => {
     await browser.sendCommandAndGetResult('Emulation.setDeviceMetricsOverride', {
       width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false,
     });
+    await browser.sendCommandAndGetResult('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+    });
     await browser.executeObsidianCommand(`${plugin}:open-course-library`);
     await click(locale);
     const start = await $('.mlg-window');
@@ -65,6 +68,8 @@ describe('Git workshop UI in the real Learning Coach', () => {
       await click(`.mll5-option=${workshop.answer}`);
       await click('.mll5-primary');
       if (index === 0) {
+        await (await $('.mlg-window button[aria-label="README.md"]')).waitForDisplayed();
+        await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
         await click('.mll5-close');
         await browser.waitUntil(async () => !(await $('.mlg-course-card')).isExisting());
         await browser.executeObsidianCommand(`${plugin}:open-course-library`);
