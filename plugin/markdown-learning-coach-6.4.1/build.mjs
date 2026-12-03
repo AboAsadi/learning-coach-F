@@ -18,6 +18,7 @@ const parts = [
   "30-editor-guidance.js",
   "40-lessons.js",
   "41-git-course.js",
+  "42-git-terminal-course.js",
   "50-course-files.js",
   "60-workspace-targeting.js",
   "70-positioning.js",
