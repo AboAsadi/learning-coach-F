@@ -5,12 +5,22 @@ on:
     paths:
       - 'devlab/telemetry-session/**'
       - '.github/workflows/devlab-telemetry-session.yml'
+  pull_request:
+    paths:
+      - 'devlab/telemetry-session/**'
+      - '.github/workflows/devlab-telemetry-session.yml'
+      - 'plugin/markdown-learning-coach-6.4.1/src/9*.js'
+      - 'plugin/markdown-learning-coach-6.4.1/src/10-plugin-and-settings.js'
+      - 'plugin/markdown-learning-coach-6.4.1/src/20-tutorial-controller.js'
+      - 'plugin/markdown-learning-coach-6.4.1/src/telemetry-state-store.cjs'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   desktop:
-    if: github.repository == 'AboAsadi/learning-coach-F'
+    if: >-
+      github.repository == 'AboAsadi/learning-coach-F' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-22.04
     timeout-minutes: 12
     steps:
@@ -65,6 +75,8 @@ jobs:
         env:
           DEVLAB_ROOT: ${{ github.workspace }}
         run: bash scripts/offline-run.sh xvfb-run -a -s "-screen 0 1440x1000x24" npm run test:e2e
+      - name: Compare every fresh recording with the independent scenario
+        run: python3 devlab/telemetry-session/verify-capture.py .devlab-reports/telemetry-session
       - uses: actions/upload-artifact@v4
         if: always()
         with:
