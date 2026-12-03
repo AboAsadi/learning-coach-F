@@ -86,6 +86,8 @@ describe('Animated VS Code practice workbench in Obsidian', () => {
     await click(card);
     await (await $('.mlg-window')).waitForDisplayed();
     await settled();
+    assert.equal(await browser.execute(() => document.activeElement?.classList.contains('mlg-prompt')), true);
+    assert.equal(await (await $('.mlg-prompt bdi')).getText(), 'Source Control');
     const first = await browser.execute(() => window.gitWorkbenchReveal.slice());
     const sequence = ['prompt', 'rail', 'panel', 'editor', 'status', 'control', 'next-control'];
     const times = sequence.map(phase => first.findIndex(entry => entry.part === phase));
@@ -156,6 +158,13 @@ describe('Animated VS Code practice workbench in Obsidian', () => {
       document.querySelector('.mlg-practice').getAnimations({ subtree: true }).some(a => a.animationName?.startsWith('mlg-'))), false);
     await click(control('Checkout main'));
     await settled();
+    assert.equal(await browser.execute(() => {
+      const title = document.querySelector('.mlg-panel-heading strong').firstChild;
+      const word = document.createRange();
+      word.setStart(title, 'Source '.length);
+      word.setEnd(title, title.length);
+      return word.getClientRects().length;
+    }), 1);
     await shot('05-compact-reduced-motion');
 
     await click('.mlg-vscode-card .mll5-close');
