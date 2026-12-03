@@ -153,7 +153,14 @@ function renderGitPractice(coach, lesson) {
     box.setAttribute('data-mlg-sequence', previous ? 'next' : 'entry');
     count.setText(`کلیک ${index + 1} از ${lesson.simulation.length}`);
     const prompt = instruction.createEl('h3', {
-      cls: 'mlg-prompt', text: scene.prompt, attr: { tabindex: '-1', 'data-mlg-reveal': 'prompt' },
+      cls: 'mlg-prompt', attr: { tabindex: '-1', 'data-mlg-reveal': 'prompt' },
+    });
+    // Isolate names copied from the workbench so Persian punctuation does not split them.
+    const fragments = scene.prompt.split(/([A-Za-z][A-Za-z0-9._/-]*(?: [A-Za-z][A-Za-z0-9._/-]*)*)/);
+    fragments.forEach((text, part) => {
+      if (!text) return;
+      if (part % 2) prompt.createEl('bdi', { cls: 'mlg-prompt-term', text, attr: { dir: 'ltr' } });
+      else prompt.createSpan({ text });
     });
     const location = {
       rail: 'Activity Bar', panel: scene.panel, 'file-tools': scene.panel, 'panel-heading': scene.panel,
@@ -284,27 +291,29 @@ function renderGitPractice(coach, lesson) {
       choice(picker, false);
     }
 
-    const document = editor.createDiv({ cls: 'mlg-editor-body' });
+    const editorBody = editor.createDiv({ cls: 'mlg-editor-body' });
     if (!previous || scene.lines.join('\n') !== previous.lines.join('\n') || scene.area === 'editor') {
-      document.setAttribute('data-mlg-reveal', 'editor');
+      editorBody.setAttribute('data-mlg-reveal', 'editor');
     }
 
     if (diff) {
-      const comparison = document.createDiv({ cls: 'mlg-diff', attr: { 'aria-label': 'مقایسهٔ متن قبل و بعد' } });
+      const comparison = editorBody.createDiv({ cls: 'mlg-diff', attr: { 'aria-label': 'مقایسهٔ متن قبل و بعد' } });
       for (const [prefix, name, cls] of [
         ['−', 'Before', 'is-removed'], ['+', 'After', 'is-added'],
       ]) {
         const side = comparison.createDiv({ cls: 'mlg-diff-side' });
         side.createEl('strong', { text: name });
         const line = scene.lines.find(text => text.startsWith(prefix));
-        const row = side.createDiv({ cls: 'mlg-line ' + (line ? cls : ''), attr: { dir: 'auto' } });
-        row.createSpan({ text: line || 'No tracked version' });
+        const row = side.createDiv({ cls: 'mlg-line mlg-diff-row ' + (line ? cls : '') });
+        if (line) row.createSpan({ cls: 'mlg-mark', text: prefix });
+        row.createSpan({ text: line ? line.slice(2) : 'No tracked version', attr: { dir: 'auto' } });
       }
     } else {
-      const header = document.createDiv({ cls: 'mlg-line mlg-document-title' });
+      const header = editorBody.createDiv({ cls: 'mlg-line mlg-document-title' });
       header.createSpan({ cls: 'mlg-line-number', text: '1', attr: { 'aria-hidden': 'true' } });
-      header.createSpan({ text: '# باشگاه رباتیک', attr: { dir: 'auto' } });
-      const row = document.createDiv({ cls: 'mlg-line mlg-document-row' });
+      header.createSpan({ cls: 'mlg-mark', text: '#' });
+      header.createSpan({ text: 'باشگاه رباتیک', attr: { dir: 'rtl' } });
+      const row = editorBody.createDiv({ cls: 'mlg-line mlg-document-row' });
       row.createSpan({ cls: 'mlg-line-number', text: '2', attr: { 'aria-hidden': 'true' } });
       if (scene.field) {
         const label = row.createEl('label', { cls: 'mlg-field' });
@@ -315,7 +324,7 @@ function renderGitPractice(coach, lesson) {
       } else if (scene.area === 'editor') choice(row, true);
       else row.createSpan({ text: scene.lines[0], attr: { dir: 'auto' } });
       if (scene.area === 'editor') {
-        const actions = document.createDiv({ cls: 'mlg-editor-actions' });
+        const actions = editorBody.createDiv({ cls: 'mlg-editor-actions' });
         if (field) choice(actions, true, { icon: 'save' });
         choice(actions, false, { icon: 'x' });
       }
@@ -339,9 +348,11 @@ function renderGitPractice(coach, lesson) {
     column.createSpan({ cls: 'mlg-language', text: 'Markdown' });
 
     const attention = { rail: railIcons, panel: body, 'file-tools': body, 'panel-heading': heading,
-      'panel-menu': menu, picker, editor: document, status: branch }[scene.area];
+      'panel-menu': menu, picker, editor: editorBody, status: branch }[scene.area];
     attention.setAttribute('data-mlg-attention', '');
-    const help = tools.createEl('button', { cls: 'mlg-secondary', text: 'راهنمای این کلیک', attr: { type: 'button' } });
+    const help = tools.createEl('button', {
+      cls: 'mlg-secondary', text: 'راهنمای این کلیک', attr: { type: 'button', 'data-mlg-reveal': 'help' },
+    });
     listen(help, 'click', () => {
       live.setAttribute('data-result', 'hint');
       live.setText(scene.hint);

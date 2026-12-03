@@ -285,7 +285,9 @@ class TutorialController extends Component {
 
     this.card.toggleClass('is-minimized', this.minimized);
     this.restartCardEntranceAnimation();
-    if (restoreFocus && !this.isDestroyed) this.card.querySelector('.mll5-primary:not([disabled]), .mll5-option:not([disabled]), .mll5-close')?.focus({ preventScroll: true });
+    const workbenchPrompt = this.minimized ? null : this.card.querySelector('.mlg-prompt');
+    if (!this.isDestroyed && workbenchPrompt) workbenchPrompt.focus({ preventScroll: true });
+    else if (restoreFocus && !this.isDestroyed) this.card.querySelector('.mll5-primary:not([disabled]), .mll5-option:not([disabled]), .mll5-close')?.focus({ preventScroll: true });
     this.scheduleReposition();
   }
 
