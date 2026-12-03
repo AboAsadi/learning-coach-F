@@ -471,7 +471,7 @@ class TutorialController extends Component {
     this.card.createEl('h2', { text: l.title });
     this.card.createEl('p', { cls: 'mll5-overview', text: l.overview || l.explain || '' });
     if (l.simulation) {
-      renderGitPractice(this, l);
+      this.courseDefinition.renderPractice(this, l);
       if (!this.state.demoDone[l.id]) return;
     }
     const check = this.card.createDiv({ cls: 'mll5-quick-check' });
@@ -502,6 +502,23 @@ class TutorialController extends Component {
       const next = this.card.createEl('button', { cls: 'mll5-primary', text: 'ادامه', attr: { type: 'button' } });
       this.registerDomEvent(next, 'click', () => this.continueQuestion());
     } else if (!l.simulation) this.renderAssistButton('پاسخ را نشان بده', 'question');
+  }
+
+  async finishPractice(lesson, feedback, transcript = '') {
+    if (this.isBusy || this.isDestroyed || this.lesson !== lesson || this.state.stage !== 'QUESTION') return;
+    this.isBusy = true;
+    this.state.demoDone[lesson.id] = true;
+    try {
+      await this.persistState();
+      if (this.isDestroyed) return;
+      await this.render();
+      const announcement = this.card.querySelector('.mlg-feedback');
+      announcement?.setText(feedback);
+      announcement?.setAttribute('data-result', 'ok');
+      if (transcript) this.card.querySelector('.mlt-transcript')?.setText(transcript);
+      this.card.querySelector('.mll5-quick-check')?.scrollIntoView?.({ block: 'nearest' });
+      this.card.querySelector('.mll5-option')?.focus({ preventScroll: true });
+    } finally { this.isBusy = false; }
   }
 
   async continueQuestion() {
