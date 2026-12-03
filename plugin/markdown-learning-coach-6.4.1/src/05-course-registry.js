@@ -12,6 +12,14 @@ const COURSE_CATALOG = Object.freeze([
     lengthLabel: '۱۵ گام',
   },
   {
+    id: 'git-vscode', title: 'Git و GitHub در VS Code', subtitle: 'مأموریت آزمایشگاه ربات‌ها',
+    description: 'با کلیک روی یک محیط تمرینی، تغییرت را ثبت کن، شاخه بساز و پیشنهادت را برای تیم بفرست.',
+    icon: 'git-pull-request', status: 'available', group: 'آموزش‌های فعال', lessonBuilder: buildGitLessons,
+    lengthLabel: '۶ مأموریت', coachLabel: 'کارگاه Git در VS Code',
+    finishTitle: 'پیشنهادت به نسخهٔ تیم رسید',
+    finishText: 'برای تمرین مستقل، در مخزن تمرینی اسم دیگری پیشنهاد بده. تغییر را روی یک شاخه ثبت کن و از هم‌تیمی‌ات بخواه آن را بازبینی کند.',
+  },
+  {
     id: 'obsidian-basics', title: 'شروع کار با Obsidian', subtitle: 'Vault، پوشه‌ها و مدیریت یادداشت',
     description: 'فضای آماده برای دوره بعدی؛ هنوز محتوای اجرایی آن منتشر نشده است.',
     icon: 'folder-open', status: 'planned', group: 'در راه', lengthLabel: 'به‌زودی',
