@@ -342,3 +342,23 @@ body.theme-dark {
   .mlg-window { grid-template-columns:34px minmax(0,1fr) minmax(0,1fr); font-size:.74rem; }
   .mlg-panel,.mlg-editor { padding:4px; }
 }
+
+/* Interactive terminal lessons in the separate Git workshop. */
+.mlt-practice { margin-top:12px; }
+.mlt-terminal {
+  color:#e7edf8; background:#141d2e; border:1px solid #536585; border-radius:12px;
+  overflow:hidden; font:.82rem/1.5 var(--font-monospace,monospace);
+}
+.mlt-name { background:#263550; padding:6px 9px; color:#d5e4ff; }
+.mlt-output,.mlt-transcript {
+  margin:0; max-height:146px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:7px 9px;
+  line-height:1.55;
+}
+.mlt-output:empty,.mlt-transcript:empty { display:none; }
+.mlt-transcript { margin-block:5px; background:#141d2e; color:#e7edf8; border-radius:8px; }
+.mlt-command { display:flex; gap:7px; align-items:center; padding:7px 9px; border-top:1px solid #536585; }
+.mlt-command input { min-width:0; flex:1; color:#f1f6ff; background:#202f49; border-color:#6b81a5; font:inherit; }
+.mlt-command button { color:#f1f6ff; background:#314565; border:1px solid #6b81a5; box-shadow:none; }
+.mlt-practice .mlt-prompt,.mlt-practice .mlg-feedback { font-size:.86rem; margin-block:5px; }
+.mlt-hint,.mlt-real-commands code { display:block; text-align:left; overflow-wrap:anywhere; padding:3px 6px; border-radius:5px; background:var(--background-secondary); }
+.mlt-hint[hidden] { display:none; }

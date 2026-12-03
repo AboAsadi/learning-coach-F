@@ -36,7 +36,7 @@ class LearningCourseHubView extends ItemView {
     names.createEl('h2', { text: 'مرکز آموزش' });
     header.createEl('p', { cls: 'mlh-header-desc', text: 'یک آموزش را انتخاب کن؛ مربی در همان محیط آبسیدین همراهت می‌شود.' });
 
-    for (const group of ['آموزش‌های فعال', 'در راه']) {
+    for (const group of new Set(COURSE_CATALOG.map(course => course.group))) {
       const groupEl = el.createDiv({ cls: 'mlh-group' });
       groupEl.createEl('h3', { text: group });
       for (const course of COURSE_CATALOG.filter(course => course.group === group)) {

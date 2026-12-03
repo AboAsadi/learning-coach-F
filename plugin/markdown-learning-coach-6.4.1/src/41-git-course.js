@@ -186,18 +186,7 @@ function renderGitPractice(coach, lesson) {
           replaying = false;
           if (solved) { showScene(true); return; }
           solved = true;
-          coach.isBusy = true;
-          coach.state.demoDone[lesson.id] = true;
-          try {
-            await coach.persistState();
-            if (coach.isDestroyed) return;
-            await coach.render();
-            const announcement = coach.card.querySelector('.mlg-feedback');
-            announcement?.setText(scene.feedback);
-            announcement?.setAttribute('data-result', 'ok');
-            coach.card.querySelector('.mll5-quick-check')?.scrollIntoView?.({ block: 'nearest' });
-            coach.card.querySelector('.mll5-option')?.focus({ preventScroll: true });
-          } finally { coach.isBusy = false; }
+          await coach.finishPractice(lesson, scene.feedback);
         });
       }
     }
