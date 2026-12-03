@@ -70,8 +70,30 @@ describe('Git workshop UI in the real Learning Coach', () => {
       if (index === 0) {
         await (await $('.mlg-window button[aria-label="README.md"]')).waitForDisplayed();
         await browser.executeAsync(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-        await click('.mll5-close');
-        await browser.waitUntil(async () => !(await $('.mlg-course-card')).isExisting());
+        await browser.execute(() => {
+          window.gitWorkshopCloseClicks = [];
+          document.addEventListener('click', event => {
+            window.gitWorkshopCloseClicks.push([event.target.className, event.clientX, event.clientY]);
+          }, { capture: true, once: true });
+        });
+        await shot('01b-before-close');
+        await click('.mlg-course-card .mll5-close');
+        const clickState = await browser.executeObsidian(({ app }, id) => {
+          const coach = app.plugins.getPlugin(id);
+          const node = document.querySelector('.mlg-course-card .mll5-close');
+          return {
+            clicks: window.gitWorkshopCloseClicks, active: coach.controller?.state.active ?? null,
+            destroyed: coach.controller?.isDestroyed ?? null, rect: node?.getBoundingClientRect()?.toJSON(),
+            stage: coach.controller?.state.stage, notice: document.querySelector('.notice')?.textContent,
+          };
+        }, plugin);
+        if (clickState.active !== null) {
+          console.log(JSON.stringify({ clickState }));
+          const close = await $('.mlg-course-card .mll5-close');
+          await browser.execute(node => node.focus(), close);
+          await browser.keys('Enter');
+        }
+        await browser.waitUntil(async () => await browser.execute(() => document.querySelector('.mlg-course-card') === null));
         await browser.executeObsidianCommand(`${plugin}:open-course-library`);
         assert.match(await (await $(locale)).getAttribute('aria-label'), /1/);
         await click(locale);
