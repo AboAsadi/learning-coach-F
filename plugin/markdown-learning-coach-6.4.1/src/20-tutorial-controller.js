@@ -265,6 +265,7 @@ class TutorialController extends Component {
     this.resetCard();
     this.card.className = `mll5-card mll5-stage-${this.state.stage.toLowerCase()}`;
     this.card.toggleClass('mlg-course-card', Boolean(this.lesson.simulation));
+    this.card.toggleClass('mlg-vscode-card', this.courseDefinition?.id === 'git-vscode' && this.state.stage === 'QUESTION');
     if (this.state.stage !== 'DEMO_RUNNING') this.demoAnchorRect = null;
     this.spotlight.removeClass('is-visible');
     this.updateTarget(null);
@@ -284,7 +285,9 @@ class TutorialController extends Component {
 
     this.card.toggleClass('is-minimized', this.minimized);
     this.restartCardEntranceAnimation();
-    if (restoreFocus && !this.isDestroyed) this.card.querySelector('.mll5-primary:not([disabled]), .mll5-option:not([disabled]), .mll5-close')?.focus({ preventScroll: true });
+    const workbenchPrompt = this.minimized ? null : this.card.querySelector('.mlg-prompt');
+    if (!this.isDestroyed && workbenchPrompt) workbenchPrompt.focus({ preventScroll: true });
+    else if (restoreFocus && !this.isDestroyed) this.card.querySelector('.mll5-primary:not([disabled]), .mll5-option:not([disabled]), .mll5-close')?.focus({ preventScroll: true });
     this.scheduleReposition();
   }
 
@@ -1477,6 +1480,8 @@ class TutorialController extends Component {
     let best = null;
     if (this.manualPosition && this.manualPositionScope === this.positionScopeKey()) {
       best = { ...this.manualPosition, kind: 'manual', penalty: -1e12 };
+    } else if (this.card.hasClass('mlg-vscode-card') && !this.minimized) {
+      best = { left: (vw - cardRect.width) / 2, top: (vh - cardRect.height) / 2, kind: 'workshop' };
     } else if (this.plugin.settings.fixedPosition) {
       best = { left: vw - cardRect.width - margin, top: margin, kind: 'fixed', penalty: -1e11 };
     } else if (['DEMO_RUNNING','DEMO_REVIEW'].includes(this.state.stage) && this.demoPinnedPosition) {
