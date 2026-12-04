@@ -1,0 +1,7 @@
+{
+  "name": "devlab-live-vscode-test",
+  "publisher": "learning-coach-devlab",
+  "version": "0.0.1",
+  "engines": { "vscode": "^1.95.0" },
+  "main": "./test.cjs"
+}

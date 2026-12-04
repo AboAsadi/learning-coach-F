@@ -21,6 +21,14 @@ const COURSE_CATALOG = Object.freeze([
     finishText: 'برای تمرین مستقل، در مخزن تمرینی اسم دیگری پیشنهاد بده. تغییر را روی یک شاخه ثبت کن و از هم‌تیمی‌ات بخواه آن را بازبینی کند.',
   },
   {
+    id: 'git-vscode-live', title: 'Git و GitHub در VS Code واقعی', subtitle: 'تمرین در نرم‌افزار روی رایانهٔ خودت',
+    description: 'گام‌ها را از Obsidian دنبال کن و Git را در پنجرهٔ واقعی VS Code تمرین کن.',
+    icon: 'square-terminal', status: 'available', group: 'تمرین در VS Code', lessonBuilder: buildVscodeLiveLessons,
+    renderPractice: renderVscodeLivePractice, lengthLabel: '۸ گام', coachLabel: 'تمرین زندهٔ VS Code',
+    finishTitle: 'نسخهٔ مشترک را در VS Code گرفتی',
+    finishText: 'برای تمرین دوباره، در یک شاخهٔ تازه پیشنهاد دیگری بده و از هم‌تیمی‌ات درخواست بازبینی کن.',
+  },
+  {
     id: 'git-terminal', title: 'Git و GitHub با ترمینال', subtitle: 'کارگاه برنامه‌ریزی باشگاه',
     description: 'دستور بزن، خروجی Git را بخوان و از اولین Commit تا Pull Request و رفع تعارض تمرین کن.',
     icon: 'terminal', status: 'available', group: 'کارگاه ترمینال', lessonBuilder: buildGitTerminalLessons,

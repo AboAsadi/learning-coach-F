@@ -19,6 +19,7 @@ const parts = [
   "40-lessons.js",
   "41-git-course.js",
   "42-git-terminal-course.js",
+  "43-live-vscode-course.js",
   "50-course-files.js",
   "60-workspace-targeting.js",
   "70-positioning.js",
@@ -33,6 +34,18 @@ const parts = [
   "99-export.js",
 ];
 const bytes = Buffer.concat(parts.map(name => {
+  if (name === '43-live-vscode-course.js') {
+    const extension = path.resolve(dir, '../../extensions/learning-coach-vscode');
+    const embed = (binding, file) => {
+      const source = fs.readFileSync(path.join(extension, file), 'utf8');
+      return Buffer.from(`const ${binding} = (() => { const module = { exports: {} };\n${source}\nreturn module.exports; })();\n`);
+    };
+    return Buffer.concat([
+      embed('VscodePracticeBridge', 'bridge.cjs'),
+      embed('VscodePracticeCourse', 'course.cjs'),
+      fs.readFileSync(path.join(dir, 'src', name)),
+    ]);
+  }
   if (name === '90-telemetry-05-telemetry-subsystem.js') {
     const wrap=(name,source)=>Buffer.from('const '+name+' = (() => { const module = { exports: {} };\n'+source+'\nreturn module.exports; })();\n');
     const read=f=>fs.readFileSync(path.join(dir,'src',f),'utf8');
