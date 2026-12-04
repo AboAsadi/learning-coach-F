@@ -53,7 +53,7 @@ async function studio() {
   await (await $(modal)).waitForDisplayed();
 }
 async function closeStudio() {
-  await click(`${modal} .modal-close-button`);
+  await browser.keys('Escape');
   await browser.waitUntil(async () => !(await $(modal).isExisting()));
 }
 async function courseStep(type) {
