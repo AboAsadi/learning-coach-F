@@ -526,3 +526,54 @@ body.theme-dark {
 .mlt-practice .mlt-prompt,.mlt-practice .mlg-feedback { font-size:.86rem; margin-block:5px; }
 .mlt-hint,.mlt-real-commands code { display:block; text-align:left; overflow-wrap:anywhere; padding:3px 6px; border-radius:5px; background:var(--background-secondary); }
 .mlt-hint[hidden] { display:none; }
+
+/* Authoring and playback of portable course files. */
+.mlh-manage-courses { width:100%; min-height:36px; margin-block-start:10px; white-space:normal; }
+.mlcs-container { z-index:980; }
+.mlcs-modal { width:min(770px,calc(100vw - 28px)); }
+.mlcs-modal .modal-content { min-width:0; }
+.mlcs-modal .modal-content > h2 { margin:0 0 10px; font-size:1.35rem; }
+.mlcs-modal :is(h3,h4) { margin:0 0 4px; overflow-wrap:anywhere; }
+.mlcs-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-block:8px; }
+.mlcs-actions button { min-height:36px; height:auto; white-space:normal; }
+.mlcs-file[hidden],.mlcs-message:empty { display:none; }
+.mlcs-message { margin:8px 0; color:var(--text-normal); overflow-wrap:anywhere; }
+.mlcs-message.is-error,.mlp-step-status.is-error { color:var(--text-error); }
+.mlcs-list { display:grid; gap:8px; margin-top:12px; }
+.mlcs-course,.mlcs-editor,.mlcs-preview-panel {
+  padding:12px; border:1px solid var(--background-modifier-border); border-radius:12px;
+  min-width:0; background:var(--background-secondary);
+}
+.mlcs-course { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; }
+.mlcs-course .mlcs-actions { margin:0; }
+.mlcs-muted,.mlcs-empty { margin:4px 0; color:var(--text-muted); }
+.mlcs-field { display:grid; gap:4px; min-width:0; margin-block:8px; font-weight:600; }
+.mlcs-field :is(input,textarea,select) { width:100%; min-width:0; max-width:100%; font-weight:400; }
+.mlcs-field input[readonly] { color:var(--text-muted); }
+.mlcs-field [aria-invalid="true"] { border-color:var(--text-error); }
+.mlcs-field textarea { resize:vertical; }
+.mlcs-info { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
+.mlcs-picker { border-bottom:1px solid var(--background-modifier-border); margin-bottom:8px; padding-bottom:4px; }
+.mlcs-replace { padding:8px 10px; border-inline-start:3px solid var(--interactive-accent); }
+.mlcs-modal :is(button,input,textarea,select):focus-visible {
+  outline:2px solid var(--interactive-accent); outline-offset:2px;
+}
+.mlp-step { display:grid; gap:8px; min-width:0; line-height:1.8; }
+.mlp-step :is(p,pre,ol) { margin:0; overflow-wrap:anywhere; }
+.mlp-step-text,.mlp-step-prompt,.mlp-walkthrough li { white-space:pre-wrap; }
+.mlp-step-prompt { font-weight:700; }
+.mlp-step pre { padding:8px; white-space:pre-wrap; background:var(--background-primary-alt); border-radius:7px; }
+.mlp-step-status:empty { display:none; }
+.mlp-walkthrough { padding-inline-start:25px; }
+.mlp-walkthrough li { margin-block:4px; }
+.mlp-options,.mlp-practice-label { display:grid; gap:6px; }
+.mlp-option[aria-pressed="true"] { outline:2px solid var(--interactive-accent); outline-offset:-2px; }
+.mlp-answer { width:100%; min-height:84px; resize:vertical; }
+.mlp-hint { margin-top:6px; }
+.mlp-reveal,.mlp-check { margin-block:6px; }
+.mlp-next { justify-self:start; }
+@media (max-width:560px) {
+  .mlcs-info { grid-template-columns:minmax(0,1fr); }
+  .mlcs-modal .mlcs-actions { gap:6px; }
+  .mlcs-modal .mlcs-actions button { min-height:42px; }
+}

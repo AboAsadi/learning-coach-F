@@ -9,11 +9,13 @@ const parts = [
   'bundle-header.js',
   "00-runtime-and-core.js",
   "05-course-registry.js",
+  "06-course-package-runner.js",
   "08-auto-updater-core.js",
   "09-auto-updater.js",
   "10-plugin-and-settings.js",
   "11-assigned-plugins.js",
   "15-course-hub.js",
+  "16-course-studio.js",
   "20-tutorial-controller.js",
   "30-editor-guidance.js",
   "40-lessons.js",
@@ -33,6 +35,15 @@ const parts = [
   "99-export.js",
 ];
 const bytes = Buffer.concat(parts.map(name => {
+  if (name === '06-course-package-runner.js') {
+    const core = fs.readFileSync(path.join(dir, 'src', 'course-packages.cjs'), 'utf8');
+    const example = JSON.parse(fs.readFileSync(path.join(dir, 'courses', 'first-note.mlc.json'), 'utf8'));
+    return Buffer.concat([
+      Buffer.from(`const CoursePackages = (() => { const module = { exports: {} };\n${core}\nreturn module.exports; })();\n`),
+      Buffer.from(`const COURSE_PACKAGE_EXAMPLE = ${JSON.stringify(example)};\n`),
+      fs.readFileSync(path.join(dir, 'src', name)),
+    ]);
+  }
   if (name === '90-telemetry-05-telemetry-subsystem.js') {
     const wrap=(name,source)=>Buffer.from('const '+name+' = (() => { const module = { exports: {} };\n'+source+'\nreturn module.exports; })();\n');
     const read=f=>fs.readFileSync(path.join(dir,'src',f),'utf8');

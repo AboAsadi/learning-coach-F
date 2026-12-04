@@ -12,10 +12,11 @@ class LearningCourseHubView extends ItemView {
     this.contentEl.setAttribute('dir', 'rtl');
     this.contentEl.addClass('mlh-library');
     this.registerDomEvent(this.contentEl, 'click', async event => {
+      if (event.target?.closest?.('.mlh-manage-courses')) { this.plugin.openCourseStudio(); return; }
       const button = event.target?.closest?.('button[data-course-id]');
       if (!button || !this.contentEl.contains(button) || button.disabled) return;
       const id = button.getAttribute('data-course-id');
-      if (!isCourseAvailable(id)) return;
+      if (!isCourseAvailable(id, this.plugin.coursePackages)) return;
       button.disabled = true;
       try { await this.plugin.startCourse(id); }
       catch (error) { this.plugin.reportError(error); }
@@ -36,20 +37,23 @@ class LearningCourseHubView extends ItemView {
     names.createEl('h2', { text: 'مرکز آموزش' });
     header.createEl('p', { cls: 'mlh-header-desc', text: 'یک آموزش را انتخاب کن؛ مربی در همان محیط آبسیدین همراهت می‌شود.' });
 
-    for (const group of new Set(COURSE_CATALOG.map(course => course.group))) {
+    header.createEl('button', { cls: 'mlh-manage-courses', text: 'مدیریت دوره‌ها', attr: { type: 'button' } });
+
+    const courses = listCourseDefinitions(this.plugin.coursePackages);
+    for (const group of new Set(courses.map(course => course.group))) {
       const groupEl = el.createDiv({ cls: 'mlh-group' });
       groupEl.createEl('h3', { text: group });
-      for (const course of COURSE_CATALOG.filter(course => course.group === group)) {
-        const available = isCourseAvailable(course.id);
+      for (const course of courses.filter(course => course.group === group)) {
+        const available = course.status === 'available' && typeof course.lessonBuilder === 'function';
         const card = groupEl.createDiv({ cls: `mlh-course ${available ? 'is-available' : 'is-planned'}` });
         const top = card.createDiv({ cls: 'mlh-course-top' });
         const icon = top.createSpan({ cls: 'mlh-course-icon', attr: { 'aria-hidden': 'true' } });
         try { setIcon(icon, course.icon); } catch (_) { icon.setText('✦'); }
         const title = top.createDiv({ cls: 'mlh-course-copy' });
         title.createEl('h4', { text: course.title });
-        title.createDiv({ cls: 'mlh-course-subtitle', text: course.subtitle });
+        if (course.subtitle) title.createDiv({ cls: 'mlh-course-subtitle', text: course.subtitle });
         top.createSpan({ cls: 'mlh-course-length', text: course.lengthLabel });
-        card.createEl('p', { cls: 'mlh-course-description', text: course.description });
+        if (course.description) card.createEl('p', { cls: 'mlh-course-description', text: course.description });
         if (available) {
           const lessons = course.lessonBuilder();
           const state = this.plugin.data.courses?.[course.id];
