@@ -1,0 +1,76 @@
+// Command palette registry; IDs are stable for Obsidian hotkeys.
+// Every entry has an actual handler. Unsafe operations are confirmed in the UI.
+function commandSpecs(){
+ const rows=[];
+ const add=(id,name,run,needsRepo=true)=>rows.push({id,name,run,needsRepo});
+ const act=(id,name,fn)=>add(id,name,p=>p.action(name,()=>fn(p.git,p)));
+ const ask=(id,name,fields,fn,warning)=>add(id,name,p=>p.prompt(name,fields,v=>warning?p.confirm(name,warning,()=>fn(p.git,v,p)):p.action(name,()=>fn(p.git,v,p))));
+ const field=(key,label,value='')=>({key,label,value});
+ add('init','Initialize Repository',p=>p.init(),false);
+ add('clone','Clone',p=>p.cloneRepo(),false);
+ add('clone-recursive','Clone (Recursive)',p=>p.cloneRepo(true),false);
+ add('open-repository','Open Repository',p=>p.addRepo(),false);
+ add('select-repository','Select Repository',p=>p.selectRepo(),false);
+ add('discover-repositories','Discover Repositories',p=>p.discoverRepositories(),false);
+ add('close-repository','Close Repository',p=>p.closeRepository(),true);
+ add('close-other-repositories','Close Other Repositories',p=>p.closeOtherRepositories());
+ add('refresh','Refresh',p=>p.refresh(),false);
+ add('checkout','Checkout to...',p=>p.checkoutPicker());
+ add('checkout-detached','Checkout Detached...',p=>p.checkoutPicker('detached'));
+ add('branch','Create Branch...',p=>p.createBranchPrompt());
+ add('branch-from','Create Branch From...',p=>p.checkoutPicker('from'));
+ add('delete-branch','Delete Branch...',p=>p.refAction('Delete Branch','branch',r=>p.git.deleteBranch(r.name),'Only fully merged local branches can be deleted.'));
+ add('rename-branch','Rename Branch...',p=>p.refAction('Rename Branch','branch',r=>p.prompt('Rename '+r.name,[field('name','New branch name',r.name)],v=>p.action('Rename Branch',()=>p.git.renameBranch(r.name,v.name)))));
+ add('merge','Merge...',p=>p.refAction('Merge','branch',r=>p.git.merge(r.ref),'Merge the selected branch into the current branch.'));
+ add('rebase','Rebase Branch...',p=>p.refAction('Rebase','branch',r=>p.git.rebase(r.ref),'Rewrite current branch commits onto the selected branch.'));
+ add('interactive-rebase','Interactive Rebase...',p=>p.interactiveRebase());
+ for(const op of ['merge','rebase','cherry-pick'])add(op+'-abort','Abort '+op.replace(/(^|-)(\w)/g,(_,a,b)=>(a?' ':'')+b.toUpperCase()),p=>p.operationAction(op,'abort'));
+ add('continue-operation','Continue Merge / Rebase / Cherry Pick',p=>p.operationAction(p.state.operation,'continue'));
+ add('skip-rebase','Skip Rebase Commit',p=>p.confirm('Skip current commit?','The current replayed commit will be omitted.',()=>p.git.skipRebase()));
+ ask('cherry-pick','Cherry Pick...',[field('ref','Commit hash or ref')],async(g,v)=>g.cherryPick(await g.resolveRef(v.ref)),'Apply the chosen commit to the current branch.');
+ ask('create-tag','Create Tag...',[field('name','Tag name')],(g,v)=>g.createTag(v.name));
+ add('delete-tag','Delete Tag...',p=>p.refAction('Delete Tag','tag',r=>p.git.deleteTag(r.name),'Delete the selected local tag.'));
+ for(const [id,title,kind] of [['delete-remote-branch','Delete Remote Branch...','heads'],['delete-remote-tag','Delete Remote Tag...','tags']])ask(id,title,[field('remote','Remote','origin'),field('name','Ref name')],(g,v)=>g.removeRemoteRef(v.remote,kind,v.name),'This deletes a reference on the remote server. Confirm the remote and name.');
+ for(const [id,name,kind] of [['stage','Stage Changes','stage'],['unstage','Unstage Changes','unstage'],['open-change','Open Changes','diff'],['open-file','Open File','file'],['open-head-file','Open File (HEAD)','head'],['clean','Discard Changes','discard'],['open-merge-editor','Resolve in Merge Editor','merge'],['ignore','Add to .gitignore','ignore'],['file-history','Show File History','history'],['blame','Show Blame','blame']])add(id,name,p=>p.fileAction(kind));
+ for(const [id,title,kind] of [['clean-all','Discard All Changes','all'],['clean-all-tracked','Discard All Tracked Changes','tracked'],['clean-all-untracked','Discard All Untracked Changes','untracked']])add(id,title,p=>p.discardGroup(kind));
+ add('rename','Rename',p=>p.fileAction('rename'));add('delete','Delete',p=>p.fileAction('delete'));
+ add('stage-all','Stage All Changes',p=>p.confirm('Stage all changes?','Stages all non-ignored repository files, including unignored vault configuration.',()=>p.git.stageAll()));
+ for(const [id,name,kind] of [['stage-all-tracked','Stage All Tracked Changes','tracked'],['stage-all-untracked','Stage All Untracked Changes','untracked'],['stage-all-merge','Stage All Merge Changes','merge']])add(id,name,p=>p.confirm(name+'?',kind==='merge'?'Only use this after reviewing conflict resolutions.':'Stage all files in this group.',()=>p.git.stageGroup(kind)));
+ act('unstage-all','Unstage All Changes',g=>g.unstageAll());
+ add('stage-selected-ranges','Stage Selected Ranges',p=>p.diffSelection(false));
+ add('stage-block','Stage Block',p=>p.diffSelection(false,true));
+ add('stage-selection','Stage Selection',p=>p.diffSelection(false));
+ add('unstage-selected-ranges','Unstage Selected Ranges',p=>p.diffSelection(true));
+ add('revert-selected-ranges','Revert Selected Ranges',p=>p.diffSelection(false,false,true));
+ for(const [id,name,kind] of [['view-changes','Open Working Changes','working'],['view-staged-changes','Open Staged Changes','staged'],['view-untracked-changes','Open Untracked Changes','untracked'],['open-all-changes','Open All Changes','all']])add(id,name,p=>p.fileAction('diff',kind));
+ for(const [id,name,opts] of [['commit','Commit',{}],['commit-staged','Commit Staged',{}],['commit-all','Commit All',{all:true}],['commit-amend','Commit (Amend)',{amend:true}],['commit-staged-amend','Commit Staged (Amend)',{amend:true}],['commit-all-amend','Commit All (Amend)',{all:true,amend:true}],['commit-signed','Commit (Signed Off)',{signoff:true}],['commit-staged-signed','Commit Staged (Signed Off)',{signoff:true}],['commit-all-signed','Commit All (Signed Off)',{all:true,signoff:true}],['commit-empty','Commit Empty',{empty:true}]]){
+  add(id,name,p=>p.commitPrompt(name,opts));add(id+'-no-verify',name+' (No Verify)',p=>p.commitPrompt(name+' (No Verify)',{...opts,noVerify:true}));
+ }
+ add('undo-commit','Undo Last Commit',p=>p.confirm('Undo last commit?','Move HEAD to its parent, preserve index and working files, and create a local backup branch.',async()=>{const backup=await p.git.undoCommit();p.log('Backup: '+backup);}));
+ for(const [id,name,mode] of [['fetch','Fetch','default'],['fetch-prune','Fetch (Prune)','prune'],['fetch-all','Fetch From All Remotes','all']])act(id,name,g=>g.fetchVariant(mode));
+ act('pull','Pull',g=>g.pull());add('pull-rebase','Pull (Rebase)',p=>p.confirm('Pull with rebase?','Fetch and replay local commits onto upstream.',()=>p.git.run(['pull','--rebase'],{timeout:120000})));
+ ask('pull-from','Pull from...',[field('remote','Remote','origin'),field('branch','Branch','main')],(g,v)=>g.pullFrom(v.remote,v.branch));
+ add('push','Push',p=>p.push());add('publish','Publish Branch...',p=>p.push());
+ add('push-force','Push (Force With Lease)',p=>p.forcePush(false));
+ add('push-with-tags-force','Push (Follow Tags, Force With Lease)',p=>p.forcePush(true));
+ ask('push-to','Push to...',[field('remote','Remote','origin'),field('branch','Remote branch','main')],(g,v)=>g.pushTo(v.remote,v.branch));
+ add('push-to-force','Push to... (Force With Lease)',p=>p.forcePushTo());
+ act('push-tags','Push Tags',g=>g.run(['push','--tags'],{timeout:120000}));
+ act('push-with-tags','Push (Follow Tags)',g=>g.run(['push','--follow-tags'],{timeout:120000}));
+ add('sync','Sync',p=>p.sync());add('sync-rebase','Sync (Rebase)',p=>p.confirm('Sync with rebase?','Pull with rebase, then push without force.',async()=>{await p.git.run(['pull','--rebase'],{timeout:120000});await p.git.push();}));
+ ask('add-remote','Add Remote...',[field('name','Name','origin'),field('url','URL')],(g,v)=>g.addRemote(v.name,v.url));
+ add('remove-remote','Remove Remote',p=>p.manageRemotes());add('manage-remotes','Manage Remotes',p=>p.manageRemotes());
+ add('set-upstream','Set Upstream...',p=>p.refAction('Set Upstream','remote',r=>p.git.setUpstream(r.ref)));
+ add('unset-upstream','Unset Upstream',p=>p.confirm('Unset upstream?','Remove tracking configuration for the current branch.',()=>p.git.unsetUpstream()));
+ for(const [id,name,mode] of [['stash','Stash','tracked'],['stash-include-untracked','Stash (Include Untracked)','untracked'],['stash-staged','Stash Staged','staged']])ask(id,name,[field('message','Optional message')],(g,v)=>g.stashVariant(v.message,mode));
+ for(const [id,name,op,latest] of [['stash-pop','Pop Stash...','pop',false],['stash-pop-latest','Pop Latest Stash','pop',true],['stash-apply','Apply Stash...','apply',false],['stash-apply-latest','Apply Latest Stash','apply',true],['stash-drop','Drop Stash...','drop',false],['stash-view','View Stash...','view',false]])add(id,name,p=>p.pickStash(op,latest));
+ add('stash-drop-all','Drop All Stashes...',p=>p.confirm('Drop all stashes?','All local stashes will be removed.',()=>p.git.run(['stash','clear'])));
+ add('create-worktree','Create Worktree...',p=>p.manageWorktrees());add('delete-worktree','Delete Worktree...',p=>p.removeWorktree());add('open-worktree','Open Worktree in Current Vault',p=>p.pickWorktree());
+ add('submodules','List / Update Submodules',p=>p.submoduleMenu());
+ ask('compare-ref','Compare References...',[field('left','Base ref','HEAD'),field('right','Target ref')],async(g,v,p)=>p.openDiff('Compare '+v.left+' → '+v.right,await g.compareRefs(v.left,v.right)));
+ add('show-output','Show Git Output',p=>p.showOutput(),false);
+ add('close-all-diff-editors','Close All Diff Editors',p=>p.closeDiffs(),false);
+ add('open','Open Source Control',p=>p.open(),false);
+ return rows;
+}
+module.exports={commandSpecs};

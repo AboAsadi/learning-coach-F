@@ -10,6 +10,12 @@
     "verify:baseline": "node verify-baseline.mjs",
     "check": "npm run build && node --check main.js && npm test",
     "verify:snapshot": "node tools/verify-snapshot.mjs",
-    "stress:recovery": "node tools/stress-recovery-sqlite.cjs"
+    "stress:recovery": "node tools/stress-recovery-sqlite.cjs",
+    "build:integrated": "node build-integrated.mjs",
+    "test:integrated": "node --test scm/test/*.test.cjs tests/scm-integration.test.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0",
+    "monaco-editor": "0.52.2"
   }
 }
