@@ -11,6 +11,7 @@ const bridge = require(join(root, 'extensions', 'learning-coach-vscode', 'bridge
 const out = join(root, '.devlab-reports', 'live-vscode');
 const plugin = 'markdown-learning-coach-v5';
 const launcher = '.mlh-launch[data-course-id="git-vscode-live"]';
+const practiceButton = text => `//div[@class='mlv-controls']/button[normalize-space(.)='${text}']`;
 async function click(locator) {
   const element = await $(locator);
   await element.waitForClickable({ timeout: 10000 });
@@ -35,7 +36,7 @@ describe('Real Obsidian and VS Code practice bridge', () => {
       assert.equal(await $(`.mlh-launch[data-course-id="${id}"]`).isExisting(), true);
     }
     await click(launcher);
-    await click('.mlv-controls button=آماده‌کردن پوشهٔ تمرینی');
+    await click(practiceButton('آماده‌کردن پوشهٔ تمرینی'));
     await browser.waitUntil(async () => Boolean((await progress())?.session));
     const { session: id } = await progress();
     const session = await bridge.openSession(id);
@@ -72,7 +73,7 @@ describe('Real Obsidian and VS Code practice bridge', () => {
         await browser.waitUntil(async () => Boolean((await bridge.readStatus(session))?.[step]), {
           timeout: 18000, timeoutMsg: `VS Code has not reported ${step}`,
         });
-        await click('.mlv-controls button=تأیید قدم و ادامه');
+        await click(practiceButton('تأیید قدم و ادامه'));
         await click(`.mll5-option=${answers[i]}`);
         await click('.mll5-primary');
       }
