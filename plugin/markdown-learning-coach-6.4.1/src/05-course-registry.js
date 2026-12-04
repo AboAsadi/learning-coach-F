@@ -44,9 +44,21 @@ const COURSE_CATALOG = Object.freeze([
     icon: 'layout-dashboard', status: 'planned', group: 'در راه', lengthLabel: 'به‌زودی',
   },
 ]);
-function getCourseDefinition(id) { return COURSE_CATALOG.find(course => course.id === id) || null; }
-function isCourseAvailable(id) {
-  const course = getCourseDefinition(id);
+function listCourseDefinitions(packages = []) {
+  return [
+    ...COURSE_CATALOG.filter(course => course.status === 'available'),
+    ...packages.map(packagedCourse),
+    ...COURSE_CATALOG.filter(course => course.status !== 'available'),
+  ];
+}
+function getCourseDefinition(id, packages = []) {
+  const builtin = COURSE_CATALOG.find(course => course.id === id);
+  if (builtin) return builtin;
+  const pack = packages.find(item => CoursePackages.key(item.id) === id);
+  return pack ? packagedCourse(pack) : null;
+}
+function isCourseAvailable(id, packages = []) {
+  const course = getCourseDefinition(id, packages);
   return !!course && course.status === 'available' && typeof course.lessonBuilder === 'function';
 }
 

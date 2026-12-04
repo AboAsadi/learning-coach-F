@@ -435,7 +435,7 @@ class TutorialController extends Component {
         this.state.stage = 'DEMO_READY';
       } else if (this.state.stage === 'FINISHED') {
         this.state.lessonIndex = Math.max(0, this.lessons.length - 1);
-        this.state.stage = this.lesson.simulation ? 'QUESTION' : 'COMPLETE';
+        this.state.stage = this.lesson.simulation || this.courseDefinition?.renderLesson ? 'QUESTION' : 'COMPLETE';
       } else if (this.state.stage === 'COMPLETE') {
         // Reviewing a previous stage must not erase completion or immediately auto-forward.
         this.state.stage = this.state.exercise?.lessonId === this.lesson.id ? 'EXERCISE' : (this.state.demoDone[this.lesson.id] ? 'DEMO_REVIEW' : 'DEMO_READY');
@@ -449,7 +449,8 @@ class TutorialController extends Component {
       } else if (this.state.stage === 'QUESTION' && this.state.lessonIndex > 0) {
         this.state.lessonIndex -= 1;
         const prev = this.lessons[this.state.lessonIndex];
-        this.state.stage = !prev.simulation && this.state.completed.includes(prev.id) ? 'COMPLETE' : 'QUESTION';
+        this.state.stage = !prev.simulation && !this.courseDefinition?.renderLesson
+          && this.state.completed.includes(prev.id) ? 'COMPLETE' : 'QUESTION';
         this.state.createdCandidate = null;
         this.state.candidateVerified = false;
         if (this.state.exercise?.lessonId !== prev.id) this.state.exercise = null;
@@ -465,6 +466,11 @@ class TutorialController extends Component {
   renderQuestion() {
     const l = this.lesson;
     this.renderTop('آماده شو');
+    if (this.courseDefinition?.renderLesson) {
+      this.card.createEl('h2', { text: l.title, attr: { dir: 'auto' } });
+      this.courseDefinition.renderLesson(this, l);
+      return;
+    }
     if (!l.simulation && this.state.lessonIndex === 0 && !this.state.completed.length) {
       const welcome = this.card.createDiv({ cls: 'mll5-welcome' });
       welcome.createDiv({ cls: 'mll5-welcome-emblem', text: '✦', attr: { 'aria-hidden': 'true' } });
@@ -529,11 +535,16 @@ class TutorialController extends Component {
     const l = this.lesson;
     if (l.simulation && !this.state.demoDone[l.id]) return;
     if (!l.question.options.some(opt => opt.correct && opt.id === this.state.answers[l.id])) return;
+    await this.advanceQuestion(l);
+  }
+
+  async advanceQuestion(lesson) {
+    if (this.isBusy || this.isDestroyed || this.lesson !== lesson || this.state.stage !== 'QUESTION') return;
     this.clearRevisitHold();
     this.isBusy = true;
     try {
-      if (l.questionOnly) {
-        if (!this.state.completed.includes(l.id)) this.state.completed.push(l.id);
+      if (lesson.questionOnly || this.courseDefinition?.renderLesson) {
+        if (!this.state.completed.includes(lesson.id)) this.state.completed.push(lesson.id);
         if (this.state.lessonIndex === this.lessons.length - 1) this.state.stage = 'FINISHED';
         else {
           this.state.lessonIndex += 1;
@@ -1028,11 +1039,12 @@ class TutorialController extends Component {
     this.card.createEl('h2', { text: this.courseDefinition?.finishTitle || 'حالا Markdown فقط علامت نیست.' });
     this.card.createEl('p', { text: this.courseDefinition?.finishText || 'دوره را تمام کردی. این بررسی، شکل Markdown را می‌سنجد؛ برای سنجش یادگیری، بعداً بدون دیدن نمونه یک یادداشت تازه بساز.' });
     const helped = Object.keys(this.state.assisted).filter(id => this.state.assisted[id]?.some(kind => ['exercise', 'question', 'hint'].includes(kind))).length;
-    this.card.createEl('p', { text: this.lesson.simulation
-      ? `${this.state.completed.length} مأموریت تمرینی کامل شد.`
+    const packaged = Boolean(this.courseDefinition?.renderLesson);
+    this.card.createEl('p', { text: this.lesson.simulation || packaged
+      ? `${this.state.completed.length} ${packaged ? 'گام' : 'مأموریت تمرینی'} کامل شد.`
       : `${this.state.completed.length} درس تکمیل شد؛ در ${helped} درس از پاسخ یا راهنمایی استفاده کردی.` });
-    if (this.lesson.simulation) {
-      const review = this.card.createEl('button', { cls: 'mll5-help', text: 'مرور آخرین مأموریت', attr: { type: 'button' } });
+    if (this.lesson.simulation || packaged) {
+      const review = this.card.createEl('button', { cls: 'mll5-help', text: packaged ? 'مرور آخرین گام' : 'مرور آخرین مأموریت', attr: { type: 'button' } });
       this.registerDomEvent(review, 'click', () => this.goBack());
     }
     const btn = this.card.createEl('button', { cls: 'mll5-primary', text: 'تمام', attr: { type: 'button' } });
