@@ -19,6 +19,9 @@ const pathValue = value => typeof value === 'string' && value.length > 0 && !val
 function normalizeState(saved, defaults, lessonIds) {
   const input = record(saved), state = copy(defaults);
   state.active = input.active === true;
+  if (typeof input.vscodePracticeId === 'string' && /^[a-f0-9]{32}$/.test(input.vscodePracticeId)) {
+    state.vscodePracticeId = input.vscodePracticeId;
+  }
   state.lessonIndex = Number.isInteger(input.lessonIndex) && input.lessonIndex >= 0 && input.lessonIndex < lessonIds.length ? input.lessonIndex : 0;
   state.stage = STAGES.has(input.stage) ? input.stage : 'QUESTION';
   if (state.lessonIndex !== input.lessonIndex) state.stage = 'QUESTION';
@@ -255,6 +258,14 @@ const COURSE_CATALOG = Object.freeze([
     lengthLabel: '۶ مأموریت', coachLabel: 'کارگاه Git در VS Code',
     finishTitle: 'پیشنهادت به نسخهٔ تیم رسید',
     finishText: 'برای تمرین مستقل، در مخزن تمرینی اسم دیگری پیشنهاد بده. تغییر را روی یک شاخه ثبت کن و از هم‌تیمی‌ات بخواه آن را بازبینی کند.',
+  },
+  {
+    id: 'git-vscode-live', title: 'Git و GitHub در VS Code واقعی', subtitle: 'تمرین در نرم‌افزار روی رایانهٔ خودت',
+    description: 'گام‌ها را از Obsidian دنبال کن و Git را در پنجرهٔ واقعی VS Code تمرین کن.',
+    icon: 'square-terminal', status: 'available', group: 'تمرین در VS Code', lessonBuilder: buildVscodeLiveLessons,
+    renderPractice: renderVscodeLivePractice, lengthLabel: '۸ گام', coachLabel: 'تمرین زندهٔ VS Code',
+    finishTitle: 'نسخهٔ مشترک را در VS Code گرفتی',
+    finishText: 'برای تمرین دوباره، در یک شاخهٔ تازه پیشنهاد دیگری بده و از هم‌تیمی‌ات درخواست بازبینی کن.',
   },
   {
     id: 'git-terminal', title: 'Git و GitHub با ترمینال', subtitle: 'کارگاه برنامه‌ریزی باشگاه',
@@ -1879,6 +1890,7 @@ class TutorialController extends Component {
   }
 
   get lesson() { return this.lessons[this.state.lessonIndex]; }
+  get hasPractice() { return Boolean(this.courseDefinition?.renderPractice); }
 
   async start() {
     this.buildShell();
@@ -2091,7 +2103,7 @@ class TutorialController extends Component {
     this.renderedStage = this.state.stage;
     this.resetCard();
     this.card.className = `mll5-card mll5-stage-${this.state.stage.toLowerCase()}`;
-    this.card.toggleClass('mlg-course-card', Boolean(this.lesson.simulation));
+    this.card.toggleClass('mlg-course-card', this.hasPractice);
     this.card.toggleClass('mlg-vscode-card', this.courseDefinition?.id === 'git-vscode' && this.state.stage === 'QUESTION');
     if (this.state.stage !== 'DEMO_RUNNING') this.demoAnchorRect = null;
     this.spotlight.removeClass('is-visible');
@@ -2262,7 +2274,7 @@ class TutorialController extends Component {
         this.state.stage = 'DEMO_READY';
       } else if (this.state.stage === 'FINISHED') {
         this.state.lessonIndex = Math.max(0, this.lessons.length - 1);
-        this.state.stage = this.lesson.simulation ? 'QUESTION' : 'COMPLETE';
+        this.state.stage = this.hasPractice ? 'QUESTION' : 'COMPLETE';
       } else if (this.state.stage === 'COMPLETE') {
         // Reviewing a previous stage must not erase completion or immediately auto-forward.
         this.state.stage = this.state.exercise?.lessonId === this.lesson.id ? 'EXERCISE' : (this.state.demoDone[this.lesson.id] ? 'DEMO_REVIEW' : 'DEMO_READY');
@@ -2276,7 +2288,7 @@ class TutorialController extends Component {
       } else if (this.state.stage === 'QUESTION' && this.state.lessonIndex > 0) {
         this.state.lessonIndex -= 1;
         const prev = this.lessons[this.state.lessonIndex];
-        this.state.stage = !prev.simulation && this.state.completed.includes(prev.id) ? 'COMPLETE' : 'QUESTION';
+        this.state.stage = !this.hasPractice && this.state.completed.includes(prev.id) ? 'COMPLETE' : 'QUESTION';
         this.state.createdCandidate = null;
         this.state.candidateVerified = false;
         if (this.state.exercise?.lessonId !== prev.id) this.state.exercise = null;
@@ -2292,7 +2304,7 @@ class TutorialController extends Component {
   renderQuestion() {
     const l = this.lesson;
     this.renderTop('آماده شو');
-    if (!l.simulation && this.state.lessonIndex === 0 && !this.state.completed.length) {
+    if (!this.hasPractice && this.state.lessonIndex === 0 && !this.state.completed.length) {
       const welcome = this.card.createDiv({ cls: 'mll5-welcome' });
       welcome.createDiv({ cls: 'mll5-welcome-emblem', text: '✦', attr: { 'aria-hidden': 'true' } });
       welcome.createDiv({ cls: 'mll5-welcome-eyebrow', text: 'به کارگاه یادگیری خوش آمدی' });
@@ -2300,7 +2312,7 @@ class TutorialController extends Component {
     }
     this.card.createEl('h2', { text: l.title });
     this.card.createEl('p', { cls: 'mll5-overview', text: l.overview || l.explain || '' });
-    if (l.simulation) {
+    if (this.hasPractice) {
       this.courseDefinition.renderPractice(this, l);
       if (!this.state.demoDone[l.id]) return;
     }
@@ -2331,7 +2343,7 @@ class TutorialController extends Component {
       this.showInlineFeedback(l.question.feedback, true);
       const next = this.card.createEl('button', { cls: 'mll5-primary', text: 'ادامه', attr: { type: 'button' } });
       this.registerDomEvent(next, 'click', () => this.continueQuestion());
-    } else if (!l.simulation) this.renderAssistButton('پاسخ را نشان بده', 'question');
+    } else if (!this.hasPractice) this.renderAssistButton('پاسخ را نشان بده', 'question');
   }
 
   async finishPractice(lesson, feedback, transcript = '') {
@@ -2354,7 +2366,7 @@ class TutorialController extends Component {
   async continueQuestion() {
     if (this.isBusy || this.state.stage !== 'QUESTION') return;
     const l = this.lesson;
-    if (l.simulation && !this.state.demoDone[l.id]) return;
+    if (this.hasPractice && !this.state.demoDone[l.id]) return;
     if (!l.question.options.some(opt => opt.correct && opt.id === this.state.answers[l.id])) return;
     this.clearRevisitHold();
     this.isBusy = true;
@@ -2855,10 +2867,10 @@ class TutorialController extends Component {
     this.card.createEl('h2', { text: this.courseDefinition?.finishTitle || 'حالا Markdown فقط علامت نیست.' });
     this.card.createEl('p', { text: this.courseDefinition?.finishText || 'دوره را تمام کردی. این بررسی، شکل Markdown را می‌سنجد؛ برای سنجش یادگیری، بعداً بدون دیدن نمونه یک یادداشت تازه بساز.' });
     const helped = Object.keys(this.state.assisted).filter(id => this.state.assisted[id]?.some(kind => ['exercise', 'question', 'hint'].includes(kind))).length;
-    this.card.createEl('p', { text: this.lesson.simulation
+    this.card.createEl('p', { text: this.hasPractice
       ? `${this.state.completed.length} مأموریت تمرینی کامل شد.`
       : `${this.state.completed.length} درس تکمیل شد؛ در ${helped} درس از پاسخ یا راهنمایی استفاده کردی.` });
-    if (this.lesson.simulation) {
+    if (this.hasPractice) {
       const review = this.card.createEl('button', { cls: 'mll5-help', text: 'مرور آخرین مأموریت', attr: { type: 'button' } });
       this.registerDomEvent(review, 'click', () => this.goBack());
     }
@@ -3273,6 +3285,7 @@ class TutorialController extends Component {
       assisted: { ...(this.state.assisted || {}) },
       bindings: { ...(this.state.bindings || {}) },
       courseFolderPath: this.state.courseFolderPath || null,
+      ...(this.state.vscodePracticeId ? { vscodePracticeId: this.state.vscodePracticeId } : {}),
     });
   }
 
@@ -4430,6 +4443,304 @@ function renderGitTerminalPractice(coach, lesson) {
   const evidence = details.createEl('p');
   evidence.createEl('strong', { text: 'نشانهٔ موفقیت' });
   evidence.createSpan({ text: lesson.evidence });
+}
+const VscodePracticeBridge = (() => { const module = { exports: {} };
+'use strict';
+
+const fs = require('node:fs/promises');
+const { constants } = require('node:fs');
+const { randomBytes } = require('node:crypto');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const prefix = 'learning-coach-vscode-';
+const folder = 'club-mascot';
+const file = 'README.md';
+const feature = 'team/mascot';
+const initial = '# باشگاه رباتیک\n\nنام ربات · هنوز انتخاب نشده\n';
+const revised = '# باشگاه رباتیک\n\nنام ربات · جرقه\n';
+const stages = ['initialize', 'stage', 'commit', 'publish', 'branch', 'push', 'review', 'pull'];
+const idPattern = /^[a-f0-9]{32}$/;
+const maxBytes = 8192;
+const freshness = 20000;
+
+async function readJson(filename) {
+  const stat = await fs.lstat(filename);
+  if (!stat.isFile() || stat.size > maxBytes) throw new Error('Invalid practice exchange file');
+  const handle = await fs.open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const buffer = Buffer.alloc(maxBytes + 1);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    if (bytesRead > maxBytes) throw new Error('Practice exchange file is too large');
+    return JSON.parse(buffer.toString('utf8', 0, bytesRead));
+  } finally { await handle.close(); }
+}
+
+async function writeJson(session, file, value) {
+  // Renaming a complete file lets the other process read it without locks.
+  const temporary = path.join(session.root, `.${randomBytes(8).toString('hex')}.tmp`);
+  try {
+    await fs.writeFile(temporary, JSON.stringify(value) + '\n', { flag: 'wx', mode: 0o600 });
+    await fs.rename(temporary, path.join(session.root, file));
+  } finally {
+    await fs.unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  }
+}
+
+async function openSession(id, base = os.tmpdir()) {
+  if (typeof id !== 'string' || !idPattern.test(id)) throw new Error('Invalid practice ID');
+  const root = path.join(await fs.realpath(base), prefix + id);
+  const workspace = path.join(root, folder);
+  const rootInfo = await fs.lstat(root);
+  if (!rootInfo.isDirectory() || (process.platform !== 'win32' && (rootInfo.mode & 0o077))) {
+    throw new Error('Practice directory must be private');
+  }
+  if (!(await fs.lstat(workspace)).isDirectory()) throw new Error('Invalid workspace');
+  const session = await readJson(path.join(root, 'session.json'));
+  if (session?.version !== 1 || session.id !== id) throw new Error('Invalid practice descriptor');
+  return { id, root, workspace };
+}
+
+async function createSession(base = os.tmpdir()) {
+  const id = randomBytes(16).toString('hex');
+  const root = path.join(await fs.realpath(base), prefix + id);
+  const workspace = path.join(root, folder);
+  await fs.mkdir(root, { mode: 0o700 });
+  await fs.mkdir(workspace, { mode: 0o700 });
+  await fs.writeFile(path.join(workspace, file), initial, { flag: 'wx', mode: 0o600 });
+  const session = { id, root, workspace };
+  await writeJson(session, 'session.json', { version: 1, id });
+  return session;
+}
+
+async function fromWorkspace(workspace, base = os.tmpdir()) {
+  // Inspect the current folder only. Never enumerate workshops or accept a path from exchange files.
+  const candidate = path.basename(path.dirname(workspace));
+  if (path.basename(workspace) !== folder || !candidate.startsWith(prefix)) return null;
+  const session = await openSession(candidate.slice(prefix.length), base);
+  return samePath(await fs.realpath(workspace), await fs.realpath(session.workspace)) ? session : null;
+}
+
+function samePath(left, right) {
+  const normalize = value => process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value);
+  return normalize(left) === normalize(right);
+}
+
+function codeUri(session) {
+  const url = pathToFileURL(session.workspace + path.sep);
+  if (url.hostname) throw new Error('VS Code practice requires a local workspace');
+  return `vscode://file${url.pathname}`;
+}
+
+function setGoal(session, stage) {
+  if (!stages.includes(stage)) throw new Error('Unknown practice stage');
+  return writeJson(session, 'goal.json', { version: 1, id: session.id, stage });
+}
+
+async function readGoal(session) {
+  const goal = await readJson(path.join(session.root, 'goal.json'));
+  if (goal?.version !== 1 || goal.id !== session.id || !stages.includes(goal.stage)) throw new Error('Invalid practice goal');
+  return goal.stage;
+}
+
+function projectChecks(checks) {
+  return Object.fromEntries(stages.map(stage => [stage, checks?.[stage] === true]));
+}
+
+function writeStatus(session, checks) {
+  return writeJson(session, 'status.json', { version: 1, id: session.id, time: Date.now(), checks: projectChecks(checks) });
+}
+
+async function readStatus(session, now = Date.now()) {
+  let payload;
+  try { payload = await readJson(path.join(session.root, 'status.json')); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  if (payload?.version !== 1 || payload.id !== session.id || !Number.isSafeInteger(payload.time)) {
+    throw new Error('Invalid practice status');
+  }
+  if (payload.time > now + 1000 || now - payload.time > freshness) return null;
+  return projectChecks(payload.checks);
+}
+
+module.exports = {
+  file, feature, initial, revised, stages, createSession, openSession, fromWorkspace,
+  samePath, codeUri, setGoal, readGoal, writeStatus, readStatus,
+};
+
+return module.exports; })();
+const VscodePracticeCourse = (() => { const module = { exports: {} };
+'use strict';
+
+const courses = [
+  {
+    id: 'initialize', title: 'مخزن تمرینی را در VS Code بساز',
+    action: 'در پنجرهٔ تمرینی VS Code، Source Control را از نوار سمت چپ باز کن و Initialize Repository را بزن.',
+    evidence: 'افزونهٔ Git در VS Code مخزن را در همین پوشه شناخته است.',
+    question: 'Git در این مرحله کجا تاریخچه را نگه می‌دارد؟', right: 'در پوشهٔ تمرینی همین رایانه', wrong: 'در حساب GitHub',
+    feedback: 'Initialize Repository یک مخزن محلی ایجاد می‌کند.',
+  },
+  {
+    id: 'stage', title: 'README را برای ثبت انتخاب کن',
+    action: 'در Changes، روی README.md بزن تا تغییر را ببینی. بعد روی + کنار همان فایل بزن.',
+    evidence: 'VS Code تأیید کرد README.md برای Commit انتخاب شده یا قبلاً در تاریخچه ثبت شده است.',
+    question: 'کدام فایل برای Commit انتخاب شد؟', right: 'README.md', wrong: 'تمام فایل‌های رایانه',
+    feedback: 'علامت + کنار فایل فقط همان فایل را به Staged Changes می‌برد.',
+  },
+  {
+    id: 'commit', title: 'نسخهٔ اولیه را ثبت کن',
+    action: 'بالای Source Control پیام Add club README را بنویس و Commit بزن. اگر Git نام و ایمیل خواست، با مدرس هویت تمرینی Git را تنظیم کن.',
+    evidence: 'نسخهٔ اولیهٔ README.md در Commit فعلی پیدا شد.',
+    question: 'Commit چه کاری کرد؟', right: 'یک نسخه در تاریخچهٔ Git ثبت کرد', wrong: 'یک درخواست بازبینی در GitHub باز کرد',
+    feedback: 'Commit محلی است. ارسال آن به GitHub گام بعدی است.',
+  },
+  {
+    id: 'publish', title: 'نسخهٔ اصلی را در GitHub منتشر کن',
+    action: 'در نوار پایین نام شاخه را بررسی کن. اگر main نیست، از منوی Source Control → … → Branch → Rename Branch نامش را main بگذار. سپس Publish to GitHub را بزن و یک مخزن تمرینی خصوصی بساز.',
+    evidence: 'شاخهٔ main به شاخه‌ای هم‌نام روی github.com متصل و از آن جلو یا عقب نیست.',
+    question: 'برای چه این پوشهٔ جداگانه را منتشر می‌کنیم؟', right: 'تا فقط دادهٔ ساختگی تمرین به GitHub برود', wrong: 'تا یادداشت‌های Obsidian هم منتشر شوند',
+    feedback: 'مخزن این تمرین همان پوشهٔ ساخته‌شده با README ساختگی است.',
+  },
+  {
+    id: 'branch', title: 'پیشنهاد اسم ربات را روی شاخه‌ات آماده کن',
+    action: 'روی نام شاخه در نوار پایین بزن. Create new branch… را انتخاب کن و team/mascot بنویس. در README.md خط نام را به «نام ربات · جرقه» تغییر بده، ذخیره کن، Diff را ببین و تغییر را Stage و Commit کن.',
+    evidence: 'VS Code شاخهٔ team/mascot و متن تغییرکردهٔ README در Commit فعلی را تأیید کرد.',
+    question: 'پیشنهاد اسم روی کدام شاخه ثبت شد؟', right: 'team/mascot', wrong: 'main',
+    feedback: 'شاخهٔ پیشنهاد محل کار جداگانه است. main تا ادغام PR نسخهٔ مشترک را نگه می‌دارد.',
+  },
+  {
+    id: 'push', title: 'شاخهٔ پیشنهاد را بفرست',
+    action: 'با Publish Branch شاخهٔ team/mascot را به همان مخزن تمرینی GitHub بفرست. اگر قبلاً منتشر شده، از منوی Source Control گزینهٔ Push را بزن.',
+    evidence: 'شاخهٔ پیشنهاد با شاخهٔ هم‌نام GitHub همگام است.',
+    question: 'آیا فرستادن شاخه به‌تنهایی main را تغییر می‌دهد؟', right: 'خیر، شاخهٔ پیشنهاد منتشر می‌شود', wrong: 'بله، main خودکار تغییر می‌کند',
+    feedback: 'شاخهٔ آنلاین آمادهٔ ساخت Pull Request است.',
+  },
+  {
+    id: 'review', title: 'درخواست بازبینی را در GitHub باز کن',
+    action: 'افزونهٔ رسمی GitHub Pull Requests and Issues را در VS Code نصب کن. در نمای Pull Requests یک درخواست از team/mascot به main بساز. سپس در Command Palette دستور Learning Coach: Verify Practice Pull Request را اجرا کن.',
+    evidence: 'GitHub وجود PR واقعی از team/mascot به main را در همان مخزن تمرینی تأیید کرد.',
+    question: 'شاخهٔ Base در این PR کدام است؟', right: 'main، مقصد تغییر', wrong: 'team/mascot، شاخهٔ پیشنهاد',
+    feedback: 'هم‌تیمی تغییر را در Files Changed می‌بیند و صاحب مخزن تمرینی می‌تواند آن را ادغام کند.',
+  },
+  {
+    id: 'pull', title: 'نسخهٔ مشترک تیم را بگیر',
+    action: 'بعد از ادغام PR توسط صاحب مخزن، در VS Code به main برگرد و از منوی Source Control گزینهٔ Pull را بزن. README.md را باز کن و اسم ربات را بخوان. سپس Verify Practice Pull Request را دوباره اجرا کن تا ادغام هم بررسی شود.',
+    evidence: 'Commit محلی main با GitHub همگام است و README.md داخل همان Commit نام «جرقه» دارد.',
+    question: 'از کجا فهمیدی تغییر تیم به رایانه‌ات رسید؟', right: 'README.md در main نام جرقه را نشان داد', wrong: 'چون به شاخهٔ پیشنهاد Push زدم',
+    feedback: 'در پایان نسخهٔ مشترک اصلی و نسخهٔ روی دستگاه یک تغییر را نشان می‌دهند.',
+  },
+];
+
+module.exports = courses;
+
+return module.exports; })();
+// ---- 43-live-vscode-course.js ----
+function buildVscodeLiveLessons() {
+  return VscodePracticeCourse.map((step, index) => {
+    const right = { id: 'right', label: step.right, correct: true };
+    const wrong = { id: 'retry', label: step.wrong, feedback: step.feedback };
+    return {
+      ...step, overview: step.action, questionOnly: true,
+      question: { q: step.question, options: index % 2 ? [wrong, right] : [right, wrong], feedback: step.feedback },
+    };
+  });
+}
+
+function renderVscodeLivePractice(coach, lesson) {
+  const box = coach.card.createDiv({ cls: 'mlv-practice' });
+  const result = box.createEl('p', { cls: 'mlv-status', attr: { role: 'status' } });
+  const controls = box.createDiv({ cls: 'mlv-controls' });
+  const button = text => controls.createEl('button', { text, attr: { type: 'button' } });
+  const create = button('آماده‌کردن پوشهٔ تمرینی');
+  const launch = button('باز کردن VS Code');
+  const copy = button('کپی مسیر پوشه');
+  const check = button('تأیید قدم و ادامه');
+  const help = box.createEl('details', { cls: 'mlg-real' });
+  help.createEl('summary', { text: 'آماده‌سازی VS Code' });
+  help.createEl('p', { text: 'افزونهٔ همراه Learning Coach را از فایل VSIX نصب کن و VS Code دسکتاپ را روی همین دستگاه باز کن. پوشهٔ ساختگی تمرین را به‌عنوان یک پوشهٔ جدا باز کن.' });
+  help.createEl('p', { text: 'اگر دکمهٔ باز کردن کار نکرد، مسیر را کپی کن و با File → Open Folder پوشه را باز کن. بعد از اتصال، Learning Coach در نوار پایین VS Code راهنمای قدم فعلی را نشان می‌دهد.' });
+  let session;
+  let polling = false;
+  const scope = coach.renderScope;
+  const active = () => !coach.isDestroyed && coach.renderScope === scope;
+
+  function showControls() {
+    create.hidden = Boolean(session);
+    launch.hidden = copy.hidden = !session;
+    check.hidden = coach.state.demoDone[lesson.id] === true;
+  }
+  showControls();
+  check.disabled = true;
+  result.setText('یک پوشهٔ تمرینی بساز تا ارتباط با VS Code شروع شود.');
+
+  async function refresh() {
+    if (!active() || polling || !session) return;
+    polling = true;
+    try {
+      const flags = await VscodePracticeBridge.readStatus(session);
+      if (!active()) return;
+      check.disabled = flags?.[lesson.id] !== true;
+      const label = !flags ? 'منتظر VS Code هستیم. پوشهٔ تمرین و افزونهٔ همراه را در VS Code باز کن.'
+        : check.disabled ? 'VS Code متصل است. کار این قدم را در همان پنجره انجام بده.'
+          : lesson.evidence;
+      if (result.textContent !== label) result.setText(label);
+    } catch {
+      if (!active()) return;
+      check.disabled = true;
+      result.setText('وضعیت تمرین خوانده نشد. پوشهٔ تمرینی را دوباره در VS Code باز کن.');
+    } finally { polling = false; }
+  }
+
+  async function attach(next) {
+    if (!active()) return;
+    await VscodePracticeBridge.setGoal(next, lesson.id);
+    if (!active()) return;
+    session = next;
+    showControls();
+    await refresh();
+  }
+
+  coach.registerDomEvent(create, 'click', async () => {
+    if (create.disabled || session) return;
+    create.disabled = true;
+    try {
+      const prepared = await VscodePracticeBridge.createSession();
+      if (!active()) return;
+      coach.state.vscodePracticeId = prepared.id;
+      await coach.persistState();
+      await attach(prepared);
+    } catch {
+      if (active()) result.setText('پوشهٔ تمرینی آماده نشد. دوباره تلاش کن.');
+    } finally { create.disabled = false; }
+  });
+  coach.registerDomEvent(launch, 'click', async () => {
+    if (!session) return;
+    const uri = VscodePracticeBridge.codeUri(session);
+    let shell;
+    try { shell = require('electron').shell; } catch { /* The desktop URL fallback is below. */ }
+    if (shell?.openExternal) {
+      try { await shell.openExternal(uri); return; } catch { /* The copied path is also available. */ }
+    }
+    window.open(uri, '_blank', 'noopener');
+  });
+  coach.registerDomEvent(copy, 'click', async () => {
+    if (session) await navigator.clipboard.writeText(session.workspace);
+  });
+  coach.registerDomEvent(check, 'click', async () => {
+    if (check.disabled || !session) return;
+    const flags = await VscodePracticeBridge.readStatus(session);
+    if (active() && flags?.[lesson.id]) await coach.finishPractice(lesson, lesson.evidence);
+    else await refresh();
+  });
+
+  if (coach.state.vscodePracticeId) {
+    result.setText('در حال بررسی پوشهٔ تمرینی قبلی…');
+    create.disabled = true;
+    VscodePracticeBridge.openSession(coach.state.vscodePracticeId).then(attach).catch(() => {
+      if (active()) result.setText('پوشهٔ قبلی در دسترس نیست. می‌توانی پوشهٔ تازه بسازی و کارهای قبلی را با دکمهٔ برگشت مرور کنی.');
+    }).finally(() => { create.disabled = false; });
+  }
+  scope.registerInterval(window.setInterval(() => void refresh(), 1000));
 }
 // ---- 50-course-files.js ----
 async function ensureSeedNotes(app, folderPath = COURSE_FOLDER, alive = () => true) {

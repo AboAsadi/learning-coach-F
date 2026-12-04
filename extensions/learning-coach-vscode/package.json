@@ -1,0 +1,23 @@
+{
+  "name": "learning-coach-vscode",
+  "displayName": "Learning Coach for VS Code",
+  "description": "Follow a local Learning Coach Git exercise in the actual VS Code workspace.",
+  "publisher": "learning-coach-devlab",
+  "version": "0.1.0",
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["Education"],
+  "main": "./extension.cjs",
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished"],
+  "repository": { "type": "git", "url": "https://github.com/AboAsadi/learning-coach-F.git" },
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": { "supported": false, "description": "The exercise runs in its own local practice folder." }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "learningCoachVscode.showPractice", "title": "Learning Coach: Show Git Practice Step" },
+      { "command": "learningCoachVscode.verifyPr", "title": "Learning Coach: Verify Practice Pull Request" }
+    ]
+  }
+}

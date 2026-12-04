@@ -15,6 +15,9 @@ const pathValue = value => typeof value === 'string' && value.length > 0 && !val
 function normalizeState(saved, defaults, lessonIds) {
   const input = record(saved), state = copy(defaults);
   state.active = input.active === true;
+  if (typeof input.vscodePracticeId === 'string' && /^[a-f0-9]{32}$/.test(input.vscodePracticeId)) {
+    state.vscodePracticeId = input.vscodePracticeId;
+  }
   state.lessonIndex = Number.isInteger(input.lessonIndex) && input.lessonIndex >= 0 && input.lessonIndex < lessonIds.length ? input.lessonIndex : 0;
   state.stage = STAGES.has(input.stage) ? input.stage : 'QUESTION';
   if (state.lessonIndex !== input.lessonIndex) state.stage = 'QUESTION';

@@ -52,6 +52,7 @@ class TutorialController extends Component {
   }
 
   get lesson() { return this.lessons[this.state.lessonIndex]; }
+  get hasPractice() { return Boolean(this.courseDefinition?.renderPractice); }
 
   async start() {
     this.buildShell();
@@ -264,7 +265,7 @@ class TutorialController extends Component {
     this.renderedStage = this.state.stage;
     this.resetCard();
     this.card.className = `mll5-card mll5-stage-${this.state.stage.toLowerCase()}`;
-    this.card.toggleClass('mlg-course-card', Boolean(this.lesson.simulation));
+    this.card.toggleClass('mlg-course-card', this.hasPractice);
     this.card.toggleClass('mlg-vscode-card', this.courseDefinition?.id === 'git-vscode' && this.state.stage === 'QUESTION');
     if (this.state.stage !== 'DEMO_RUNNING') this.demoAnchorRect = null;
     this.spotlight.removeClass('is-visible');
@@ -435,7 +436,7 @@ class TutorialController extends Component {
         this.state.stage = 'DEMO_READY';
       } else if (this.state.stage === 'FINISHED') {
         this.state.lessonIndex = Math.max(0, this.lessons.length - 1);
-        this.state.stage = this.lesson.simulation ? 'QUESTION' : 'COMPLETE';
+        this.state.stage = this.hasPractice ? 'QUESTION' : 'COMPLETE';
       } else if (this.state.stage === 'COMPLETE') {
         // Reviewing a previous stage must not erase completion or immediately auto-forward.
         this.state.stage = this.state.exercise?.lessonId === this.lesson.id ? 'EXERCISE' : (this.state.demoDone[this.lesson.id] ? 'DEMO_REVIEW' : 'DEMO_READY');
@@ -449,7 +450,7 @@ class TutorialController extends Component {
       } else if (this.state.stage === 'QUESTION' && this.state.lessonIndex > 0) {
         this.state.lessonIndex -= 1;
         const prev = this.lessons[this.state.lessonIndex];
-        this.state.stage = !prev.simulation && this.state.completed.includes(prev.id) ? 'COMPLETE' : 'QUESTION';
+        this.state.stage = !this.hasPractice && this.state.completed.includes(prev.id) ? 'COMPLETE' : 'QUESTION';
         this.state.createdCandidate = null;
         this.state.candidateVerified = false;
         if (this.state.exercise?.lessonId !== prev.id) this.state.exercise = null;
@@ -465,7 +466,7 @@ class TutorialController extends Component {
   renderQuestion() {
     const l = this.lesson;
     this.renderTop('آماده شو');
-    if (!l.simulation && this.state.lessonIndex === 0 && !this.state.completed.length) {
+    if (!this.hasPractice && this.state.lessonIndex === 0 && !this.state.completed.length) {
       const welcome = this.card.createDiv({ cls: 'mll5-welcome' });
       welcome.createDiv({ cls: 'mll5-welcome-emblem', text: '✦', attr: { 'aria-hidden': 'true' } });
       welcome.createDiv({ cls: 'mll5-welcome-eyebrow', text: 'به کارگاه یادگیری خوش آمدی' });
@@ -473,7 +474,7 @@ class TutorialController extends Component {
     }
     this.card.createEl('h2', { text: l.title });
     this.card.createEl('p', { cls: 'mll5-overview', text: l.overview || l.explain || '' });
-    if (l.simulation) {
+    if (this.hasPractice) {
       this.courseDefinition.renderPractice(this, l);
       if (!this.state.demoDone[l.id]) return;
     }
@@ -504,7 +505,7 @@ class TutorialController extends Component {
       this.showInlineFeedback(l.question.feedback, true);
       const next = this.card.createEl('button', { cls: 'mll5-primary', text: 'ادامه', attr: { type: 'button' } });
       this.registerDomEvent(next, 'click', () => this.continueQuestion());
-    } else if (!l.simulation) this.renderAssistButton('پاسخ را نشان بده', 'question');
+    } else if (!this.hasPractice) this.renderAssistButton('پاسخ را نشان بده', 'question');
   }
 
   async finishPractice(lesson, feedback, transcript = '') {
@@ -527,7 +528,7 @@ class TutorialController extends Component {
   async continueQuestion() {
     if (this.isBusy || this.state.stage !== 'QUESTION') return;
     const l = this.lesson;
-    if (l.simulation && !this.state.demoDone[l.id]) return;
+    if (this.hasPractice && !this.state.demoDone[l.id]) return;
     if (!l.question.options.some(opt => opt.correct && opt.id === this.state.answers[l.id])) return;
     this.clearRevisitHold();
     this.isBusy = true;
@@ -1028,10 +1029,10 @@ class TutorialController extends Component {
     this.card.createEl('h2', { text: this.courseDefinition?.finishTitle || 'حالا Markdown فقط علامت نیست.' });
     this.card.createEl('p', { text: this.courseDefinition?.finishText || 'دوره را تمام کردی. این بررسی، شکل Markdown را می‌سنجد؛ برای سنجش یادگیری، بعداً بدون دیدن نمونه یک یادداشت تازه بساز.' });
     const helped = Object.keys(this.state.assisted).filter(id => this.state.assisted[id]?.some(kind => ['exercise', 'question', 'hint'].includes(kind))).length;
-    this.card.createEl('p', { text: this.lesson.simulation
+    this.card.createEl('p', { text: this.hasPractice
       ? `${this.state.completed.length} مأموریت تمرینی کامل شد.`
       : `${this.state.completed.length} درس تکمیل شد؛ در ${helped} درس از پاسخ یا راهنمایی استفاده کردی.` });
-    if (this.lesson.simulation) {
+    if (this.hasPractice) {
       const review = this.card.createEl('button', { cls: 'mll5-help', text: 'مرور آخرین مأموریت', attr: { type: 'button' } });
       this.registerDomEvent(review, 'click', () => this.goBack());
     }
@@ -1446,6 +1447,7 @@ class TutorialController extends Component {
       assisted: { ...(this.state.assisted || {}) },
       bindings: { ...(this.state.bindings || {}) },
       courseFolderPath: this.state.courseFolderPath || null,
+      ...(this.state.vscodePracticeId ? { vscodePracticeId: this.state.vscodePracticeId } : {}),
     });
   }
 

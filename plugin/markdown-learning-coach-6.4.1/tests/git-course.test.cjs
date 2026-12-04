@@ -56,9 +56,10 @@ const sandbox = {
   Component: class {},
   buildLessons: () => [{ id: 'markdown-example' }],
   setIcon() {},
+  VscodePracticeCourse: require('../../../extensions/learning-coach-vscode/course.cjs'),
 };
 const { TutorialController, getCourseDefinition } = vm.runInNewContext([
-  source('05-course-registry.js'), source('20-tutorial-controller.js'), source('41-git-course.js'), source('42-git-terminal-course.js'),
+  source('05-course-registry.js'), source('20-tutorial-controller.js'), source('41-git-course.js'), source('42-git-terminal-course.js'), source('43-live-vscode-course.js'),
   '({ TutorialController, getCourseDefinition })',
 ].join('\n'), sandbox);
 const course = getCourseDefinition('git-vscode');
