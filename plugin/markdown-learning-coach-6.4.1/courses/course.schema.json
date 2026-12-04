@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Learning Coach course package v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "id", "title", "lessons"],
+  "properties": {
+    "format": { "const": "learning-coach-course" },
+    "version": { "const": 1 },
+    "id": { "$ref": "#/$defs/id" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" },
+    "description": { "type": "string", "maxLength": 600 },
+    "lessons": { "type": "array", "minItems": 1, "maxItems": 40, "items": { "$ref": "#/$defs/lesson" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,47}$" },
+    "prompt": { "type": "string", "minLength": 1, "maxLength": 600, "pattern": "\\S" },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "value"],
+      "properties": {
+        "kind": { "enum": ["equals", "includes", "lineStartsWith"] },
+        "value": { "$ref": "#/$defs/prompt" }
+      }
+    },
+    "lesson": {
+      "type": "object",
+      "required": ["id", "type", "title"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["read", "walkthrough", "quiz", "practice"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" },
+        "body": { "type": "string", "maxLength": 6000 },
+        "example": { "type": "string", "maxLength": 3000 }
+      },
+      "oneOf": [
+        {
+          "required": ["body"],
+          "properties": {
+            "type": { "const": "read" },
+            "body": { "pattern": "\\S" }
+          }
+        },
+        {
+          "required": ["pages"],
+          "properties": {
+            "type": { "const": "walkthrough" },
+            "pages": {
+              "type": "array", "minItems": 2, "maxItems": 12,
+              "items": { "type": "string", "minLength": 1, "maxLength": 1600, "pattern": "\\S" }
+            }
+          }
+        },
+        {
+          "required": ["prompt", "options", "correctIndex"],
+          "properties": {
+            "type": { "const": "quiz" },
+            "prompt": { "$ref": "#/$defs/prompt" },
+            "options": {
+              "type": "array", "minItems": 2, "maxItems": 6, "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 240, "pattern": "\\S" }
+            },
+            "correctIndex": { "type": "integer", "minimum": 0, "maximum": 5 },
+            "feedback": { "type": "string", "maxLength": 600 }
+          }
+        },
+        {
+          "required": ["prompt", "checks"],
+          "properties": {
+            "type": { "const": "practice" },
+            "prompt": { "$ref": "#/$defs/prompt" },
+            "starter": { "type": "string", "maxLength": 6000 },
+            "hint": { "type": "string", "maxLength": 600 },
+            "checks": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "$ref": "#/$defs/check" } }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

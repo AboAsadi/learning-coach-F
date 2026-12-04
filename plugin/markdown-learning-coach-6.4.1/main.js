@@ -280,12 +280,297 @@ const COURSE_CATALOG = Object.freeze([
     icon: 'layout-dashboard', status: 'planned', group: 'در راه', lengthLabel: 'به‌زودی',
   },
 ]);
-function getCourseDefinition(id) { return COURSE_CATALOG.find(course => course.id === id) || null; }
-function isCourseAvailable(id) {
-  const course = getCourseDefinition(id);
+function listCourseDefinitions(packages = []) {
+  return [
+    ...COURSE_CATALOG.filter(course => course.status === 'available'),
+    ...packages.map(packagedCourse),
+    ...COURSE_CATALOG.filter(course => course.status !== 'available'),
+  ];
+}
+function getCourseDefinition(id, packages = []) {
+  const builtin = COURSE_CATALOG.find(course => course.id === id);
+  if (builtin) return builtin;
+  const pack = packages.find(item => CoursePackages.key(item.id) === id);
+  return pack ? packagedCourse(pack) : null;
+}
+function isCourseAvailable(id, packages = []) {
+  const course = getCourseDefinition(id, packages);
   return !!course && course.status === 'available' && typeof course.lessonBuilder === 'function';
 }
 
+const CoursePackages = (() => { const module = { exports: {} };
+'use strict';
+
+const FORMAT = 'learning-coach-course';
+const VERSION = 1;
+const MAX_FILE_BYTES = 256 * 1024;
+const MAX_COURSES = 50;
+const MAX_LESSONS = 40;
+const MAX_INPUT = 6000;
+const TYPES = Object.freeze({
+  read: 'توضیح',
+  walkthrough: 'نمایش مرحله‌ای',
+  quiz: 'سؤال چندگزینه‌ای',
+  practice: 'تمرین متنی',
+});
+const CHECKS = Object.freeze({
+  equals: 'برابر با متن',
+  includes: 'شامل این متن',
+  lineStartsWith: 'یک سطر با این متن شروع شود',
+});
+
+class CoursePackageError extends Error {
+  constructor(field, message) {
+    super(`${field} · ${message}`);
+    this.name = 'CoursePackageError';
+    this.field = field;
+  }
+}
+
+function fail(field, message) { throw new CoursePackageError(field, message); }
+
+function fields(value, allowed, field) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)
+    || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) fail(field, 'باید یک شیء JSON باشد.');
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) fail(`${field}.${key}`, 'این فیلد در قالب نسخهٔ ۱ تعریف نشده است.');
+  }
+}
+
+function text(value, field, max = 6000, { optional = false, verbatim = false } = {}) {
+  if (value === undefined && optional) return '';
+  if (typeof value !== 'string' || value.length > max || (!optional && !value.trim())) {
+    fail(field, `متن ${optional ? 'با حداکثر' : 'غیرخالی با حداکثر'} ${max} نویسه لازم است.`);
+  }
+  const normalized = value.replace(/\r\n?/g, '\n').normalize('NFC');
+  return verbatim ? normalized : normalized.trim();
+}
+
+function id(value, field) {
+  if (typeof value !== 'string' || !/^[a-z][a-z0-9-]{0,47}$/.test(value)) {
+    fail(field, 'شناسه را با یک حرف کوچک انگلیسی شروع کن. فقط حرف کوچک، رقم و خط تیره مجاز است.');
+  }
+  return value;
+}
+
+function list(value, min, max, field) {
+  if (!Array.isArray(value) || value.length < min || value.length > max) {
+    fail(field, `بین ${min} و ${max} مورد لازم است.`);
+  }
+  return value;
+}
+
+const common = ['id', 'type', 'title', 'body', 'example'];
+const extras = {
+  read: [],
+  walkthrough: ['pages'],
+  quiz: ['prompt', 'options', 'correctIndex', 'feedback'],
+  practice: ['prompt', 'starter', 'checks', 'hint'],
+};
+
+function lesson(value, index) {
+  const field = `lessons[${index}]`;
+  if (typeof value?.type !== 'string' || !Object.hasOwn(TYPES, value.type)) fail(`${field}.type`, 'نوع این گام پشتیبانی نمی‌شود.');
+  fields(value, [...common, ...extras[value.type]], field);
+  const step = {
+    id: id(value.id, `${field}.id`), type: value.type, title: text(value.title, `${field}.title`, 100),
+    body: text(value.body, `${field}.body`, 6000, { optional: value.type !== 'read' }),
+    example: text(value.example, `${field}.example`, 3000, { optional: true, verbatim: true }),
+  };
+  if (step.type === 'walkthrough') {
+    step.pages = list(value.pages, 2, 12, `${field}.pages`).map((page, i) => text(page, `${field}.pages[${i}]`, 1600));
+  }
+  if (step.type === 'quiz') {
+    step.prompt = text(value.prompt, `${field}.prompt`, 600);
+    step.options = list(value.options, 2, 6, `${field}.options`).map((option, i) => text(option, `${field}.options[${i}]`, 240));
+    if (new Set(step.options).size !== step.options.length) fail(`${field}.options`, 'گزینه‌ها باید متفاوت باشند.');
+    if (!Number.isInteger(value.correctIndex) || value.correctIndex < 0 || value.correctIndex >= step.options.length) {
+      fail(`${field}.correctIndex`, 'یک گزینهٔ درست در محدودهٔ گزینه‌ها انتخاب کن. شماره‌گذاری فایل از صفر شروع می‌شود.');
+    }
+    step.correctIndex = value.correctIndex;
+    step.feedback = text(value.feedback, `${field}.feedback`, 600, { optional: true });
+  }
+  if (step.type === 'practice') {
+    step.prompt = text(value.prompt, `${field}.prompt`, 600);
+    step.starter = text(value.starter, `${field}.starter`, MAX_INPUT, { optional: true, verbatim: true });
+    step.hint = text(value.hint, `${field}.hint`, 600, { optional: true });
+    step.checks = list(value.checks, 1, 6, `${field}.checks`).map((check, i) => {
+      const key = `${field}.checks[${i}]`;
+      fields(check, ['kind', 'value'], key);
+      if (typeof check.kind !== 'string' || !Object.hasOwn(CHECKS, check.kind)) fail(`${key}.kind`, 'این روش بررسی پشتیبانی نمی‌شود.');
+      return { kind: check.kind, value: text(check.value, `${key}.value`, 600, { verbatim: true }) };
+    });
+  }
+  return step;
+}
+
+function validate(value) {
+  fields(value, ['format', 'version', 'id', 'title', 'description', 'lessons'], 'course');
+  if (value.format !== FORMAT) fail('format', `مقدار باید ${FORMAT} باشد.`);
+  if (value.version !== VERSION) fail('version', 'در این نسخه از افزونه، قالب نسخهٔ ۱ پشتیبانی می‌شود.');
+  const result = {
+    format: FORMAT, version: VERSION, id: id(value.id, 'id'), title: text(value.title, 'title', 120),
+    description: text(value.description, 'description', 600, { optional: true }),
+    lessons: list(value.lessons, 1, MAX_LESSONS, 'lessons').map(lesson),
+  };
+  const ids = result.lessons.map(step => step.id);
+  if (new Set(ids).size !== ids.length) fail('lessons', 'شناسهٔ هر گام در دوره باید یکتا باشد.');
+  if (new TextEncoder().encode(JSON.stringify(result, null, 2) + '\n').length > MAX_FILE_BYTES) {
+    fail('course', 'حجم فایل دوره باید کمتر از ۲۵۶ کیلوبایت باشد.');
+  }
+  return result;
+}
+
+function parse(raw) {
+  if (typeof raw !== 'string' || raw.length > MAX_FILE_BYTES || new TextEncoder().encode(raw).length > MAX_FILE_BYTES) {
+    fail('course', 'حجم فایل دوره باید کمتر از ۲۵۶ کیلوبایت باشد.');
+  }
+  let value;
+  try { value = JSON.parse(raw.replace(/^\uFEFF/, '')); }
+  catch { fail('course', 'متن فایل JSON معتبر نیست. کوتیشن‌ها و ویرگول‌ها را بررسی کن.'); }
+  return validate(value);
+}
+
+function serialize(pack) { return JSON.stringify(validate(pack), null, 2) + '\n'; }
+function key(id) { return `course-package:${id}`; }
+
+function readCatalog(raw) {
+  const items = new Map();
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      try {
+        const pack = validate(item);
+        if (!items.has(pack.id)) items.set(pack.id, pack);
+        if (items.size >= MAX_COURSES) break;
+      } catch (error) {
+        if (!(error instanceof CoursePackageError)) throw error;
+      }
+    }
+  }
+  return [...items.values()];
+}
+
+function checkAnswer(step, answer) {
+  if (typeof answer !== 'string' || answer.length > MAX_INPUT || !answer.trim()) return false;
+  const normalized = answer.replace(/\r\n?/g, '\n').normalize('NFC');
+  return step.checks.every(({ kind, value }) => {
+    if (kind === 'equals') return normalized.trim() === value.trim();
+    if (kind === 'includes') return normalized.includes(value);
+    return kind === 'lineStartsWith' && normalized.split('\n').some(line => line.startsWith(value));
+  });
+}
+
+function reconcileProgress(previous, next, saved) {
+  const old = new Map(previous?.lessons.map(step => [step.id, JSON.stringify(step)]) ?? []);
+  const completed = new Set(Array.isArray(saved?.completed) ? saved.completed : []);
+  const kept = next.lessons.filter(step => completed.has(step.id) && old.get(step.id) === JSON.stringify(step)).map(step => step.id);
+  const first = next.lessons.findIndex(step => !kept.includes(step.id));
+  return {
+    active: false, completed: kept, stage: first < 0 ? 'FINISHED' : 'QUESTION',
+    lessonIndex: first < 0 ? next.lessons.length - 1 : first,
+  };
+}
+
+module.exports = {
+  FORMAT, VERSION, MAX_FILE_BYTES, MAX_COURSES, MAX_LESSONS, MAX_INPUT, TYPES, CHECKS, CoursePackageError,
+  validate, parse, serialize, key, readCatalog, checkAnswer, reconcileProgress,
+};
+
+return module.exports; })();
+const COURSE_PACKAGE_EXAMPLE = {"format":"learning-coach-course","version":1,"id":"first-note","title":"اولین یادداشت کلاسی","description":"ساخت یک یادداشت کوتاه را با چهار گام تمرین کن.","lessons":[{"id":"intro","type":"read","title":"عنوان چه کمکی می‌کند؟","body":"در یک یادداشت کوتاه، عنوان به خواننده می‌گوید موضوع چیست.","example":"# برنامهٔ امروز"},{"id":"show","type":"walkthrough","title":"ساخت یادداشت در سه قدم","body":"هر قدم را بخوان و بعد به قدم بعد برو.","pages":["اول موضوع را انتخاب کن. اینجا می‌خواهیم دربارهٔ برنامهٔ امروز بنویسیم.","یک عنوان بنویس. نشانهٔ # و بعد از آن یک فاصله بگذار.","در خط بعد یک کار مشخص از برنامه‌ات بنویس."]},{"id":"check","type":"quiz","title":"عنوان را پیدا کن","prompt":"کدام گزینه یک عنوان Markdown است؟","options":["برنامهٔ امروز","# برنامهٔ امروز","برنامهٔ امروز #"],"correctIndex":1,"feedback":"عنوان با # و یک فاصله در ابتدای سطر شروع می‌شود."},{"id":"try","type":"practice","title":"حالا خودت بنویس","prompt":"یک عنوان بنویس که در ابتدای سطر با # و فاصله شروع شود.","starter":"","checks":[{"kind":"lineStartsWith","value":"# "}],"hint":"مثلاً # برنامهٔ امروز"}]};
+// ---- 06-course-package-runner.js ----
+const COURSE_PACKAGE_GROUP = 'دوره‌های افزوده‌شده';
+
+function packagedCourse(pack) {
+  return {
+    id: CoursePackages.key(pack.id), title: pack.title, description: pack.description,
+    icon: 'book-copy', status: 'available', group: COURSE_PACKAGE_GROUP,
+    lengthLabel: `${pack.lessons.length} گام`, lessonBuilder: () => pack.lessons,
+    coachLabel: pack.title, finishTitle: 'دوره کامل شد',
+    finishText: 'برای مرور، از آخرین گام برگرد یا دوباره از مرکز آموزش دوره را باز کن.',
+    renderLesson(coach, lesson) {
+      renderPackagedStep(coach.card, lesson, {
+        completed: coach.state.completed.includes(lesson.id),
+        listen: (element, event, handler) => coach.registerDomEvent(element, event, handler),
+        finish: () => coach.advanceQuestion(lesson),
+      });
+    },
+  };
+}
+
+function renderPackagedStep(parent, lesson, { completed = false, listen, finish }) {
+  const section = parent.createDiv({ cls: 'mlp-step', attr: { 'data-step-type': lesson.type } });
+  if (lesson.body) section.createEl('p', { cls: 'mlp-step-text', text: lesson.body, attr: { dir: 'auto' } });
+  if (lesson.example) section.createEl('pre', { text: lesson.example, attr: { dir: 'auto' } });
+  const activity = section.createDiv();
+  const status = section.createEl('p', { cls: 'mlp-step-status', attr: { role: 'status' } });
+  const next = section.createEl('button', { cls: 'mll5-primary mlp-next', text: 'ادامه', attr: { type: 'button' } });
+  next.disabled = !completed && lesson.type !== 'read';
+  listen(next, 'click', async () => {
+    if (next.disabled) return;
+    next.disabled = true;
+    try { await finish(); }
+    finally { if (next.isConnected) next.disabled = false; }
+  });
+  const button = (target, label, cls = '') => target.createEl('button', { cls, text: label, attr: { type: 'button' } });
+  const allow = (ready, message) => {
+    next.disabled = !ready && !completed;
+    status.setText(message);
+    status.toggleClass('is-error', !ready);
+  };
+
+  if (lesson.type === 'walkthrough') {
+    const pages = activity.createEl('ol', { cls: 'mlp-walkthrough' });
+    let count = 0;
+    const reveal = button(activity, 'نمایش قدم بعد', 'mlp-reveal');
+    const show = () => {
+      pages.createEl('li', { text: lesson.pages[count++], attr: { dir: 'auto' } });
+      if (count === lesson.pages.length) {
+        reveal.disabled = true;
+        allow(true, 'همهٔ قدم‌ها را دیدی.');
+      }
+    };
+    listen(reveal, 'click', show);
+    show();
+  }
+
+  if (lesson.type === 'quiz') {
+    activity.createEl('p', { cls: 'mlp-step-prompt', text: lesson.prompt, attr: { dir: 'auto' } });
+    const options = activity.createDiv({ cls: 'mlp-options' });
+    const choices = lesson.options.map(label => button(options, label, 'mll5-option mlp-option'));
+    choices.forEach((choice, index) => {
+      choice.setAttribute('aria-pressed', 'false');
+      listen(choice, 'click', () => {
+        for (const candidate of choices) candidate.setAttribute('aria-pressed', String(candidate === choice));
+        const correct = index === lesson.correctIndex;
+        allow(correct, correct ? lesson.feedback || 'پاسخ درست است.' : 'این گزینه درست نیست. دوباره امتحان کن.');
+      });
+    });
+  }
+
+  if (lesson.type === 'practice') {
+    const label = activity.createEl('label', { cls: 'mlp-practice-label' });
+    label.createSpan({ cls: 'mlp-step-prompt', text: lesson.prompt, attr: { dir: 'auto' } });
+    const response = label.createEl('textarea', { cls: 'mlp-answer', attr: {
+      dir: 'auto', maxlength: String(CoursePackages.MAX_INPUT), spellcheck: 'false',
+    } });
+    response.value = lesson.starter;
+    const validate = button(activity, 'بررسی پاسخ', 'mlp-check');
+    if (lesson.hint) {
+      const hint = activity.createEl('details', { cls: 'mlp-hint' });
+      hint.createEl('summary', { text: 'راهنما' });
+      hint.createEl('p', { text: lesson.hint, attr: { dir: 'auto' } });
+    }
+    listen(validate, 'click', () => {
+      const correct = CoursePackages.checkAnswer(lesson, response.value);
+      allow(correct, correct ? 'پاسخ شرایط تمرین را دارد.' : 'پاسخ هنوز شرایط تمرین را ندارد. متن سؤال و راهنما را بررسی کن.');
+    });
+    listen(response, 'input', () => {
+      next.disabled = !completed;
+      status.setText('');
+    });
+  }
+}
 // ---- 08-auto-updater-core.js ----
 // Pure helpers for the signed, idle-safe updater. Kept separate for unit tests.
 const AutoUpdaterCore = (() => {
@@ -1238,13 +1523,15 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.data = loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded : {};
     this.settings = normalizeSettings(this.data.settings);
     this.saveQueued = createSaveQueue(snapshot => this.saveData(snapshot));
+    this.coursePackages = CoursePackages.readCatalog(this.data.coursePackages);
+    this.courseStudio = null;
     const savedCourses = this.data.courses;
     this.data.courses = savedCourses && typeof savedCourses === 'object' && !Array.isArray(savedCourses) ? savedCourses : {};
     if (!this.data.courses.markdown && this.data.tutorial && typeof this.data.tutorial === 'object') {
       // Only copy the old progress; never reset the user's notes or Vault.
       this.data.courses.markdown = JSON.parse(JSON.stringify(this.data.tutorial));
     }
-    this.activeCourseId = isCourseAvailable(this.data.activeCourseId) ? this.data.activeCourseId : 'markdown';
+    this.activeCourseId = isCourseAvailable(this.data.activeCourseId, this.coursePackages) ? this.data.activeCourseId : 'markdown';
     this.data.activeCourseId = this.activeCourseId;
     this.controller = null;
     this.generation = 0;
@@ -1260,6 +1547,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.app.workspace.onLayoutReady(() => void this.snapshotManager.startAutomatic());
     this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
     this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
+    this.addCommand({ id: 'manage-course-packages', name: 'مدیریت دوره‌ها', callback: () => this.openCourseStudio() });
     // Keep existing commands for upgrades, shortcuts and user muscle memory.
     this.addCommand({ id: 'start-contextual-markdown-coach', name: 'شروع / ادامه آموزش Markdown', callback: () => this.startCourse('markdown') });
     this.addCommand({ id: 'restart-contextual-markdown-coach', name: 'شروع دوباره آموزش Markdown؛ یادداشت‌ها حفظ می‌شوند', callback: () => this.startCourse('markdown', true) });
@@ -1335,10 +1623,65 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     }
   }
 
+  openCourseStudio() {
+    if (this.unloading || this.courseStudio) return;
+    this.courseStudio = new CourseStudioModal(this.app, this);
+    this.courseStudio.open();
+  }
+
+  async reviseCoursePackage(id, expected, supplied) {
+    if (this.unloading || this.transitioning) throw new Error('عمل دیگری در مرکز آموزش در حال انجام است. دوباره تلاش کن.');
+    const next = supplied ? CoursePackages.validate(supplied) : null;
+    const existing = this.coursePackages.find(item => item.id === id) || null;
+    if (existing !== expected) throw new Error('این دوره در این فاصله تغییر کرده است. آن را دوباره از فهرست باز کن.');
+    if (next && next.id !== id) throw new Error('شناسهٔ دوره با نسخهٔ بررسی‌شده فرق دارد.');
+    const raw = Array.isArray(this.data.coursePackages) ? this.data.coursePackages : [];
+    if (!existing && raw.some(item => item?.id === id)) {
+      throw new Error('این شناسه برای دادهٔ دوره‌ای با قالب دیگر استفاده شده است. شناسهٔ دیگری بگذار.');
+    }
+    if (!existing && next && this.coursePackages.length >= CoursePackages.MAX_COURSES) {
+      throw new Error('در این نسخه تا ۵۰ دورهٔ افزوده‌شده می‌توان نگه داشت.');
+    }
+    if (next && existing && JSON.stringify(next) === JSON.stringify(existing)) return;
+
+    this.transitioning = true;
+    const key = CoursePackages.key(id);
+    try {
+      if (this.controller && this.activeCourseId === key) await this.stop(true);
+      const oldRaw = this.data.coursePackages;
+      const oldProgress = this.data.courses[key];
+      const oldActive = this.data.activeCourseId;
+      const packages = raw.filter(item => item?.id !== id
+        || item.format !== CoursePackages.FORMAT || item.version !== CoursePackages.VERSION);
+      if (next) packages.push(next);
+      this.data.coursePackages = packages;
+      if (next) this.data.courses[key] = CoursePackages.reconcileProgress(existing, next, oldProgress);
+      else {
+        delete this.data.courses[key];
+        if (this.data.activeCourseId === key) this.data.activeCourseId = 'markdown';
+      }
+      try {
+        await this.saveQueued(this.data);
+      } catch (error) {
+        this.data.coursePackages = oldRaw;
+        if (oldProgress === undefined) delete this.data.courses[key];
+        else this.data.courses[key] = oldProgress;
+        if (this.data.activeCourseId === 'markdown' && oldActive === key) this.data.activeCourseId = oldActive;
+        // An unrelated queued save may have observed the attempted change.
+        await this.saveQueued(this.data).catch(() => {});
+        throw error;
+      }
+      this.coursePackages = this.coursePackages.filter(item => item.id !== id);
+      if (next) this.coursePackages.push(next);
+      if (!next && this.activeCourseId === key) this.activeCourseId = 'markdown';
+      this.refreshHub();
+    } finally { this.transitioning = false; }
+  }
+
   async startCourse(id, reset = false) {
     if (this.unloading || this.transitioning) return;
-    const definition = getCourseDefinition(id);
-    if (!isCourseAvailable(id)) { new Notice('این دوره هنوز آماده نشده است.'); return; }
+    const definition = getCourseDefinition(id, this.coursePackages);
+    if (definition?.status !== 'available' || typeof definition.lessonBuilder !== 'function') { new Notice('این دوره هنوز آماده نشده است.'); return; }
     if (this.controller && this.activeCourseId === id && !reset) {
       this.controller.minimized = false;
       this.controller.card?.removeClass('is-minimized');
@@ -1418,6 +1761,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
   }
   onunload() {
     this.unloading = true;
+    this.courseStudio?.close();
     this.snapshotManager?.stopAutomatic();
     try { this.updater?.onunload(); } catch (error) { console.error('[Learning Coach Updater] Shutdown cleanup failed.', error); }
     try { this.researchRecorder?.onunload(); }
@@ -1765,10 +2109,11 @@ class LearningCourseHubView extends ItemView {
     this.contentEl.setAttribute('dir', 'rtl');
     this.contentEl.addClass('mlh-library');
     this.registerDomEvent(this.contentEl, 'click', async event => {
+      if (event.target?.closest?.('.mlh-manage-courses')) { this.plugin.openCourseStudio(); return; }
       const button = event.target?.closest?.('button[data-course-id]');
       if (!button || !this.contentEl.contains(button) || button.disabled) return;
       const id = button.getAttribute('data-course-id');
-      if (!isCourseAvailable(id)) return;
+      if (!isCourseAvailable(id, this.plugin.coursePackages)) return;
       button.disabled = true;
       try { await this.plugin.startCourse(id); }
       catch (error) { this.plugin.reportError(error); }
@@ -1789,20 +2134,23 @@ class LearningCourseHubView extends ItemView {
     names.createEl('h2', { text: 'مرکز آموزش' });
     header.createEl('p', { cls: 'mlh-header-desc', text: 'یک آموزش را انتخاب کن؛ مربی در همان محیط آبسیدین همراهت می‌شود.' });
 
-    for (const group of new Set(COURSE_CATALOG.map(course => course.group))) {
+    header.createEl('button', { cls: 'mlh-manage-courses', text: 'مدیریت دوره‌ها', attr: { type: 'button' } });
+
+    const courses = listCourseDefinitions(this.plugin.coursePackages);
+    for (const group of new Set(courses.map(course => course.group))) {
       const groupEl = el.createDiv({ cls: 'mlh-group' });
       groupEl.createEl('h3', { text: group });
-      for (const course of COURSE_CATALOG.filter(course => course.group === group)) {
-        const available = isCourseAvailable(course.id);
+      for (const course of courses.filter(course => course.group === group)) {
+        const available = course.status === 'available' && typeof course.lessonBuilder === 'function';
         const card = groupEl.createDiv({ cls: `mlh-course ${available ? 'is-available' : 'is-planned'}` });
         const top = card.createDiv({ cls: 'mlh-course-top' });
         const icon = top.createSpan({ cls: 'mlh-course-icon', attr: { 'aria-hidden': 'true' } });
         try { setIcon(icon, course.icon); } catch (_) { icon.setText('✦'); }
         const title = top.createDiv({ cls: 'mlh-course-copy' });
         title.createEl('h4', { text: course.title });
-        title.createDiv({ cls: 'mlh-course-subtitle', text: course.subtitle });
+        if (course.subtitle) title.createDiv({ cls: 'mlh-course-subtitle', text: course.subtitle });
         top.createSpan({ cls: 'mlh-course-length', text: course.lengthLabel });
-        card.createEl('p', { cls: 'mlh-course-description', text: course.description });
+        if (course.description) card.createEl('p', { cls: 'mlh-course-description', text: course.description });
         if (available) {
           const lessons = course.lessonBuilder();
           const state = this.plugin.data.courses?.[course.id];
@@ -1825,6 +2173,305 @@ class LearningCourseHubView extends ItemView {
   }
 }
 
+// ---- 16-course-studio.js ----
+class CourseStudioModal extends Modal {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+    this.draft = null;
+    this.original = null;
+    this.index = 0;
+  }
+
+  onOpen() {
+    this.modalEl.addClass('mlcs-modal');
+    this.containerEl.addClass('mlcs-container');
+    this.contentEl.setAttribute('dir', 'rtl');
+    this.showLibrary();
+  }
+
+  onClose() {
+    this.contentEl.empty();
+    if (this.plugin.courseStudio === this) this.plugin.courseStudio = null;
+  }
+
+  view(title) {
+    this.contentEl.empty();
+    this.contentEl.createEl('h2', { text: title });
+    this.status = this.contentEl.createEl('p', { cls: 'mlcs-message', attr: { role: 'status' } });
+    return this.contentEl;
+  }
+
+  message(text, error = false) {
+    this.status.setText(text);
+    this.status.toggleClass('is-error', error);
+  }
+
+  button(parent, title, action, { primary = false, cls = '' } = {}) {
+    const button = parent.createEl('button', { cls: primary ? `mod-cta ${cls}` : cls, text: title, attr: { type: 'button' } });
+    button.addEventListener('click', () => action(button));
+    return button;
+  }
+
+  toolbar(parent) { return parent.createDiv({ cls: 'mlcs-actions' }); }
+
+  showLibrary(message = '') {
+    const el = this.view('مدیریت دوره‌ها');
+    if (message) this.message(message);
+    const actions = this.toolbar(el);
+    this.button(actions, 'ساخت دوره', () => this.newCourse(), { primary: true, cls: 'mlcs-new' });
+    const input = actions.createEl('input', { cls: 'mlcs-file', attr: { type: 'file', accept: '.json,application/json', 'aria-label': 'فایل دوره' } });
+    input.hidden = true;
+    const upload = this.button(actions, 'وارد کردن فایل', () => input.click(), { cls: 'mlcs-import' });
+    this.button(actions, 'دانلود نمونه', () => this.download(COURSE_PACKAGE_EXAMPLE));
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      upload.disabled = true;
+      try {
+        if (file.size > CoursePackages.MAX_FILE_BYTES) throw new Error('حجم فایل دوره باید کمتر از ۲۵۶ کیلوبایت باشد.');
+        const pack = CoursePackages.parse(await file.text());
+        if (!input.isConnected) return;
+        this.edit(pack, true);
+      } catch (error) {
+        if (input.isConnected) this.message(error.message, true);
+      } finally {
+        if (input.isConnected) { input.value = ''; upload.disabled = false; }
+      }
+    });
+
+    const list = el.createDiv({ cls: 'mlcs-list' });
+    if (!this.plugin.coursePackages.length) {
+      list.createEl('p', { cls: 'mlcs-empty', text: 'هنوز دوره‌ای اضافه نشده است. دوره‌ای بساز یا یک فایل .mlc.json وارد کن.' });
+    }
+    for (const pack of this.plugin.coursePackages) {
+      const row = list.createDiv({ cls: 'mlcs-course', attr: { 'data-package-id': pack.id } });
+      const heading = row.createDiv();
+      heading.createEl('h3', { text: pack.title, attr: { dir: 'auto' } });
+      heading.createEl('p', { cls: 'mlcs-muted', text: `${pack.lessons.length} گام` });
+      const tools = this.toolbar(row);
+      this.button(tools, 'ویرایش', () => this.edit(pack), { cls: 'mlcs-edit' });
+      this.button(tools, 'خروجی فایل', () => this.download(pack), { cls: 'mlcs-export' });
+      this.button(tools, 'حذف', () => this.confirmRemove(pack), { cls: 'mlcs-remove' });
+    }
+  }
+
+  newCourse() {
+    const occupied = new Set(this.plugin.coursePackages.map(pack => pack.id));
+    let number = 1;
+    while (occupied.has(`course-${number}`)) number += 1;
+    this.edit({
+      format: CoursePackages.FORMAT, version: CoursePackages.VERSION, id: `course-${number}`,
+      title: '', description: '', lessons: [{ id: 'step-1', type: 'read', title: '', body: '', example: '' }],
+    });
+  }
+
+  edit(pack, imported = false) {
+    this.original = this.plugin.coursePackages.find(item => item.id === pack.id) || null;
+    this.draft = JSON.parse(JSON.stringify(pack));
+    this.index = 0;
+    if (imported) this.showPreview(pack);
+    else this.showEditor();
+  }
+
+  field(parent, label, value, change, { multiline = false, max = 6000, dir = 'auto', readonly = false, path = '' } = {}) {
+    const row = parent.createEl('label', { cls: 'mlcs-field' });
+    row.createSpan({ text: label });
+    const input = row.createEl(multiline ? 'textarea' : 'input', { attr: {
+      ...(multiline ? { rows: '3' } : { type: 'text' }),
+      maxlength: String(max), dir, 'data-package-field': path,
+    } });
+    input.value = value ?? '';
+    input.readOnly = readonly;
+    input.addEventListener('input', () => change(input.value));
+    input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+    return input;
+  }
+
+  select(parent, label, choices, value, change, path = '') {
+    const row = parent.createEl('label', { cls: 'mlcs-field' });
+    row.createSpan({ text: label });
+    const input = row.createEl('select', { attr: { 'data-package-field': path } });
+    for (const [id, text] of choices) input.createEl('option', { text, attr: { value: id } });
+    input.value = String(value);
+    input.addEventListener('change', () => change(input.value));
+    return input;
+  }
+
+  showEditor() {
+    const pack = this.draft;
+    const step = pack.lessons[this.index];
+    const el = this.view(this.original ? 'ویرایش دوره' : 'طراحی دوره');
+    const info = el.createDiv({ cls: 'mlcs-info' });
+    this.field(info, 'عنوان دوره', pack.title, value => { pack.title = value; }, { max: 120, path: 'title' });
+    this.field(info, 'شناسهٔ دوره', pack.id, value => { pack.id = value; }, { max: 48, dir: 'ltr', readonly: Boolean(this.original), path: 'id' });
+    this.field(el, 'توضیح کوتاه', pack.description, value => { pack.description = value; }, { max: 600, path: 'description' });
+    const editor = el.createDiv({ cls: 'mlcs-editor' });
+    const picker = editor.createDiv({ cls: 'mlcs-picker' });
+    this.select(picker, 'گام دوره', pack.lessons.map((item, index) => [String(index), `${index + 1} · ${item.title || 'گام بدون عنوان'}`]), this.index, value => {
+      this.index = Number(value);
+      this.showEditor();
+    });
+    const stepActions = this.toolbar(picker);
+    const add = this.button(stepActions, 'افزودن گام', () => {
+      const used = new Set(pack.lessons.map(item => item.id));
+      let number = 1;
+      while (used.has(`step-${number}`)) number += 1;
+      pack.lessons.push({ id: `step-${number}`, type: 'read', title: '', body: '', example: '' });
+      this.index = pack.lessons.length - 1;
+      this.showEditor();
+    }, { cls: 'mlcs-add-step' });
+    add.disabled = pack.lessons.length >= CoursePackages.MAX_LESSONS;
+    const move = offset => {
+      const target = this.index + offset;
+      [pack.lessons[this.index], pack.lessons[target]] = [pack.lessons[target], step];
+      this.index = target;
+      this.showEditor();
+    };
+    this.button(stepActions, 'جلوتر', () => move(-1)).disabled = this.index === 0;
+    this.button(stepActions, 'عقب‌تر', () => move(1)).disabled = this.index === pack.lessons.length - 1;
+    this.button(stepActions, 'برداشتن گام', () => {
+      pack.lessons.splice(this.index, 1);
+      this.index = Math.min(this.index, pack.lessons.length - 1);
+      this.showEditor();
+    }).disabled = pack.lessons.length === 1;
+
+    const field = `lessons[${this.index}]`;
+    const common = editor.createDiv({ cls: 'mlcs-info' });
+    this.field(common, 'عنوان گام', step.title, value => { step.title = value; }, { max: 100, path: `${field}.title` });
+    this.select(common, 'نوع گام', Object.entries(CoursePackages.TYPES), step.type, type => {
+      const shared = { id: step.id, title: step.title, body: step.body, example: step.example, type };
+      const defaults = {
+        walkthrough: { pages: ['', ''] },
+        quiz: { prompt: '', options: ['', ''], correctIndex: 0, feedback: '' },
+        practice: { prompt: '', starter: '', checks: [{ kind: 'includes', value: '' }], hint: '' },
+      };
+      pack.lessons[this.index] = { ...shared, ...defaults[type] };
+      this.showEditor();
+    }, `${field}.type`);
+    this.field(editor, step.type === 'read' ? 'متن گام' : 'توضیح گام (اختیاری)', step.body, value => { step.body = value; }, { multiline: true, path: `${field}.body` });
+    this.field(editor, 'نمونه (اختیاری)', step.example, value => { step.example = value; }, { multiline: true, max: 3000, path: `${field}.example` });
+    this.stepFields(editor, step, field);
+
+    const actions = this.toolbar(el);
+    this.button(actions, 'بررسی و پیش‌نمایش', () => {
+      try { this.showPreview(CoursePackages.validate(pack)); }
+      catch (error) { this.showValidation(error); }
+    }, { primary: true, cls: 'mlcs-preview' });
+    this.button(actions, 'انصراف از پیش‌نویس', () => this.showLibrary());
+  }
+
+  stepFields(editor, step, field) {
+    if (step.type === 'walkthrough') {
+      step.pages.forEach((value, i) => this.field(editor, `قدم ${i + 1}`, value, next => { step.pages[i] = next; },
+        { multiline: true, max: 1600, path: `${field}.pages[${i}]` }));
+      this.button(editor, 'افزودن قدم', () => { step.pages.push(''); this.showEditor(); }).disabled = step.pages.length >= 12;
+      this.button(editor, 'برداشتن قدم آخر', () => { step.pages.pop(); this.showEditor(); }).disabled = step.pages.length <= 2;
+    }
+    if (step.type === 'quiz' || step.type === 'practice') {
+      this.field(editor, step.type === 'quiz' ? 'پرسش' : 'دستور تمرین', step.prompt, value => { step.prompt = value; },
+        { max: 600, path: `${field}.prompt` });
+    }
+    if (step.type === 'quiz') {
+      step.options.forEach((value, i) => this.field(editor, `گزینهٔ ${i + 1}`, value, next => { step.options[i] = next; },
+        { max: 240, path: `${field}.options[${i}]` }));
+      const row = this.toolbar(editor);
+      this.button(row, 'افزودن گزینه', () => { step.options.push(''); this.showEditor(); }).disabled = step.options.length >= 6;
+      this.button(row, 'برداشتن گزینهٔ آخر', () => {
+        step.options.pop();
+        if (step.correctIndex >= step.options.length) step.correctIndex = 0;
+        this.showEditor();
+      }).disabled = step.options.length <= 2;
+      this.select(editor, 'پاسخ درست', step.options.map((_, i) => [String(i), `گزینهٔ ${i + 1}`]), step.correctIndex,
+        value => { step.correctIndex = Number(value); }, `${field}.correctIndex`);
+      this.field(editor, 'بازخورد پاسخ درست (اختیاری)', step.feedback, value => { step.feedback = value; }, { max: 600 });
+    }
+    if (step.type === 'practice') {
+      this.field(editor, 'متن شروع (اختیاری)', step.starter, value => { step.starter = value; }, { multiline: true });
+      step.checks.forEach((check, i) => {
+        const rule = editor.createDiv({ cls: 'mlcs-info mlcs-check-rule' });
+        this.select(rule, `شرط ${i + 1}`, Object.entries(CoursePackages.CHECKS), check.kind, value => { check.kind = value; });
+        this.field(rule, 'متن شرط', check.value, value => { check.value = value; }, { max: 600, path: `${field}.checks[${i}].value` });
+      });
+      const row = this.toolbar(editor);
+      this.button(row, 'افزودن شرط', () => { step.checks.push({ kind: 'includes', value: '' }); this.showEditor(); }).disabled = step.checks.length >= 6;
+      this.button(row, 'برداشتن شرط آخر', () => { step.checks.pop(); this.showEditor(); }).disabled = step.checks.length === 1;
+      this.field(editor, 'راهنمای تمرین (اختیاری)', step.hint, value => { step.hint = value; }, { max: 600 });
+    }
+  }
+
+  showValidation(error) {
+    const match = /^lessons\[(\d+)\]/.exec(error.field || '');
+    if (match && this.index !== Number(match[1])) {
+      this.index = Number(match[1]);
+      this.showEditor();
+    }
+    this.message(error.message, true);
+    const control = [...this.contentEl.querySelectorAll('[data-package-field]')].find(input => input.getAttribute('data-package-field') === error.field);
+    if (control) {
+      control.setAttribute('aria-invalid', 'true');
+      control.focus();
+    }
+  }
+
+  showPreview(pack) {
+    const replacement = this.plugin.coursePackages.find(item => item.id === pack.id) || null;
+    const el = this.view('پیش‌نمایش دوره');
+    el.createEl('h3', { text: pack.title, attr: { dir: 'auto' } });
+    if (pack.description) el.createEl('p', { text: pack.description, attr: { dir: 'auto' } });
+    if (replacement) {
+      const saved = this.plugin.data.courses[CoursePackages.key(pack.id)];
+      const current = new Set(saved?.completed || []);
+      const kept = CoursePackages.reconcileProgress(replacement, pack, saved).completed.length;
+      el.createEl('p', { cls: 'mlcs-replace', text: `این فایل جای دورهٔ «${replacement.title}» را می‌گیرد. ${kept} از ${current.size} گامِ کامل‌شده حفظ می‌شود.` });
+    }
+    let preview;
+    const draw = value => {
+      preview.empty();
+      const step = pack.lessons[Number(value)];
+      preview.createEl('h4', { text: step.title, attr: { dir: 'auto' } });
+      renderPackagedStep(preview, step, {
+        listen: (element, event, handler) => element.addEventListener(event, handler),
+        finish: () => this.message('این گام در پیش‌نمایش کامل شد.'),
+      });
+    };
+    this.select(el, 'گام پیش‌نمایش', pack.lessons.map((step, index) => [String(index), `${index + 1} · ${step.title}`]), 0, draw);
+    preview = el.createDiv({ cls: 'mlcs-preview-panel' });
+    draw(0);
+    const actions = this.toolbar(el);
+    this.button(actions, replacement ? 'به‌روزرسانی دوره' : 'افزودن به آموزش‌ها', button => this.commit(button, pack.id, replacement, pack),
+      { primary: true, cls: 'mlcs-save' });
+    this.button(actions, 'برگشت به ویرایش', () => this.showEditor());
+    this.button(actions, 'خروجی فایل', () => this.download(pack));
+  }
+
+  confirmRemove(pack) {
+    const el = this.view('حذف دوره');
+    el.createEl('p', { text: `دورهٔ «${pack.title}» و پیشرفت آن از این افزونه پاک می‌شود.` });
+    const actions = this.toolbar(el);
+    this.button(actions, 'حذف دوره و پیشرفت', button => this.commit(button, pack.id, pack, null), { cls: 'mod-warning mlcs-confirm-remove' });
+    this.button(actions, 'انصراف', () => this.showLibrary());
+  }
+
+  async commit(button, id, existing, pack) {
+    button.disabled = true;
+    this.message('در حال ذخیره…');
+    try {
+      await this.plugin.reviseCoursePackage(id, existing, pack);
+      if (button.isConnected) this.showLibrary(pack ? 'دوره در مرکز آموزش ذخیره شد.' : 'دوره حذف شد.');
+    } catch (error) {
+      if (button.isConnected) this.message(error.message, true);
+    } finally { button.disabled = false; }
+  }
+
+  download(pack) {
+    const url = URL.createObjectURL(new Blob([CoursePackages.serialize(pack)], { type: 'application/json' }));
+    const anchor = this.contentEl.createEl('a', { attr: { href: url, download: `${pack.id}.mlc.json` } });
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
 // ---- 20-tutorial-controller.js ----
 // ============================================================================
 // Tutorial state machine + Coach UI
@@ -2262,7 +2909,7 @@ class TutorialController extends Component {
         this.state.stage = 'DEMO_READY';
       } else if (this.state.stage === 'FINISHED') {
         this.state.lessonIndex = Math.max(0, this.lessons.length - 1);
-        this.state.stage = this.lesson.simulation ? 'QUESTION' : 'COMPLETE';
+        this.state.stage = this.lesson.simulation || this.courseDefinition?.renderLesson ? 'QUESTION' : 'COMPLETE';
       } else if (this.state.stage === 'COMPLETE') {
         // Reviewing a previous stage must not erase completion or immediately auto-forward.
         this.state.stage = this.state.exercise?.lessonId === this.lesson.id ? 'EXERCISE' : (this.state.demoDone[this.lesson.id] ? 'DEMO_REVIEW' : 'DEMO_READY');
@@ -2276,7 +2923,8 @@ class TutorialController extends Component {
       } else if (this.state.stage === 'QUESTION' && this.state.lessonIndex > 0) {
         this.state.lessonIndex -= 1;
         const prev = this.lessons[this.state.lessonIndex];
-        this.state.stage = !prev.simulation && this.state.completed.includes(prev.id) ? 'COMPLETE' : 'QUESTION';
+        this.state.stage = !prev.simulation && !this.courseDefinition?.renderLesson
+          && this.state.completed.includes(prev.id) ? 'COMPLETE' : 'QUESTION';
         this.state.createdCandidate = null;
         this.state.candidateVerified = false;
         if (this.state.exercise?.lessonId !== prev.id) this.state.exercise = null;
@@ -2292,6 +2940,11 @@ class TutorialController extends Component {
   renderQuestion() {
     const l = this.lesson;
     this.renderTop('آماده شو');
+    if (this.courseDefinition?.renderLesson) {
+      this.card.createEl('h2', { text: l.title, attr: { dir: 'auto' } });
+      this.courseDefinition.renderLesson(this, l);
+      return;
+    }
     if (!l.simulation && this.state.lessonIndex === 0 && !this.state.completed.length) {
       const welcome = this.card.createDiv({ cls: 'mll5-welcome' });
       welcome.createDiv({ cls: 'mll5-welcome-emblem', text: '✦', attr: { 'aria-hidden': 'true' } });
@@ -2356,11 +3009,16 @@ class TutorialController extends Component {
     const l = this.lesson;
     if (l.simulation && !this.state.demoDone[l.id]) return;
     if (!l.question.options.some(opt => opt.correct && opt.id === this.state.answers[l.id])) return;
+    await this.advanceQuestion(l);
+  }
+
+  async advanceQuestion(lesson) {
+    if (this.isBusy || this.isDestroyed || this.lesson !== lesson || this.state.stage !== 'QUESTION') return;
     this.clearRevisitHold();
     this.isBusy = true;
     try {
-      if (l.questionOnly) {
-        if (!this.state.completed.includes(l.id)) this.state.completed.push(l.id);
+      if (lesson.questionOnly || this.courseDefinition?.renderLesson) {
+        if (!this.state.completed.includes(lesson.id)) this.state.completed.push(lesson.id);
         if (this.state.lessonIndex === this.lessons.length - 1) this.state.stage = 'FINISHED';
         else {
           this.state.lessonIndex += 1;
@@ -2855,11 +3513,12 @@ class TutorialController extends Component {
     this.card.createEl('h2', { text: this.courseDefinition?.finishTitle || 'حالا Markdown فقط علامت نیست.' });
     this.card.createEl('p', { text: this.courseDefinition?.finishText || 'دوره را تمام کردی. این بررسی، شکل Markdown را می‌سنجد؛ برای سنجش یادگیری، بعداً بدون دیدن نمونه یک یادداشت تازه بساز.' });
     const helped = Object.keys(this.state.assisted).filter(id => this.state.assisted[id]?.some(kind => ['exercise', 'question', 'hint'].includes(kind))).length;
-    this.card.createEl('p', { text: this.lesson.simulation
-      ? `${this.state.completed.length} مأموریت تمرینی کامل شد.`
+    const packaged = Boolean(this.courseDefinition?.renderLesson);
+    this.card.createEl('p', { text: this.lesson.simulation || packaged
+      ? `${this.state.completed.length} ${packaged ? 'گام' : 'مأموریت تمرینی'} کامل شد.`
       : `${this.state.completed.length} درس تکمیل شد؛ در ${helped} درس از پاسخ یا راهنمایی استفاده کردی.` });
-    if (this.lesson.simulation) {
-      const review = this.card.createEl('button', { cls: 'mll5-help', text: 'مرور آخرین مأموریت', attr: { type: 'button' } });
+    if (this.lesson.simulation || packaged) {
+      const review = this.card.createEl('button', { cls: 'mll5-help', text: packaged ? 'مرور آخرین گام' : 'مرور آخرین مأموریت', attr: { type: 'button' } });
       this.registerDomEvent(review, 'click', () => this.goBack());
     }
     const btn = this.card.createEl('button', { cls: 'mll5-primary', text: 'تمام', attr: { type: 'button' } });

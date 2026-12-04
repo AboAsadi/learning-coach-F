@@ -1,0 +1,80 @@
+name: Private DevLab portable course studio desktop preview
+on:
+  push:
+    branches: [verify/course-package-studio]
+permissions:
+  contents: read
+jobs:
+  workshop:
+    if: github.repository == 'AboAsadi/learning-coach-F'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
+      - name: Install pinned harness
+        run: |
+          cp -a devlab/harness .devlab-harness
+          node devlab/verify-harness.mjs .devlab-harness
+          cp devlab/data-checks/harness-package-lock.json .devlab-harness/package-lock.json
+      - working-directory: .devlab-harness
+        run: npm ci --no-audit --no-fund
+      - name: Warm cache using only the public reference plugin
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: .devlab-harness/fixtures/smoke-plugin
+          DEVLAB_VAULT_PATH: .devlab-harness/fixtures/vault
+          DEVLAB_SPECS_PATH: .devlab-harness/fixtures/specs
+          DEVLAB_OBSIDIAN_VERSION: 1.15.1
+          DEVLAB_INSTALLER_VERSION: 1.15.1
+        run: |
+          bash .devlab-harness/scripts/warm-reference.sh
+      - name: Build Learning Coach without external network access
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash .devlab-harness/scripts/offline-run.sh node plugin/markdown-learning-coach-6.4.1/build.mjs
+      - name: Verify the tested bundle matches the committed bundle
+        run: git diff --exit-code -- plugin/markdown-learning-coach-6.4.1/main.js
+      - name: Prepare the isolated Git workshop
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+          DEVLAB_PLUGIN_PATH: plugin/markdown-learning-coach-6.4.1
+          DEVLAB_VAULT_PATH: devlab/test-vault
+          DEVLAB_SPECS_PATH: devlab/course-studio
+          DEVLAB_EXTRAS: '["telemetry-v4-worker.js"]'
+          DEVLAB_OBSIDIAN_VERSION: 1.15.1
+          DEVLAB_INSTALLER_VERSION: 1.15.1
+        run: node .devlab-harness/scripts/prepare.mjs
+      - name: Verify the actual portable course workflow
+        working-directory: .devlab-harness
+        env:
+          DEVLAB_ROOT: ${{ github.workspace }}
+        run: bash scripts/offline-run.sh xvfb-run -a -s "-screen 0 1440x1000x24" npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learning-coach-course-studio-evidence
+          path: |
+            .devlab-reports/course-studio/
+            .devlab-reports/junit-*.xml
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Assemble plugin preview and course templates
+        run: |
+          plugin=plugin/markdown-learning-coach-6.4.1
+          mkdir -p .devlab-course-package/obsidian .devlab-course-package/courses
+          cp "$plugin"/{manifest.json,main.js,styles.css,telemetry-v4-worker.js} .devlab-course-package/obsidian/
+          cp "$plugin"/courses/{README-FA.md,first-note.mlc.json,course.schema.json} .devlab-course-package/courses/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learning-coach-course-studio-preview
+          path: .devlab-course-package/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30

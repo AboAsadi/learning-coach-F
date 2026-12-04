@@ -11,13 +11,15 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.data = loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded : {};
     this.settings = normalizeSettings(this.data.settings);
     this.saveQueued = createSaveQueue(snapshot => this.saveData(snapshot));
+    this.coursePackages = CoursePackages.readCatalog(this.data.coursePackages);
+    this.courseStudio = null;
     const savedCourses = this.data.courses;
     this.data.courses = savedCourses && typeof savedCourses === 'object' && !Array.isArray(savedCourses) ? savedCourses : {};
     if (!this.data.courses.markdown && this.data.tutorial && typeof this.data.tutorial === 'object') {
       // Only copy the old progress; never reset the user's notes or Vault.
       this.data.courses.markdown = JSON.parse(JSON.stringify(this.data.tutorial));
     }
-    this.activeCourseId = isCourseAvailable(this.data.activeCourseId) ? this.data.activeCourseId : 'markdown';
+    this.activeCourseId = isCourseAvailable(this.data.activeCourseId, this.coursePackages) ? this.data.activeCourseId : 'markdown';
     this.data.activeCourseId = this.activeCourseId;
     this.controller = null;
     this.generation = 0;
@@ -33,6 +35,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.app.workspace.onLayoutReady(() => void this.snapshotManager.startAutomatic());
     this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
     this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
+    this.addCommand({ id: 'manage-course-packages', name: 'مدیریت دوره‌ها', callback: () => this.openCourseStudio() });
     // Keep existing commands for upgrades, shortcuts and user muscle memory.
     this.addCommand({ id: 'start-contextual-markdown-coach', name: 'شروع / ادامه آموزش Markdown', callback: () => this.startCourse('markdown') });
     this.addCommand({ id: 'restart-contextual-markdown-coach', name: 'شروع دوباره آموزش Markdown؛ یادداشت‌ها حفظ می‌شوند', callback: () => this.startCourse('markdown', true) });
@@ -108,10 +111,65 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     }
   }
 
+  openCourseStudio() {
+    if (this.unloading || this.courseStudio) return;
+    this.courseStudio = new CourseStudioModal(this.app, this);
+    this.courseStudio.open();
+  }
+
+  async reviseCoursePackage(id, expected, supplied) {
+    if (this.unloading || this.transitioning) throw new Error('عمل دیگری در مرکز آموزش در حال انجام است. دوباره تلاش کن.');
+    const next = supplied ? CoursePackages.validate(supplied) : null;
+    const existing = this.coursePackages.find(item => item.id === id) || null;
+    if (existing !== expected) throw new Error('این دوره در این فاصله تغییر کرده است. آن را دوباره از فهرست باز کن.');
+    if (next && next.id !== id) throw new Error('شناسهٔ دوره با نسخهٔ بررسی‌شده فرق دارد.');
+    const raw = Array.isArray(this.data.coursePackages) ? this.data.coursePackages : [];
+    if (!existing && raw.some(item => item?.id === id)) {
+      throw new Error('این شناسه برای دادهٔ دوره‌ای با قالب دیگر استفاده شده است. شناسهٔ دیگری بگذار.');
+    }
+    if (!existing && next && this.coursePackages.length >= CoursePackages.MAX_COURSES) {
+      throw new Error('در این نسخه تا ۵۰ دورهٔ افزوده‌شده می‌توان نگه داشت.');
+    }
+    if (next && existing && JSON.stringify(next) === JSON.stringify(existing)) return;
+
+    this.transitioning = true;
+    const key = CoursePackages.key(id);
+    try {
+      if (this.controller && this.activeCourseId === key) await this.stop(true);
+      const oldRaw = this.data.coursePackages;
+      const oldProgress = this.data.courses[key];
+      const oldActive = this.data.activeCourseId;
+      const packages = raw.filter(item => item?.id !== id
+        || item.format !== CoursePackages.FORMAT || item.version !== CoursePackages.VERSION);
+      if (next) packages.push(next);
+      this.data.coursePackages = packages;
+      if (next) this.data.courses[key] = CoursePackages.reconcileProgress(existing, next, oldProgress);
+      else {
+        delete this.data.courses[key];
+        if (this.data.activeCourseId === key) this.data.activeCourseId = 'markdown';
+      }
+      try {
+        await this.saveQueued(this.data);
+      } catch (error) {
+        this.data.coursePackages = oldRaw;
+        if (oldProgress === undefined) delete this.data.courses[key];
+        else this.data.courses[key] = oldProgress;
+        if (this.data.activeCourseId === 'markdown' && oldActive === key) this.data.activeCourseId = oldActive;
+        // An unrelated queued save may have observed the attempted change.
+        await this.saveQueued(this.data).catch(() => {});
+        throw error;
+      }
+      this.coursePackages = this.coursePackages.filter(item => item.id !== id);
+      if (next) this.coursePackages.push(next);
+      if (!next && this.activeCourseId === key) this.activeCourseId = 'markdown';
+      this.refreshHub();
+    } finally { this.transitioning = false; }
+  }
+
   async startCourse(id, reset = false) {
     if (this.unloading || this.transitioning) return;
-    const definition = getCourseDefinition(id);
-    if (!isCourseAvailable(id)) { new Notice('این دوره هنوز آماده نشده است.'); return; }
+    const definition = getCourseDefinition(id, this.coursePackages);
+    if (definition?.status !== 'available' || typeof definition.lessonBuilder !== 'function') { new Notice('این دوره هنوز آماده نشده است.'); return; }
     if (this.controller && this.activeCourseId === id && !reset) {
       this.controller.minimized = false;
       this.controller.card?.removeClass('is-minimized');
@@ -191,6 +249,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
   }
   onunload() {
     this.unloading = true;
+    this.courseStudio?.close();
     this.snapshotManager?.stopAutomatic();
     try { this.updater?.onunload(); } catch (error) { console.error('[Learning Coach Updater] Shutdown cleanup failed.', error); }
     try { this.researchRecorder?.onunload(); }
