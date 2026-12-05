@@ -10379,7 +10379,7 @@ async function auditDirectory(dir,id){
 function makeClaim(report,boundary){
   if(!report||!validBoundary(boundary,report.session_id)||report.session_status!=='completed')return null;
   const c=report.capture;
-  if(!c||!c.boundary_verified||c.issues?.stream_read_errors||c.issues?.malformed_records||c.issues?.sequence_order_errors||c.issues?.duplicate_global_q||c.issues?.manifest_count_mismatches||c.issues?.unknown_manifest_stream_counts||c.issues?.missing_stream_files||c.missing_event_count===null)return null;
+  if(!c||!c.boundary_verified||!streams.every(s=>typeof c.streams?.[s]?.sequence_sha256==='string'&&/^[a-f0-9]{64}$/.test(c.streams[s].sequence_sha256))||c.issues?.stream_read_errors||c.issues?.malformed_records||c.issues?.sequence_order_errors||c.issues?.duplicate_global_q||c.issues?.manifest_count_mismatches||c.issues?.unknown_manifest_stream_counts||c.issues?.missing_stream_files||c.missing_event_count===null)return null;
   return {schema_version:'1.0.0',session_id:report.session_id,generated_q:boundary.generated_q,generated_sq:{...boundary.generated_sq},
     streams:Object.fromEntries(streams.map(s=>[s,{records:c.streams[s].valid_records,sequence_sha256:c.streams[s].sequence_sha256}])),
     reported_buffer_drops:c.reported_buffer_drops,
@@ -10788,10 +10788,19 @@ R_Telemetry.prototype.writeSessionManifest=async function(status,reason){
     if(!SessionQuality.validBoundary(boundary,this.sessionId))throw Error('invalid_session_quality_boundary');
     await this.rAtomicJson(this.rFull(this.logRoot+'/quality-boundary-'+this.sessionId+'.json'),boundary);
   }
-  return R_qualityManifest.call(this,status,reason);
+  const id=this.sessionId;
+  const result=await R_qualityManifest.call(this,status,reason);
+  // Ordinary closed sessions get a local report without needing connectivity.
+  // Shutdown does not wait for a potentially large stream audit; the retry worker
+  // or explicit offline audit can finish it next time.
+  if(status==='completed'&&!this.unloaded&&reason!=='app_quit'&&reason!=='plugin_unload'){
+    void this.rQualityReport(id,null).catch(error=>console.error('[Learning Coach] Local quality audit deferred.',error));
+  }
+  return result;
 };
 R_Telemetry.prototype.rQualityReport=async function(id,state,{refresh=false}={}){
   const filename=this.rFull(this.logRoot+'/quality-report-'+id+'.json');
+  return OperationalSqlite.serial('session-quality:'+filename,async()=>{
   let report;
   if(!refresh){
     try{report=JSON.parse(await R_fs.promises.readFile(filename,'utf8'));}
@@ -10802,6 +10811,7 @@ R_Telemetry.prototype.rQualityReport=async function(id,state,{refresh=false}={})
   if(state)report.upload=SessionQuality.uploadQuality(report,state);
   await this.rAtomicJson(filename,report);
   return report;
+  });
 };
 R_Telemetry.prototype.rQualityClaim=async function(id){
   // Read canonical data afresh, not an earlier mutable report, prior to bundle construction.

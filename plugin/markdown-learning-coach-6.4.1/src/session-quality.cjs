@@ -150,7 +150,7 @@ async function auditDirectory(dir,id){
 function makeClaim(report,boundary){
   if(!report||!validBoundary(boundary,report.session_id)||report.session_status!=='completed')return null;
   const c=report.capture;
-  if(!c||!c.boundary_verified||c.issues?.stream_read_errors||c.issues?.malformed_records||c.issues?.sequence_order_errors||c.issues?.duplicate_global_q||c.issues?.manifest_count_mismatches||c.issues?.unknown_manifest_stream_counts||c.issues?.missing_stream_files||c.missing_event_count===null)return null;
+  if(!c||!c.boundary_verified||!streams.every(s=>typeof c.streams?.[s]?.sequence_sha256==='string'&&/^[a-f0-9]{64}$/.test(c.streams[s].sequence_sha256))||c.issues?.stream_read_errors||c.issues?.malformed_records||c.issues?.sequence_order_errors||c.issues?.duplicate_global_q||c.issues?.manifest_count_mismatches||c.issues?.unknown_manifest_stream_counts||c.issues?.missing_stream_files||c.missing_event_count===null)return null;
   return {schema_version:'1.0.0',session_id:report.session_id,generated_q:boundary.generated_q,generated_sq:{...boundary.generated_sq},
     streams:Object.fromEntries(streams.map(s=>[s,{records:c.streams[s].valid_records,sequence_sha256:c.streams[s].sequence_sha256}])),
     reported_buffer_drops:c.reported_buffer_drops,
