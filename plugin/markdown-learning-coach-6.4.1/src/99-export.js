@@ -1,3 +1,4 @@
+// ---- 99-export.js ----
 // Default export remains the standalone Plugin.
 MarkdownLearningCoachV5Plugin.moduleApiVersion = 1;
 MarkdownLearningCoachV5Plugin.createModule = (Base, services) => {
