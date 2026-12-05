@@ -10,6 +10,7 @@
     "verify:baseline": "node verify-baseline.mjs",
     "check": "npm run build && node --check main.js && npm test",
     "verify:snapshot": "node tools/verify-snapshot.mjs",
-    "stress:recovery": "node tools/stress-recovery-sqlite.cjs"
+    "stress:recovery": "node tools/stress-recovery-sqlite.cjs",
+    "bench:performance": "node tools/bench-performance.cjs"
   }
 }
