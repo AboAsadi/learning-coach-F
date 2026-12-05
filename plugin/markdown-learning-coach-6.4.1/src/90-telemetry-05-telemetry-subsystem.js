@@ -1329,6 +1329,7 @@ class TelemetrySubsystem {
     this.sessionStartedUtc = new Date().toISOString();
     this.sessionStartMonotonic = performance.now();
     this.qualityCaptureSealed = false;
+    this.qualityDiagnostics = {lastWall:Date.now(),lastMono:performance.now(),clockSamples:1,clockDiscontinuities:0,completed:0,assisted:0};
     this.globalSequence = 0;
     this.streamSequences = { forensic: 0, research: 0, episodes: 0, checkpoints: 0, errors: 0 };
     this.queue = [];
@@ -1467,6 +1468,7 @@ class TelemetrySubsystem {
   startTimers() {
     this.stopTimers();
     this.heartbeatTimer = window.setInterval(() => {
+      this.rQualityClockSample?.();
       this.logForensic('session', 'heartbeat', 'logger', {
         queue: this.queue.length,
         visibility: document.visibilityState,

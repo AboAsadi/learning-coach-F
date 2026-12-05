@@ -60,3 +60,22 @@ test('closed gzip canonical audit and compacted/absent data rejection',async()=>
     await assert.rejects(auditDirectory(dir,'../s1'),/invalid_session_id/);
   }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+
+test('quality claim includes only sequence evidence and bounded diagnostics',async()=>{
+  const {makeClaim}=require('../src/session-quality.cjs');
+  const b={...boundary,clock_discontinuities:2,clock_sample_count:5,completed_exercises:4,assisted_exercises:1};
+  const r=await auditStreams(sources(data),manifest,b,()=>require('node:crypto').createHash('sha256'));
+  assert.equal(r.timing.clock_discontinuities,2);assert.equal(r.learning.assisted_exercise_rate,.25);
+  const c=makeClaim(r,b);
+  assert.equal(c.generated_q,5);assert.equal(c.streams.forensic.records,2);
+  assert.match(c.streams.forensic.sequence_sha256,/^[a-f0-9]{64}$/);
+  assert.equal(c.consent_version,null);assert.equal(c.diagnostics.assisted_exercises,1);
+  assert.equal(makeClaim(r,null),null);
+});
+test('all-dropped stream with expected zero is not a missing file',async()=>{
+  const m={...manifest,event_counts:{forensic:{},research:{},episodes:{},checkpoints:{},errors:{records_dropped:1}}};
+  const b={...boundary,generated_q:2,generated_sq:{forensic:1,research:0,episodes:0,checkpoints:0,errors:1}};
+  const src=sources({errors:[{q:2,sq:1,e:'records_dropped',x:{count:1}}]});src.forensic.present=false;
+  const r=await auditStreams(src,m,b);assert.equal(r.capture.missing_event_count,1);assert.equal(r.capture.issues.missing_stream_files,0);
+});

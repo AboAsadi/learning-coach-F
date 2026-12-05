@@ -370,13 +370,28 @@ R_Telemetry.prototype.flush = async function () {
 
 
 
-// Session quality metadata is deliberately local-only. No new activity payloads,
-// enrollment, server endpoints, or changes to the existing transport format.
+// Quality diagnostics use only counters, clock comparisons and existing course state.
+// No new raw capture, no new destination, no change to the transport version.
+R_Telemetry.prototype.rQualityClockSample=function(){
+  const d=this.qualityDiagnostics;if(!d)return;
+  const wall=Date.now(),mono=performance.now();
+  if(Math.abs((wall-d.lastWall)-(mono-d.lastMono))>2000)d.clockDiscontinuities++;
+  d.lastWall=wall;d.lastMono=mono;d.clockSamples++;
+};
+R_Telemetry.prototype.rQualityExercise=function(assisted){
+  if(!this.isLogging||this.qualityCaptureSealed||!this.qualityDiagnostics)return;
+  this.qualityDiagnostics.completed++;
+  if(assisted===true)this.qualityDiagnostics.assisted++;
+};
 const R_qualityManifest=R_Telemetry.prototype.writeSessionManifest;
 R_Telemetry.prototype.writeSessionManifest=async function(status,reason){
   if(status==='completed'){
+    this.rQualityClockSample();
+    const d=this.qualityDiagnostics;
     const boundary={schema_version:'1.0.0',session_id:this.sessionId,generated_q:this.globalSequence,
       generated_sq:{...this.streamSequences},
+      clock_discontinuities:d?.clockDiscontinuities??null,clock_sample_count:d?.clockSamples??null,
+      completed_exercises:d?.completed??null,assisted_exercises:d?.assisted??null,
       wall_monotonic_delta_ms:Date.now()-Date.parse(this.sessionStartedUtc)-this.elapsedMs()};
     if(!SessionQuality.validBoundary(boundary,this.sessionId))throw Error('invalid_session_quality_boundary');
     await this.rAtomicJson(this.rFull(this.logRoot+'/quality-boundary-'+this.sessionId+'.json'),boundary);
@@ -396,12 +411,11 @@ R_Telemetry.prototype.rQualityReport=async function(id,state,{refresh=false}={})
   await this.rAtomicJson(filename,report);
   return report;
 };
-const R_qualityBuild=R_Telemetry.prototype.v4BuildFinalBundle;
-R_Telemetry.prototype.v4BuildFinalBundle=async function(id,participant){
-  // Audit before canonical files can be compressed or compacted.
-  try{await this.rQualityReport(id,await this.v4ReadState(id,participant));}
-  catch(e){console.error('[Learning Coach] Session quality audit unavailable; local compaction will be deferred.',e);}
-  return R_qualityBuild.call(this,id,participant);
+R_Telemetry.prototype.rQualityClaim=async function(id){
+  // Read canonical data afresh, not an earlier mutable report, prior to bundle construction.
+  const report=await this.rQualityReport(id,null,{refresh:true});
+  const boundary=await this.v4ReadJsonIfExists(this.logRoot+'/quality-boundary-'+id+'.json');
+  return SessionQuality.makeClaim(report,boundary);
 };
 const R_qualityCompact=R_Telemetry.prototype.v4CompactLocalStorageAfterUpload;
 R_Telemetry.prototype.v4CompactLocalStorageAfterUpload=async function(state){

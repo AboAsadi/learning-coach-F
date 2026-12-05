@@ -1362,8 +1362,15 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
       const saved = reset ? DEFAULT_STATE : this.data.courses[id];
       const state = normalizeState(saved, DEFAULT_STATE, lessons.map(lesson => lesson.id));
       state.active = true;
+      let previousCompleted=new Set(state.completed||[]);
       const controller = new TutorialController(this, state, next => {
         if (generation !== this.generation || this.unloading) return Promise.resolve();
+        const completed=new Set(next.completed||[]);
+        for(const lessonId of completed)if(!previousCompleted.has(lessonId)){
+          const assistance=next.assisted?.[lessonId]||[];
+          this.researchRecorder?.telemetry?.rQualityExercise?.(assistance.some(kind=>kind==='exercise'||kind==='hint'||kind==='question'));
+        }
+        previousCompleted=completed;
         this.data.courses[id] = next;
         // Keep the old field up to date for backward-compatible backups.
         if (id === 'markdown') this.data.tutorial = next;
@@ -6631,6 +6638,7 @@ class TelemetrySubsystem {
     this.sessionStartedUtc = new Date().toISOString();
     this.sessionStartMonotonic = performance.now();
     this.qualityCaptureSealed = false;
+    this.qualityDiagnostics = {lastWall:Date.now(),lastMono:performance.now(),clockSamples:1,clockDiscontinuities:0,completed:0,assisted:0};
     this.globalSequence = 0;
     this.streamSequences = { forensic: 0, research: 0, episodes: 0, checkpoints: 0, errors: 0 };
     this.queue = [];
@@ -6769,6 +6777,7 @@ class TelemetrySubsystem {
   startTimers() {
     this.stopTimers();
     this.heartbeatTimer = window.setInterval(() => {
+      this.rQualityClockSample?.();
       this.logForensic('session', 'heartbeat', 'logger', {
         queue: this.queue.length,
         visibility: document.visibilityState,
@@ -9284,6 +9293,14 @@ V4Telemetry.prototype.v4BuildFinalBundle = async function (sessionId, participan
   const summary = await this.v4ReadJsonIfExists(this.summaryPath(sessionId));
   const session = await this.v4ReadJsonIfExists(this.sessionPath(sessionId));
   if (!summary || !session) throw new Error(`Session ${sessionId} is not finalized locally yet.`);
+  // Existing generic summary payload supports an additive metadata-only quality claim.
+  // Never rebuild an already hash-identified bundle merely to add this optional claim.
+  try {
+    const claim=await this.rQualityClaim?.(sessionId);
+    if(claim)summary.session_quality_claim=claim;
+  } catch(error) {
+    console.error('[Learning Coach] Quality claim unavailable; original upload remains compatible.',error);
+  }
 
   const environment = session.environment ?? {};
   const metadata = await this.v4PrepareMetadata(environment);
@@ -10221,11 +10238,11 @@ function validBoundary(b,id){return !!b&&b.schema_version==='1.0.0'&&b.session_i
 async function auditStreams(sources,manifest,boundary=null,hashFactory=null){
   const closed=manifest.status==='completed';
   const exact=closed&&validBoundary(boundary,manifest.session_id);
-  const per={};const cursors=[];let malformed=0,readErrors=0,orderErrors=0,duplicates=0,observed=0,lastQ=0,globalGaps=0,drops=0,invalidDropMarkers=0,heartbeatCount=0,lastHeartbeat=0,maxHeartbeatGap=0,heartbeatGaps=0;
+  const per={};const cursors=[];let malformed=0,readErrors=0,orderErrors=0,duplicates=0,observed=0,lastQ=0,globalGaps=0,drops=0,invalidDropMarkers=0,heartbeatCount=0,lastHeartbeat=0,maxHeartbeatGap=0,heartbeatGaps=0,heartbeatUncovered=0;
   const gaps=[];const heartbeatPeriod=Number(manifest.settings?.heartbeatSeconds);
   const heartbeatLimit=Number.isFinite(heartbeatPeriod)&&heartbeatPeriod>0?Math.max(5,heartbeatPeriod)*2500:null;
   function gap(from,to){if(to<from)return;globalGaps+=to-from+1;if(gaps.length<32)gaps.push([from,to]);}
-  function heartbeat(t){if(!Number.isFinite(t)||t<lastHeartbeat)return;const d=t-lastHeartbeat;maxHeartbeatGap=Math.max(maxHeartbeatGap,d);if(heartbeatLimit!==null&&d>heartbeatLimit)heartbeatGaps++;lastHeartbeat=t;}
+  function heartbeat(t){if(!Number.isFinite(t)||t<lastHeartbeat)return;const d=t-lastHeartbeat;maxHeartbeatGap=Math.max(maxHeartbeatGap,d);if(heartbeatLimit!==null&&d>heartbeatLimit){heartbeatGaps++;heartbeatUncovered+=Math.max(0,d-heartbeatLimit);}lastHeartbeat=t;}
   async function advance(c){
     c.row=null;
     try{
@@ -10273,12 +10290,12 @@ async function auditStreams(sources,manifest,boundary=null,hashFactory=null){
       st.count_mismatch=[...new Set([...Object.keys(expected),...c.counts.keys()])].some(e=>(expected[e]||0)!==(c.counts.get(e)||0));
       if(st.count_mismatch)countMismatches++;
     }else unknownCounts++;
-    if(!st.present&&(st.expected_records!==0||(exact&&st.generated_records!==0)))missingFiles++;
+    if(!st.present&&st.expected_records!==0)missingFiles++;
     if(exact&&st.generated_records>=st.max_sq&&!st.malformed&&!st.read_error&&!st.order_errors)st.missing_records=st.observed_sq_gaps+st.generated_records-st.max_sq;
     st.sequence_sha256=c.hash?.digest('hex')??null;
   }
   if(exact&&boundary.generated_q>=lastQ)gap(lastQ+1,boundary.generated_q);
-  const reliable=exact&&!malformed&&!readErrors&&!orderErrors&&boundary.generated_q>=lastQ&&streams.every(s=>per[s].max_sq<=boundary.generated_sq[s]);
+  const reliable=exact&&!malformed&&!readErrors&&!orderErrors&&!duplicates&&boundary.generated_q>=lastQ&&streams.every(s=>per[s].max_sq<=boundary.generated_sq[s]);
   const missing=reliable?globalGaps:null;
   const streamMissing=reliable?streams.reduce((n,s)=>n+per[s].missing_records,0):null;
   const consistent=reliable&&streamMissing===missing&&observed+missing===boundary.generated_q;
@@ -10294,8 +10311,8 @@ async function auditStreams(sources,manifest,boundary=null,hashFactory=null){
       completeness:captureComplete,missing_event_count:consistent?missing:null,observed_sequence_gaps:globalGaps,observed_gap_examples:gaps,highest_observed_q:lastQ,
       reported_buffer_drops:drops,reported_drops_are_complete:consistent&&drops===missing,streams:per,issues},
     timing:{duration_ms:totalDuration,heartbeat_count:heartbeatCount,heartbeat_gap_threshold_ms:heartbeatLimit,heartbeat_gap_count:heartbeatCount&&heartbeatLimit!==null?heartbeatGaps:null,max_heartbeat_gap_ms:heartbeatCount?maxHeartbeatGap:null,
-      unobserved_activity_ms:null,clock_discontinuities:null,wall_monotonic_delta_ms:exact&&Number.isFinite(boundary.wall_monotonic_delta_ms)?boundary.wall_monotonic_delta_ms:null},
-    learning:{completed_exercises:null,assisted_exercises:null,assisted_exercise_rate:null},
+      heartbeat_excess_gap_ms:heartbeatCount&&heartbeatLimit!==null?heartbeatUncovered:null,unobserved_activity_ms:null,clock_discontinuities:exact&&natural(boundary.clock_discontinuities)?boundary.clock_discontinuities:null,clock_sample_count:exact&&natural(boundary.clock_sample_count)?boundary.clock_sample_count:null,wall_monotonic_delta_ms:exact&&Number.isFinite(boundary.wall_monotonic_delta_ms)?boundary.wall_monotonic_delta_ms:null},
+    learning:{completed_exercises:exact&&natural(boundary.completed_exercises)?boundary.completed_exercises:null,assisted_exercises:exact&&natural(boundary.assisted_exercises)&&boundary.assisted_exercises<=boundary.completed_exercises?boundary.assisted_exercises:null,assisted_exercise_rate:exact&&natural(boundary.assisted_exercises)&&positive(boundary.completed_exercises)&&boundary.assisted_exercises<=boundary.completed_exercises?boundary.assisted_exercises/boundary.completed_exercises:null,definition:'completion transitions during this recorded session, assistance from existing exercise or hint state'},
     upload:{status:'unknown',server_independent_validation:null}};
 }
 
@@ -10358,7 +10375,19 @@ async function auditDirectory(dir,id){
   if(compacted?.compacted===true||(!Object.values(sources).some(s=>s.present)&&Object.values(manifest.event_counts||{}).some(g=>Object.values(g||{}).some(n=>n>0))))throw Error('canonical_streams_unavailable_use_retained_report_or_reconstruct');
   return auditStreams(sources,manifest,boundary,()=>crypto.createHash('sha256'));
 }
-module.exports={auditStreams,auditDirectory,uploadQuality,validBoundary};
+// Claims contain only aggregate quality metadata and sequence hashes, never event payloads.
+function makeClaim(report,boundary){
+  if(!report||!validBoundary(boundary,report.session_id)||report.session_status!=='completed')return null;
+  const c=report.capture;
+  if(!c||!c.boundary_verified||c.issues?.stream_read_errors||c.issues?.malformed_records||c.issues?.sequence_order_errors||c.issues?.duplicate_global_q||c.issues?.manifest_count_mismatches||c.issues?.unknown_manifest_stream_counts||c.issues?.missing_stream_files||c.missing_event_count===null)return null;
+  return {schema_version:'1.0.0',session_id:report.session_id,generated_q:boundary.generated_q,generated_sq:{...boundary.generated_sq},
+    streams:Object.fromEntries(streams.map(s=>[s,{records:c.streams[s].valid_records,sequence_sha256:c.streams[s].sequence_sha256}])),
+    reported_buffer_drops:c.reported_buffer_drops,
+    diagnostics:{clock_discontinuities:report.timing.clock_discontinuities,clock_sample_count:report.timing.clock_sample_count,
+      heartbeat_excess_gap_ms:report.timing.heartbeat_excess_gap_ms,completed_exercises:report.learning.completed_exercises,assisted_exercises:report.learning.assisted_exercises},
+    consent_version:null};
+}
+module.exports={auditStreams,auditDirectory,uploadQuality,validBoundary,makeClaim};
 
 return module.exports; })();
 // ---- 93-telemetry-08-resilience.js ----
@@ -10733,13 +10762,28 @@ R_Telemetry.prototype.flush = async function () {
 
 
 
-// Session quality metadata is deliberately local-only. No new activity payloads,
-// enrollment, server endpoints, or changes to the existing transport format.
+// Quality diagnostics use only counters, clock comparisons and existing course state.
+// No new raw capture, no new destination, no change to the transport version.
+R_Telemetry.prototype.rQualityClockSample=function(){
+  const d=this.qualityDiagnostics;if(!d)return;
+  const wall=Date.now(),mono=performance.now();
+  if(Math.abs((wall-d.lastWall)-(mono-d.lastMono))>2000)d.clockDiscontinuities++;
+  d.lastWall=wall;d.lastMono=mono;d.clockSamples++;
+};
+R_Telemetry.prototype.rQualityExercise=function(assisted){
+  if(!this.isLogging||this.qualityCaptureSealed||!this.qualityDiagnostics)return;
+  this.qualityDiagnostics.completed++;
+  if(assisted===true)this.qualityDiagnostics.assisted++;
+};
 const R_qualityManifest=R_Telemetry.prototype.writeSessionManifest;
 R_Telemetry.prototype.writeSessionManifest=async function(status,reason){
   if(status==='completed'){
+    this.rQualityClockSample();
+    const d=this.qualityDiagnostics;
     const boundary={schema_version:'1.0.0',session_id:this.sessionId,generated_q:this.globalSequence,
       generated_sq:{...this.streamSequences},
+      clock_discontinuities:d?.clockDiscontinuities??null,clock_sample_count:d?.clockSamples??null,
+      completed_exercises:d?.completed??null,assisted_exercises:d?.assisted??null,
       wall_monotonic_delta_ms:Date.now()-Date.parse(this.sessionStartedUtc)-this.elapsedMs()};
     if(!SessionQuality.validBoundary(boundary,this.sessionId))throw Error('invalid_session_quality_boundary');
     await this.rAtomicJson(this.rFull(this.logRoot+'/quality-boundary-'+this.sessionId+'.json'),boundary);
@@ -10759,12 +10803,11 @@ R_Telemetry.prototype.rQualityReport=async function(id,state,{refresh=false}={})
   await this.rAtomicJson(filename,report);
   return report;
 };
-const R_qualityBuild=R_Telemetry.prototype.v4BuildFinalBundle;
-R_Telemetry.prototype.v4BuildFinalBundle=async function(id,participant){
-  // Audit before canonical files can be compressed or compacted.
-  try{await this.rQualityReport(id,await this.v4ReadState(id,participant));}
-  catch(e){console.error('[Learning Coach] Session quality audit unavailable; local compaction will be deferred.',e);}
-  return R_qualityBuild.call(this,id,participant);
+R_Telemetry.prototype.rQualityClaim=async function(id){
+  // Read canonical data afresh, not an earlier mutable report, prior to bundle construction.
+  const report=await this.rQualityReport(id,null,{refresh:true});
+  const boundary=await this.v4ReadJsonIfExists(this.logRoot+'/quality-boundary-'+id+'.json');
+  return SessionQuality.makeClaim(report,boundary);
 };
 const R_qualityCompact=R_Telemetry.prototype.v4CompactLocalStorageAfterUpload;
 R_Telemetry.prototype.v4CompactLocalStorageAfterUpload=async function(state){
