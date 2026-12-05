@@ -44,8 +44,17 @@ function renderScmSettings(host, container) {
   host.scm.settingsTab.render(area);
   new Setting(area).setName('Open Source Control').addButton(b=>b.setButtonText('Open').onClick(()=>host.scm.open()));
 }
-function integrate(Coach, SCM) {
+function integrate(Coach, SCM, practice, privacy) {
   return class IntegratedLearningCoach extends Coach {
+    registerView(type,creator) {
+      if(type==='learning-coach-course-library'){
+        const original=creator;
+        creator=leaf=>{const view=original(leaf),render=view.render.bind(view);
+          view.render=()=>{render();practice.renderPracticeCard(this,view.contentEl,SCM.Git);};
+          return view;};
+      }
+      return super.registerView(type,creator);
+    }
     addSettingTab(tab) {
       const original=tab.display.bind(tab);
       tab.display=()=>{original();renderScmSettings(this,tab.containerEl);};
@@ -58,8 +67,10 @@ function integrate(Coach, SCM) {
       try{
         const settings=await loadScmSettings(this);
         if(this.unloading)return;
+        SCM.Git.privacyGuard=privacy.createGuard(this);
         this.scm=new SCM(this,settings, value=>saveScmSettings(this,value));
         await this.scm.onload();
+        this.addCommand({id:'open-git-practice',name:'کارگاه عملی Git در Obsidian',callback:()=>new practice.PracticeModal(this,SCM.Git).open()});
         this.refreshHub();
       }catch(error){
         try{this.scm?.onunload();}catch{}
@@ -70,7 +81,7 @@ function integrate(Coach, SCM) {
     }
     onunload(){
       try{this.scm?.onunload();}catch(error){console.error('[Learning Coach / SCM] Shutdown failed',error);}
-      finally{super.onunload();}
+      finally{SCM.Git.privacyGuard=undefined;super.onunload();}
     }
   };
 }

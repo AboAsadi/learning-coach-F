@@ -18,5 +18,13 @@ export function embedScm(s){
   s=replaceOnce(s,'constructor(app,p){super(app,p);this.p=p;}display(){this.containerEl.empty();','constructor(app,host,p){super(app,host);this.p=p;}display(){this.containerEl.empty();this.render(this.containerEl);}render(container){');
   s=s.replaceAll('new Setting(this.containerEl)','new Setting(container)');
   s=replaceOnce(s,'this.app.workspace.getLeftLeaf(false)','this.app.workspace.getLeftLeaf(true)');
+  s=replaceOnce(s,'module.exports=SCMPlugin;','SCMPlugin.Git=Git;module.exports=SCMPlugin;');
+  s=replaceOnce(s,'if(this.closed||this.busy){new Notice(\'Git operation is already in progress.\');','if(this.closed||this.busy||this.host.updater?.busy){new Notice(\'Git or update operation is already in progress.\');');
   return s;
 }
+export function embedGit(s){
+  s=replaceOnce(s,'  const started=Date.now();let code=0;', '  await Git.privacyGuard?.(this,args);\n  const started=Date.now();let code=0;');
+  s=replaceOnce(s,' async applyPatch(patch,staged,cached=true){',' async applyPatch(patch,staged,cached=true){\n  await Git.privacyGuard?.(this,[\'apply\']);');
+  return s;
+}
+
