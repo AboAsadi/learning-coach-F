@@ -368,3 +368,55 @@ R_Telemetry.prototype.flush = async function () {
   }
 };
 
+
+
+// Session quality metadata is deliberately local-only. No new activity payloads,
+// enrollment, server endpoints, or changes to the existing transport format.
+const R_qualityManifest=R_Telemetry.prototype.writeSessionManifest;
+R_Telemetry.prototype.writeSessionManifest=async function(status,reason){
+  if(status==='completed'){
+    const boundary={schema_version:'1.0.0',session_id:this.sessionId,generated_q:this.globalSequence,
+      generated_sq:{...this.streamSequences},
+      wall_monotonic_delta_ms:Date.now()-Date.parse(this.sessionStartedUtc)-this.elapsedMs()};
+    if(!SessionQuality.validBoundary(boundary,this.sessionId))throw Error('invalid_session_quality_boundary');
+    await this.rAtomicJson(this.rFull(this.logRoot+'/quality-boundary-'+this.sessionId+'.json'),boundary);
+  }
+  return R_qualityManifest.call(this,status,reason);
+};
+R_Telemetry.prototype.rQualityReport=async function(id,state,{refresh=false}={}){
+  const filename=this.rFull(this.logRoot+'/quality-report-'+id+'.json');
+  let report;
+  if(!refresh){
+    try{report=JSON.parse(await R_fs.promises.readFile(filename,'utf8'));}
+    catch(e){if(e.code!=='ENOENT')throw e;}
+  }
+  if(report&&(report.session_id!==id||report.quality_schema_version!=='1.0.0'))throw Error('invalid_retained_quality_report');
+  if(!report)report=await SessionQuality.auditDirectory(this.rFull(this.logRoot),id);
+  if(state)report.upload=SessionQuality.uploadQuality(report,state);
+  await this.rAtomicJson(filename,report);
+  return report;
+};
+const R_qualityBuild=R_Telemetry.prototype.v4BuildFinalBundle;
+R_Telemetry.prototype.v4BuildFinalBundle=async function(id,participant){
+  // Audit before canonical files can be compressed or compacted.
+  try{await this.rQualityReport(id,await this.v4ReadState(id,participant));}
+  catch(e){console.error('[Learning Coach] Session quality audit unavailable; local compaction will be deferred.',e);}
+  return R_qualityBuild.call(this,id,participant);
+};
+const R_qualityCompact=R_Telemetry.prototype.v4CompactLocalStorageAfterUpload;
+R_Telemetry.prototype.v4CompactLocalStorageAfterUpload=async function(state){
+  if(state?.status==='uploaded'&&state.session_closed&&!state.local_storage?.compacted){
+    try{await this.rQualityReport(state.session_id,state);}
+    catch(e){console.error('[Learning Coach] Canonical logs retained because quality report is unavailable.',e);return state;}
+  }
+  return R_qualityCompact.call(this,state);
+};
+const R_qualityProcess=R_Telemetry.prototype.v4ProcessSession;
+R_Telemetry.prototype.v4ProcessSession=async function(id,...args){
+  const state=await R_qualityProcess.call(this,id,...args);
+  if(state?.session_closed){
+    try{await this.rQualityReport(id,state);}
+    catch(e){console.error('[Learning Coach] Session quality status unavailable.',e);}
+  }
+  return state;
+};
