@@ -68,6 +68,7 @@ class LearningCourseHubView extends ItemView {
         } else card.createDiv({ cls: 'mlh-coming', text: 'به‌زودی' });
       }
     }
+    this.plugin.moduleServices?.renderCourseExtensions?.(el);
     el.createDiv({ cls: 'mlh-footnote', text: 'پیشرفت دوره‌ها جدا ذخیره می‌شود؛ بستن مربی آن را پاک نمی‌کند.' });
   }
 }
