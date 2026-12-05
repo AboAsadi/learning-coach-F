@@ -1,0 +1,3 @@
+# Learning Coach module API v1
+
+Default export remains the standalone Plugin. `createModule(Base, services)` constructs an embedded instance. Base receives services and provides app, manifest, nativePlugin, moduleServices, loadData/saveData, native registrations and Component child lifecycle. services.apiVersion=1 and optional renderCourseExtensions(el). Embedded policy: separate data, no standalone updater, no automatic research or team upload, no assigned-plugin server client. Local Recovery remains. Standalone behavior retained. Research/server compatibility and consent must be reviewed before enabling network capture in Suite.

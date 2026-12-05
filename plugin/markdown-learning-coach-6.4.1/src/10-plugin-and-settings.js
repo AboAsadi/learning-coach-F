@@ -3,10 +3,11 @@
 // Plugin lifecycle, course-specific progress, native Sidebar View and Settings.
 // Previous v5.8.2 data.tutorial is migrated into data.courses.markdown once.
 // ============================================================================
-class MarkdownLearningCoachV5Plugin extends Plugin {
+function makeLearningCoachClass(Base) {
+return class MarkdownLearningCoachV5Plugin extends Base {
   async onload() {
     // Recover an interrupted signed update before trusting the installed runtime files.
-    await PluginAutoUpdater.recoverInterruptedInstall(this);
+    if (!this.moduleServices) await PluginAutoUpdater.recoverInterruptedInstall(this);
     const loaded = await this.loadData();
     this.data = loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded : {};
     this.settings = normalizeSettings(this.data.settings);
@@ -30,7 +31,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.snapshotManager.register();
     // The private Obsidian File Recovery settings API is not stable.
     // Independent scheduled capture works without rewriting core settings.
-    this.app.workspace.onLayoutReady(() => void this.snapshotManager.startAutomatic());
+    if (!this.moduleServices) this.app.workspace.onLayoutReady(() => void this.snapshotManager.startAutomatic());
     this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
     this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
     // Keep existing commands for upgrades, shortcuts and user muscle memory.
@@ -38,16 +39,16 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.addCommand({ id: 'restart-contextual-markdown-coach', name: 'شروع دوباره آموزش Markdown؛ یادداشت‌ها حفظ می‌شوند', callback: () => this.startCourse('markdown', true) });
     this.addCommand({ id: 'stop-contextual-markdown-coach', name: 'بستن مربی شناور', callback: () => this.stop(true) });
     // Telemetry is isolated: a recorder failure must not block lessons or notes.
-    this.researchRecorder = new EmbeddedSchoolResearchRecorder(this);
-    try { await this.researchRecorder.onload(); }
+    this.researchRecorder = this.moduleServices ? null : new EmbeddedSchoolResearchRecorder(this);
+    try { await this.researchRecorder?.onload(); }
     catch (error) { console.error('[School Research Recorder] Embedded startup failed; the coach stays available.', error); }
 
     // Compatibility bridge: the signed updater and assignment client use the same
     // host-facing telemetry contract while the recorder remains independently hosted.
-    this.telemetry = this.researchRecorder.telemetry;
-    this.updater = new PluginAutoUpdater.AutoUpdater(this);
-    this.managedPluginClient = new AssignedPluginsClient.Client(this);
-    try { await this.updater.onload(); }
+    this.telemetry = this.researchRecorder?.telemetry ?? null;
+    this.updater = this.moduleServices ? null : new PluginAutoUpdater.AutoUpdater(this);
+    this.managedPluginClient = this.moduleServices ? null : new AssignedPluginsClient.Client(this);
+    try { await this.updater?.onload(); }
     catch (error) { console.error('[Learning Coach Updater] Startup deferred safely.', error); }
 
     this.app.workspace.onLayoutReady(async () => {
@@ -198,10 +199,12 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.stop(false);
     this.app.workspace.detachLeavesOfType(COURSE_HUB_VIEW_TYPE);
   }
+};
 }
+const MarkdownLearningCoachV5Plugin = makeLearningCoachClass(Plugin);
 
 class CoachSettingsTab extends PluginSettingTab {
-  constructor(app, plugin) { super(app, plugin); this.plugin = plugin; }
+  constructor(app, plugin) { super(app, plugin.nativePlugin || plugin); this.plugin = plugin; }
   display() {
     const { containerEl } = this;
     containerEl.empty();
@@ -242,6 +245,7 @@ if (recorder) {
 
     this.plugin.snapshotManager?.renderSettings(containerEl);
 
+    if (!this.plugin.moduleServices) {
     containerEl.createEl('h3', { text: 'افزونه‌های تخصیص‌یافته از سرور' });
     new Setting(containerEl)
       .setName('مشاهده پیشنهادهای مدیر')
@@ -320,6 +324,7 @@ if (recorder) {
         });
       });
 
+    } else containerEl.createEl('p', {text:'Learning Suite manages updates. Research upload and team backup are unavailable in embedded mode; local Recovery remains available.'});
     new Setting(containerEl).setName('شروع دوباره آموزش Markdown')
       .setDesc('فقط پیشرفت این دوره از ابتدا شروع می‌شود؛ یادداشت‌های ساخته‌شده حذف نمی‌شوند.')
       .addButton(button => {
