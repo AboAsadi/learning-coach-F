@@ -368,3 +368,24 @@ R_Telemetry.prototype.flush = async function () {
   }
 };
 
+
+
+// Timing wrappers preserve existing arguments, return values, promises and failures.
+// Never instrument input event callbacks or alter capture settings.
+for(const [method,label] of [
+  ['flush','flush'],['captureGraphCheckpoint','graph'],['captureFileCheckpoint','file_checkpoint'],
+  ['captureWorkspaceCheckpoint','workspace_checkpoint'],['v4EncodeAndStoreRaw','codec'],
+  ['v4ProcessAllPending','transport'],['v4BuildFinalBundle','bundle']
+]){
+  const original=R_Telemetry.prototype[method];
+  if(typeof original!=='function')continue;
+  R_Telemetry.prototype[method]=function(...args){
+    const manager=this.host?.owner?.performanceManager;
+    return manager?manager.measure(label,()=>original.apply(this,args)):original.apply(this,args);
+  };
+}
+const R_performanceNoteDrop=R_Telemetry.prototype.rNoteDrop;
+R_Telemetry.prototype.rNoteDrop=function(...args){
+  this.host?.owner?.performanceManager?.noteDrop();
+  return R_performanceNoteDrop.apply(this,args);
+};

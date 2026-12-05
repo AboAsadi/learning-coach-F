@@ -37,6 +37,7 @@ const bytes = Buffer.concat(parts.map(name => {
     const wrap=(name,source)=>Buffer.from('const '+name+' = (() => { const module = { exports: {} };\n'+source+'\nreturn module.exports; })();\n');
     const read=f=>fs.readFileSync(path.join(dir,'src',f),'utf8');
     return Buffer.concat([
+      wrap('LearningCoachPerformance',read('performance-monitor.cjs')),
       wrap('OperationalSqlite',read('operational-sqlite.cjs')),
       wrap('TelemetryStateStore',read('telemetry-state-store.cjs').replace("const O=require('./operational-sqlite.cjs');",'const O=OperationalSqlite;')),
       wrap('SnapshotQueue',read('snapshot-queue.cjs').replace("const O=require('./operational-sqlite.cjs');",'const O=OperationalSqlite;')),
