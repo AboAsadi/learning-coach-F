@@ -91,6 +91,8 @@ describe('Learning Coach synthetic offline comparison',()=>{
    const row={...results,case:plan.case,vault_notes:plan.vault_notes,workload:plan.duration_seconds>0?'typing-pointer-endurance':'typing-pointer-short',duration_seconds:plan.duration_seconds,
      appVersion:String(await browser.getObsidianVersion()),installerVersion:String(await browser.getObsidianInstallerVersion()),plugin:info,integrity,performance:performanceReport,process:processStats,endurance};
    await saveBenchmark('learning-coach-benchmark',row);
+   // Explicit aggregate-only stdout marker also survives service report-path issues.
+   console.log('DEVLAB_BENCHMARK_JSON '+JSON.stringify({schema_version:'1.0.0',platform:process.platform,arch:process.arch,...row}));
    if(!reference){
      expect(integrity.manifest_status).toBe('completed');
      expect(integrity.editor_updates).toBeGreaterThan(0);

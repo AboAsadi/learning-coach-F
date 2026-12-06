@@ -47,11 +47,11 @@ make_case warm warmup "$repo/devlab/reference" 100 0
 (cd "$harness"; env -i PATH="$PATH" HOME="$warmhome" USER=devlab LOGNAME=devlab \
   XDG_CONFIG_HOME="$warmhome/.config" XDG_CACHE_HOME="$warmhome/.cache" XDG_DATA_HOME="$warmhome/.local/share" \
   DEVLAB_ROOT="$scratch/warm" DEVLAB_CACHE_DIR="$cache" CI=true LANG=C.UTF-8 \
-  xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:e2e)
-runtime="$scratch/warm/.devlab-reports/runtime.json"
+  xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:e2e) 2>&1 | tee "$scratch/warm.log"
+node "$repo/devlab/extract-report.mjs" "$scratch/warm.log" "$scratch/warm/.devlab-reports/learning-coach-benchmark.json" warmup 100 0 "$report/runtime.json"
+runtime="$report/runtime.json"
 obsidian_version="$(node -e 'const x=require(process.argv[1]);if(!x.appVersion)throw Error("missing version");process.stdout.write(String(x.appVersion));' "$runtime")"
 installer_version="$(node -e 'const x=require(process.argv[1]);if(!x.installerVersion)throw Error("missing installer");process.stdout.write(String(x.installerVersion));' "$runtime")"
-cp "$runtime" "$report/runtime.json"
 node -e 'const fs=require("fs");fs.writeFileSync(process.argv[1],JSON.stringify({baseline:process.argv[2],candidate:process.argv[3],notes:+process.argv[4],repeats:+process.argv[5],duration_seconds:+process.argv[6]},null,2))' "$report/plan.json" "$baseline" "$candidate" "$notes" "$repeats" "$duration"
 failed=0
 for ((i=1;i<=repeats;i++)); do
@@ -67,12 +67,10 @@ for ((i=1;i<=repeats;i++)); do
     make_case "$name" "$kind" "$source" "$notes" "$duration"
     status=0
     (cd "$harness"; DEVLAB_ROOT="$dir" DEVLAB_CACHE_DIR="$cache" DEVLAB_ISOLATED_HOME="$home" \
-      bash scripts/run-isolated-linux.sh xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:e2e) || status=$?
+      bash scripts/run-isolated-linux.sh xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:e2e) 2>&1 | tee "$scratch/$name.log" || status=$?
     mkdir "$report/$name"
     printf '{"exit_code":%d}\n' "$status" > "$report/$name/execution.json"
-    if [[ -f "$dir/.devlab-reports/learning-coach-benchmark.json" ]]; then
-      cp "$dir/.devlab-reports/learning-coach-benchmark.json" "$report/$name/"
-    else status=1; fi
+    node "$repo/devlab/extract-report.mjs" "$scratch/$name.log" "$dir/.devlab-reports/learning-coach-benchmark.json" "$kind" "$notes" "$duration" "$report/$name/learning-coach-benchmark.json" || status=1;
     if ((status!=0)); then failed=1; fi
     # Delete all synthetic raw logs and disposable homes immediately after each run.
     rm -rf -- "$dir" "$home"
