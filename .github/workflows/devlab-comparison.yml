@@ -44,6 +44,7 @@ jobs:
         run: |
           bash -n devlab/run-comparison.sh devlab/harness/scripts/run-isolated-linux.sh
           node --check devlab/specs/learning-coach.e2e.mjs
+          node --test devlab/tests/*.test.mjs
       - name: Compare reference, baseline, observe, balanced
         env:
           VAULT_NOTES: ${{ inputs.vault_notes || '100' }}

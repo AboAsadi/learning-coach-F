@@ -79,4 +79,5 @@ for ((i=1;i<=repeats;i++)); do
   done
 done
 node "$harness/scripts/compare-performance.mjs" "$report" "$report/comparison.json" || failed=1
+if [[ -f "$report/comparison.json" ]]; then cat "$report/comparison.json"; fi
 exit "$failed"

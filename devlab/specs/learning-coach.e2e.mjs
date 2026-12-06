@@ -2,6 +2,7 @@ import {browser,$,expect} from '@wdio/globals';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {benchmarkTyping,saveBenchmark} from './_devlab/performance.mjs';
+import {auditSession} from './audit-session.mjs';
 
 const root=process.env.DEVLAB_ROOT;
 const plan=JSON.parse(await readFile(path.join(root,'plan.json'),'utf8'));
@@ -63,52 +64,28 @@ describe('Learning Coach synthetic offline comparison',()=>{
    expect(results.input_to_next_animation_callback.count).toBeGreaterThan(0);
    let endurance=null;
    if(plan.duration_seconds>0){
-     const started=Date.now();let cycles=0;
+     const started=Date.now();let cycles=0;const memory={samples:0,first_rss_bytes:null,last_rss_bytes:null,peak_rss_bytes:null,first_heap_bytes:null,last_heap_bytes:null,peak_heap_bytes:null};
      // Optional local endurance: repeated actual editor transactions, no fixed
      // wall-time claim from the short CI. Retain only aggregate sample counts.
      while(Date.now()-started<plan.duration_seconds*1000){
        await benchmarkTyping(browser,editor,{count:10});cycles++;
+       const m=await browser.execute(()=>{try{const v=process.memoryUsage();return {rss:v.rss,heap:v.heapUsed};}catch(_){return null;}});
+       if(m&&Number.isFinite(m.rss)&&Number.isFinite(m.heap)){memory.samples++;memory.first_rss_bytes??=m.rss;memory.first_heap_bytes??=m.heap;memory.last_rss_bytes=m.rss;memory.last_heap_bytes=m.heap;memory.peak_rss_bytes=Math.max(memory.peak_rss_bytes||0,m.rss);memory.peak_heap_bytes=Math.max(memory.peak_heap_bytes||0,m.heap);}
        await browser.pause(Math.min(10000,Math.max(0,plan.duration_seconds*1000-(Date.now()-started))));
      }
-     endurance={duration_ms:Date.now()-started,cycles};
+     endurance={duration_ms:Date.now()-started,cycles,memory};
    }
    let integrity=null,performanceReport=null;
    if(!reference){
      const collected=await browser.execute(async id=>{
        const p=window.app.plugins.plugins[id],t=p.telemetry;
-       const sid=t.sessionId;
-       const allocatedBeforeStop=t.globalSequence;
-       const edits=t.metrics.inserted_chars;
+       const sid=t.sessionId,allocatedBeforeStop=t.globalSequence,insertedChars=t.metrics.inserted_chars;
+       if(window.app.vault.configDir!=='.obsidian')throw Error('unexpected fixture config directory');
        await t.stopLogging('plugin_unload');
-       const adapter=window.app.vault.adapter;
-       const manifest=JSON.parse(await adapter.read(t.sessionPath(sid)));
-       const seen=new Set(),counts={},issues={duplicates:0,malformed:0,stream_order:0};
-       let drops=0,pointers=0,editorUpdates=0,highest=0;
-       for(const stream of ['forensic','research','episodes','checkpoints','errors']){
-         const filename=t.streamPath(stream,sid);let previous=0,sq=0;
-         if(!(await adapter.exists(filename))){counts[stream]=0;continue;}
-         const lines=(await adapter.read(filename)).split('\n').filter(Boolean);counts[stream]=lines.length;
-         for(const line of lines){
-           let r;try{r=JSON.parse(line);}catch(_){issues.malformed++;continue;}
-           if(!Number.isSafeInteger(r.q)||r.q<=0||!Number.isSafeInteger(r.sq)||r.sq<=0){issues.malformed++;continue;}
-           if(r.q<=previous||r.sq<=sq)issues.stream_order++;previous=r.q;sq=r.sq;
-           if(seen.has(r.q))issues.duplicates++;seen.add(r.q);highest=Math.max(highest,r.q);
-           if(r.e==='records_dropped'&&Number.isSafeInteger(r.x?.count))drops+=r.x.count;
-           if(r.e==='pointermove')pointers++;
-           if(r.e==='editor_update')editorUpdates++;
-         }
-       }
-       const observedMissing=highest-seen.size;
-       const bad=manifest.status!=='completed'||Object.values(issues).some(Boolean)||observedMissing>0||drops>0||editorUpdates===0||pointers===0;
-       // Legacy recorder has no sealed end boundary: highest observed ID is not
-       // proof that no trailing events were lost. Report the observed lower bound.
-       const report={status:bad?'incomplete':'observed_sequences_ok',observed_missing:observedMissing,highest_observed_q:highest,
-         allocated_before_stop:allocatedBeforeStop,unique_records:seen.size,stream_counts:counts,issues,reported_drops:drops,
-         pointer_records:pointers,editor_updates:editorUpdates,inserted_chars_before_stop:edits,manifest_status:manifest.status,
-         exact_capture_completeness:null};
-       return {integrity:report,performance:p.getPerformanceReport?.()??null};
+       return {sid,allocatedBeforeStop,insertedChars,performance:p.getPerformanceReport?.()??null};
      },id);
-     integrity=collected.integrity;performanceReport=collected.performance;
+     integrity=await auditSession(path.join(root,'.devlab-runtime','vault','.obsidian','plugins',id,'logs'),collected.sid,collected);
+     performanceReport=collected.performance;
    }
    const processStats=await browser.execute(()=>{try{const m=process.memoryUsage();return {rss_bytes:m.rss,heap_used_bytes:m.heapUsed};}catch(_){return null;}});
    const row={...results,case:plan.case,vault_notes:plan.vault_notes,workload:plan.duration_seconds>0?'typing-pointer-endurance':'typing-pointer-short',duration_seconds:plan.duration_seconds,
