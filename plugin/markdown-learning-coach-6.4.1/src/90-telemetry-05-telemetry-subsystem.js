@@ -608,6 +608,7 @@ class TelemetrySubsystem {
   }
 
   logForensic(category, eventName, source, payload = {}, context = {}) {
+    if (this.qualityCaptureSealed) return null;
     if (!this.isLogging && category !== 'logger' && category !== 'error') return null;
     const record = this.buildCompactRecord('forensic', eventName, category, source, payload, context);
     this.count('forensic', eventName);
@@ -616,6 +617,7 @@ class TelemetrySubsystem {
   }
 
   logResearch(eventName, payload = {}, context = {}, sourceRange = null) {
+    if (this.qualityCaptureSealed) return null;
     if (!this.isLogging) return null;
     const record = this.buildCompactRecord('research', eventName, 'research', 'derived_live', payload, context, sourceRange);
     this.count('research', eventName);
@@ -624,6 +626,7 @@ class TelemetrySubsystem {
   }
 
   logEpisode(eventName, startT, endT, payload = {}, context = {}, sourceRange = null) {
+    if (this.qualityCaptureSealed) return null;
     if (!this.isLogging) return null;
     const seq = this.nextSequence('episodes');
     const record = {
@@ -645,6 +648,7 @@ class TelemetrySubsystem {
   }
 
   logCheckpoint(eventName, payload = {}, context = {}) {
+    if (this.qualityCaptureSealed) return null;
     if (!this.isLogging) return null;
     const record = this.buildCompactRecord('checkpoints', eventName, 'checkpoint', 'derived', payload, context);
     this.count('checkpoints', eventName);
@@ -1324,6 +1328,8 @@ class TelemetrySubsystem {
     this.sessionId = `${this.settings.participantId}-${compactDate()}-${makeId('s').split('-').pop().slice(0, 8)}`;
     this.sessionStartedUtc = new Date().toISOString();
     this.sessionStartMonotonic = performance.now();
+    this.qualityCaptureSealed = false;
+    this.qualityDiagnostics = {lastWall:Date.now(),lastMono:performance.now(),clockSamples:1,clockDiscontinuities:0,completed:0,assisted:0};
     this.globalSequence = 0;
     this.streamSequences = { forensic: 0, research: 0, episodes: 0, checkpoints: 0, errors: 0 };
     this.queue = [];
@@ -1411,6 +1417,8 @@ class TelemetrySubsystem {
 
       const sourceQ = this.logForensic('logger', 'session_ended', 'logger', { reason });
       this.logResearch('session_ended', { reason }, {}, sourceQ ? [sourceQ, sourceQ] : null);
+      // Establish a closed allocation boundary before the final durable flush.
+      this.qualityCaptureSealed = true;
       await this.flush();
       // A flush already in progress may have left newly enqueued records behind.
       for (let retry = 0; retry < 64 && (this.queue.length || this.droppedRecords) && !this.storageSuspended; retry++) await this.flush();
@@ -1421,6 +1429,7 @@ class TelemetrySubsystem {
       await this.writeSessionManifest('completed', reason);
       completed = true;
     } catch (error) {
+      this.qualityCaptureSealed = false;
       this.captureError('session_stop_failed', error, { reason });
       await this.flush();
     } finally {
@@ -1459,6 +1468,7 @@ class TelemetrySubsystem {
   startTimers() {
     this.stopTimers();
     this.heartbeatTimer = window.setInterval(() => {
+      this.rQualityClockSample?.();
       this.logForensic('session', 'heartbeat', 'logger', {
         queue: this.queue.length,
         visibility: document.visibilityState,
@@ -2337,6 +2347,7 @@ class TelemetrySubsystem {
   }
 
   captureError(eventName, error, extra = {}) {
+    if (this.qualityCaptureSealed) return null;
     if (!this.isLogging) return;
     const seq = this.nextSequence('errors');
     const record = { v: 2, q: seq.q, sq: seq.sq, t: this.elapsedMs(), e: eventName, c: 'error', s: 'logger', x: { error: errorPayload(error), ...extra } };

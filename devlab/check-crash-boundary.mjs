@@ -1,0 +1,13 @@
+import {readFile,lstat} from 'node:fs/promises';
+import path from 'node:path';
+const root=process.argv[2];if(!root)throw Error('missing_disposable_root');
+const marker=JSON.parse(await readFile(path.join(root,'crash-intent.json'),'utf8'));
+if(!/^[A-Za-z0-9._-]{1,240}$/.test(marker.sid)||marker.sid==='.'||marker.sid==='..'||!Number.isSafeInteger(marker.q)||!Number.isSafeInteger(marker.sq))throw Error('invalid_synthetic_marker');
+const dir=path.join(root,'.devlab-runtime','vault','.obsidian','plugins','markdown-learning-coach-v5','logs');
+const mf=JSON.parse(await readFile(path.join(dir,'session-'+marker.sid+'.json'),'utf8'));
+if(mf.status!=='running')throw Error('not_an_abrupt_shutdown');
+const wal=path.join(dir,'wal-'+marker.sid+'.json');
+const stat=await lstat(wal);if(!stat.isFile()||stat.isSymbolicLink())throw Error('wal_missing');
+const data=JSON.parse(await readFile(wal,'utf8'));
+if(data.session_id!==marker.sid||!data.groups?.forensic?.some(r=>r.q===marker.q&&r.sq===marker.sq&&r.e==='devlab_wal_fault_marker'))throw Error('fault_window_not_preserved');
+console.log(JSON.stringify({running_manifest_before_relaunch:true,durable_pending_wal:true}));

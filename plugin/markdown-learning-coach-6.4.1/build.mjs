@@ -37,10 +37,15 @@ const bytes = Buffer.concat(parts.map(name => {
     const wrap=(name,source)=>Buffer.from('const '+name+' = (() => { const module = { exports: {} };\n'+source+'\nreturn module.exports; })();\n');
     const read=f=>fs.readFileSync(path.join(dir,'src',f),'utf8');
     return Buffer.concat([
+      wrap('LearningCoachPerformance',read('performance-monitor.cjs')),
       wrap('OperationalSqlite',read('operational-sqlite.cjs')),
       wrap('TelemetryStateStore',read('telemetry-state-store.cjs').replace("const O=require('./operational-sqlite.cjs');",'const O=OperationalSqlite;')),
       wrap('SnapshotQueue',read('snapshot-queue.cjs').replace("const O=require('./operational-sqlite.cjs');",'const O=OperationalSqlite;')),
       fs.readFileSync(path.join(dir,'src',name))]);
+  }
+  if (name === '93-telemetry-08-resilience.js') {
+    const source=fs.readFileSync(path.join(dir,'src','session-quality.cjs'),'utf8');
+    return Buffer.concat([Buffer.from('const SessionQuality = (() => { const module = { exports: {} };\n'+source+'\nreturn module.exports; })();\n'),fs.readFileSync(path.join(dir,'src',name))]);
   }
   if (name === '96-snapshot-ui.js') {
     // Keep the tested Node core available to the Obsidian renderer without runtime file reads.

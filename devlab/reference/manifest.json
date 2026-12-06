@@ -1,0 +1,9 @@
+{
+  "id": "devlab-reference",
+  "name": "DevLab reference (no Learning Coach)",
+  "version": "1.0.0",
+  "minAppVersion": "1.7.2",
+  "description": "No-op synthetic benchmark control",
+  "author": "DevLab",
+  "isDesktopOnly": true
+}

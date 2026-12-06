@@ -79,7 +79,7 @@ class TeamSnapshotAutoSync {
                 enrollment=null, telemetryProvider=null,
                 statusReporter=SnapshotEnrollment.postOperationalStatus,
                 onStatus = () => {}, home = os.homedir(),
-                intervalMs = MIN_INTERVAL_MS, queueFactory=SnapshotQueue.open } = {}) {
+                intervalMs = MIN_INTERVAL_MS, queueFactory=SnapshotQueue.open, performanceManager=null } = {}) {
     if (!core || !uploader) throw new Error('team_backup_core_and_uploader_required');
     if (!Number.isInteger(intervalMs) || intervalMs < MIN_INTERVAL_MS)
       throw new Error('team_backup_interval_too_short');
@@ -110,6 +110,7 @@ class TeamSnapshotAutoSync {
     this.lastUploadedAt=null;
     this.state='inactive';
     this.queueFactory=queueFactory;
+    this.performanceManager=performanceManager;
     this.queueStore=null;
     this.queueClient=null;
   }
@@ -333,11 +334,17 @@ class TeamSnapshotAutoSync {
     this.busy=true;
     try {
       this.queueStore=await this.queueFactory(this.directory,this.app.appId);
-      await this.captureChanged({vaultNow});
+      const manager=this.performanceManager;
+      const run=(label,fn)=>manager?manager.measure(label,fn):fn();
+      // Recovery and initial/manual vault capture keep their original schedule.
+      await run('snapshot_capture',()=>this.captureChanged({vaultNow}));
       let uploadError=null;
-      try { await this.uploadPending(); }
+      try {
+        if(manager&&!vaultNow)await manager.waitForBackground({cancelled:()=>!this.running});
+        if(this.running)await run('snapshot_upload',()=>this.uploadPending());
+      }
       catch (error) { uploadError=error; }
-      await this.pruneConfirmedArchives();
+      if(this.running)await run('snapshot_cleanup',()=>this.pruneConfirmedArchives());
       const pending=this.queueStore?.pendingCount(this.queueClient,ENDPOINT)||0;
       if (uploadError || this.lastVaultError || pending)
         this.status('retry_pending',uploadError || new Error(this.lastVaultError?'vault_capture_pending:'+this.lastVaultError:'snapshot_queue_pending:'+pending));

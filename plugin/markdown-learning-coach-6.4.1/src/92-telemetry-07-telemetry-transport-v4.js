@@ -886,6 +886,14 @@ V4Telemetry.prototype.v4BuildFinalBundle = async function (sessionId, participan
   const summary = await this.v4ReadJsonIfExists(this.summaryPath(sessionId));
   const session = await this.v4ReadJsonIfExists(this.sessionPath(sessionId));
   if (!summary || !session) throw new Error(`Session ${sessionId} is not finalized locally yet.`);
+  // Existing generic summary payload supports an additive metadata-only quality claim.
+  // Never rebuild an already hash-identified bundle merely to add this optional claim.
+  try {
+    const claim=await this.rQualityClaim?.(sessionId);
+    if(claim)summary.session_quality_claim=claim;
+  } catch(error) {
+    console.error('[Learning Coach] Quality claim unavailable; original upload remains compatible.',error);
+  }
 
   const environment = session.environment ?? {};
   const metadata = await this.v4PrepareMetadata(environment);

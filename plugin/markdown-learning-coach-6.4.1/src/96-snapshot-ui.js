@@ -8,7 +8,7 @@ class VaultSnapshotManager {
     this.autoStatusBar=null;
     this.autoBackup=new TeamSnapshotAuto.TeamSnapshotAutoSync({
       app:plugin.app, pluginId:plugin.manifest.id, pluginVersion:plugin.manifest.version,
-      core:VaultSnapshotCore,uploader:SnapshotUploader,
+      core:VaultSnapshotCore,uploader:SnapshotUploader,performanceManager:plugin.performanceManager,
       // Resolve lazily: Telemetry initializes later during plugin.onload().
       // Snapshot never re-enrolls or replaces the Telemetry installation ID.
       telemetryProvider:async ({withToken=false}={})=>{
