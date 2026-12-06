@@ -63,6 +63,7 @@ if [[ "${DEVLAB_CRASH_ONLY:-0}" == 1 ]]; then
   cp "$repo/devlab/crash-specs/crash.e2e.mjs" "$harness/runtime-specs/"
   (cd "$harness"; DEVLAB_ROOT="$dir" DEVLAB_CACHE_DIR="$cache" DEVLAB_ISOLATED_HOME="$home" \
     bash scripts/run-isolated-linux.sh timeout 180s xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:e2e) > "$scratch/crash-write.log" 2>&1 || true
+  grep -Fq DEVLAB_RENDERER_DISCONNECTED "$scratch/crash-write.log" || { echo "Renderer disconnect evidence missing" >&2; exit 1; }
   node "$repo/devlab/check-crash-boundary.mjs" "$dir" > "$report/crash-boundary.json"
   # Do not call prepare again: the exact same vault and WAL must be reopened.
   node -e 'const fs=require("fs"),f=process.argv[1];const p=JSON.parse(fs.readFileSync(f));p.case="crash-recover";fs.writeFileSync(f,JSON.stringify(p));' "$dir/plan.json"

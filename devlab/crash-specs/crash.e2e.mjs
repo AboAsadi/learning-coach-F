@@ -13,6 +13,7 @@ describe('Abrupt renderer WAL recovery (synthetic)',()=>{
    if(plan.case==='crash-write'){
      const marker=await browser.execute(async id=>{
        const t=window.app.plugins.plugins[id].telemetry;
+       if(process.type!=='renderer'||typeof process.kill!=='function')throw Error('renderer_crash_api_unavailable');
        t.stopTimers();
        for(let i=0;i<64&&(t.queue.length||t.flushPromise||t.droppedRecords);i++)await t.flush();
        if(t.queue.length||t.flushPromise||t.storageSuspended)throw Error('pre_crash_flush_failed');
@@ -27,8 +28,9 @@ describe('Abrupt renderer WAL recovery (synthetic)',()=>{
      // Electron renderer only; no host PID lookup or broad process termination.
      let disconnected=false;
      try{await browser.execute(()=>{process.kill(process.pid,'SIGKILL');});}
-     catch(_){disconnected=true;}
+     catch(error){disconnected=/disconnected|invalid session id|chrome not reachable|target closed|tab crashed|session deleted|no such window|renderer/i.test(String(error?.message||error));}
      if(!disconnected)throw Error('renderer_crash_not_observed');
+     console.log('DEVLAB_RENDERER_DISCONNECTED');
      // A disconnect is not proof by itself. Shell verifies original running
      // manifest and WAL presence before starting phase two.
      return;

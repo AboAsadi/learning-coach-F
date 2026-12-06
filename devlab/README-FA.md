@@ -20,3 +20,6 @@ bash devlab/run-comparison.sh 100 1 28800
 DEVLAB_ONLY_CASE=balanced DEVLAB_REQUIRE_QUALITY=1 bash devlab/run-comparison.sh 100 1 28800
 ``
 این فرمان باید روی VM آزمایشی اختصاصی اجرا شود و مدت ۸ ساعت واقعاً سپری شود؛ اجرای کوتاه جایگزین آن نیست. گزارش شامل حافظه ابتدا/انتها و بیشینه نمونه‌برداری است. Memory leak از یک نمونه یا یک اجرای کوتاه نتیجه نمی‌شود.
+
+## آزمایش قطع ناگهانی Recorder
+Workflow مستقل **Real Obsidian abrupt renderer recovery** فقط در محیط مصنوعی و شبکه ایزوله یک WAL معتبر را در فاصله بین نوشتن journal و append ایجاد می‌کند، Renderer همان Obsidian آزمایشی را با SIGKILL متوقف می‌کند و پیش از بازکردن مجدد، وجود WAL و manifest با وضعیت running و شواهد قطع Renderer را بررسی می‌کند. سپس همان Vault باز می‌شود و replay دقیقاً یک‌بار، interrupted، عدم ادعای completeness دقیق و شروع Session جدید آزموده می‌شود. این fault injection جایگزین آزمون قطع برق فیزیکی نیست. اجرای محلی: `DEVLAB_CRASH_ONLY=1 DEVLAB_REQUIRE_QUALITY=1 bash devlab/run-comparison.sh 100 1 0`.
