@@ -149,8 +149,15 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
       const saved = reset ? DEFAULT_STATE : this.data.courses[id];
       const state = normalizeState(saved, DEFAULT_STATE, lessons.map(lesson => lesson.id));
       state.active = true;
+      let previousCompleted=new Set(state.completed||[]);
       const controller = new TutorialController(this, state, next => {
         if (generation !== this.generation || this.unloading) return Promise.resolve();
+        const completed=new Set(next.completed||[]);
+        for(const lessonId of completed)if(!previousCompleted.has(lessonId)){
+          const assistance=next.assisted?.[lessonId]||[];
+          this.researchRecorder?.telemetry?.rQualityExercise?.(assistance.some(kind=>kind==='exercise'||kind==='hint'||kind==='question'));
+        }
+        previousCompleted=completed;
         this.data.courses[id] = next;
         // Keep the old field up to date for backward-compatible backups.
         if (id === 'markdown') this.data.tutorial = next;

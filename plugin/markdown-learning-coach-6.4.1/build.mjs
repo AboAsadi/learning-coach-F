@@ -43,6 +43,10 @@ const bytes = Buffer.concat(parts.map(name => {
       wrap('SnapshotQueue',read('snapshot-queue.cjs').replace("const O=require('./operational-sqlite.cjs');",'const O=OperationalSqlite;')),
       fs.readFileSync(path.join(dir,'src',name))]);
   }
+  if (name === '93-telemetry-08-resilience.js') {
+    const source=fs.readFileSync(path.join(dir,'src','session-quality.cjs'),'utf8');
+    return Buffer.concat([Buffer.from('const SessionQuality = (() => { const module = { exports: {} };\n'+source+'\nreturn module.exports; })();\n'),fs.readFileSync(path.join(dir,'src',name))]);
+  }
   if (name === '96-snapshot-ui.js') {
     // Keep the tested Node core available to the Obsidian renderer without runtime file reads.
     const core = fs.readFileSync(path.join(dir, 'src', 'snapshot-core.cjs')).toString('utf8')

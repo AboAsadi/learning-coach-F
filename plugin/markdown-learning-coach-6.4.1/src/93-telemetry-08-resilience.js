@@ -370,6 +370,82 @@ R_Telemetry.prototype.flush = async function () {
 
 
 
+// Quality diagnostics use only counters, clock comparisons and existing course state.
+// No new raw capture, no new destination, no change to the transport version.
+R_Telemetry.prototype.rQualityClockSample=function(){
+  const d=this.qualityDiagnostics;if(!d)return;
+  const wall=Date.now(),mono=performance.now();
+  if(Math.abs((wall-d.lastWall)-(mono-d.lastMono))>2000)d.clockDiscontinuities++;
+  d.lastWall=wall;d.lastMono=mono;d.clockSamples++;
+};
+R_Telemetry.prototype.rQualityExercise=function(assisted){
+  if(!this.isLogging||this.qualityCaptureSealed||!this.qualityDiagnostics)return;
+  this.qualityDiagnostics.completed++;
+  if(assisted===true)this.qualityDiagnostics.assisted++;
+};
+const R_qualityManifest=R_Telemetry.prototype.writeSessionManifest;
+R_Telemetry.prototype.writeSessionManifest=async function(status,reason){
+  if(status==='completed'){
+    this.rQualityClockSample();
+    const d=this.qualityDiagnostics;
+    const boundary={schema_version:'1.0.0',session_id:this.sessionId,generated_q:this.globalSequence,
+      generated_sq:{...this.streamSequences},
+      clock_discontinuities:d?.clockDiscontinuities??null,clock_sample_count:d?.clockSamples??null,
+      completed_exercises:d?.completed??null,assisted_exercises:d?.assisted??null,
+      wall_monotonic_delta_ms:Date.now()-Date.parse(this.sessionStartedUtc)-this.elapsedMs()};
+    if(!SessionQuality.validBoundary(boundary,this.sessionId))throw Error('invalid_session_quality_boundary');
+    await this.rAtomicJson(this.rFull(this.logRoot+'/quality-boundary-'+this.sessionId+'.json'),boundary);
+  }
+  const id=this.sessionId;
+  const result=await R_qualityManifest.call(this,status,reason);
+  // Ordinary closed sessions get a local report without needing connectivity.
+  // Shutdown does not wait for a potentially large stream audit; the retry worker
+  // or explicit offline audit can finish it next time.
+  if(status==='completed'&&!this.unloaded&&reason!=='app_quit'&&reason!=='plugin_unload'){
+    void this.rQualityReport(id,null).catch(error=>console.error('[Learning Coach] Local quality audit deferred.',error));
+  }
+  return result;
+};
+R_Telemetry.prototype.rQualityReport=async function(id,state,{refresh=false}={}){
+  const filename=this.rFull(this.logRoot+'/quality-report-'+id+'.json');
+  return OperationalSqlite.serial('session-quality:'+filename,async()=>{
+  let report;
+  if(!refresh){
+    try{report=JSON.parse(await R_fs.promises.readFile(filename,'utf8'));}
+    catch(e){if(e.code!=='ENOENT')throw e;}
+  }
+  if(report&&(report.session_id!==id||report.quality_schema_version!=='1.0.0'))throw Error('invalid_retained_quality_report');
+  if(!report)report=await SessionQuality.auditDirectory(this.rFull(this.logRoot),id);
+  if(state)report.upload=SessionQuality.uploadQuality(report,state);
+  await this.rAtomicJson(filename,report);
+  return report;
+  });
+};
+R_Telemetry.prototype.rQualityClaim=async function(id){
+  // Read canonical data afresh, not an earlier mutable report, prior to bundle construction.
+  const report=await this.rQualityReport(id,null,{refresh:true});
+  const boundary=await this.v4ReadJsonIfExists(this.logRoot+'/quality-boundary-'+id+'.json');
+  return SessionQuality.makeClaim(report,boundary);
+};
+const R_qualityCompact=R_Telemetry.prototype.v4CompactLocalStorageAfterUpload;
+R_Telemetry.prototype.v4CompactLocalStorageAfterUpload=async function(state){
+  if(state?.status==='uploaded'&&state.session_closed&&!state.local_storage?.compacted){
+    try{await this.rQualityReport(state.session_id,state);}
+    catch(e){console.error('[Learning Coach] Canonical logs retained because quality report is unavailable.',e);return state;}
+  }
+  return R_qualityCompact.call(this,state);
+};
+const R_qualityProcess=R_Telemetry.prototype.v4ProcessSession;
+R_Telemetry.prototype.v4ProcessSession=async function(id,...args){
+  const state=await R_qualityProcess.call(this,id,...args);
+  if(state?.session_closed){
+    try{await this.rQualityReport(id,state);}
+    catch(e){console.error('[Learning Coach] Session quality status unavailable.',e);}
+  }
+  return state;
+};
+
+
 // Timing wrappers preserve existing arguments, return values, promises and failures.
 // Never instrument input event callbacks or alter capture settings.
 for(const [method,label] of [
