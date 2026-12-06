@@ -45,6 +45,8 @@ jobs:
         run: node -e "if(!require('./src/operational-sqlite.cjs').runtime())throw Error('SQLite unavailable')"
   package:
     needs: test
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -57,27 +59,30 @@ jobs:
       - name: Build and check
         working-directory: plugin/markdown-learning-coach-6.4.1
         run: npm run check && git diff --exit-code -- main.js
-      - name: Package internal release
+      - name: Package version-matched preview
+        id: package
         working-directory: plugin/markdown-learning-coach-6.4.1
         run: |
           set -euo pipefail
-          node -e "const m=require('./manifest.json'),p=require('./package.json');if(m.id!=='markdown-learning-coach-v5'||m.version!=='6.4.2'||m.version!==p.version)throw Error('manifest mismatch')"
+          VERSION="$(node -e "const m=require('./manifest.json'),p=require('./package.json');if(m.id!=='markdown-learning-coach-v5'||m.version!==p.version||!/^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$/.test(m.version))throw Error('manifest mismatch');process.stdout.write(m.version)")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           mkdir -p "$GITHUB_WORKSPACE/dist"
-          zip -j "$GITHUB_WORKSPACE/dist/learning-coach-6.4.2.zip" main.js manifest.json styles.css telemetry-v4-worker.js
-          unzip -tq "$GITHUB_WORKSPACE/dist/learning-coach-6.4.2.zip"
+          ZIP="learning-coach-$VERSION.zip"
+          zip -j "$GITHUB_WORKSPACE/dist/$ZIP" main.js manifest.json styles.css telemetry-v4-worker.js
+          unzip -tq "$GITHUB_WORKSPACE/dist/$ZIP"
           cd "$GITHUB_WORKSPACE/dist"
-          diff -u <(printf '%s\n' main.js manifest.json styles.css telemetry-v4-worker.js | LC_ALL=C sort) <(unzip -Z1 learning-coach-6.4.2.zip | LC_ALL=C sort)
-          sha256sum learning-coach-6.4.2.zip > SHA256SUMS.txt
+          diff -u <(printf '%s\n' main.js manifest.json styles.css telemetry-v4-worker.js | LC_ALL=C sort) <(unzip -Z1 "$ZIP" | LC_ALL=C sort)
+          sha256sum "$ZIP" > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: learning-coach-6.4.2
+          name: learning-coach-${{ steps.package.outputs.version }}
           path: dist/
           retention-days: 30
           if-no-files-found: error
   publish:
     # Only a private repo main merge can publish this fixed internal release.
     # This never updates the signed VPS updater or assigns clients.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.private == true && needs.package.outputs.version == '6.4.2'
     needs: package
     runs-on: ubuntu-latest
     permissions:
