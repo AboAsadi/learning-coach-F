@@ -13,3 +13,10 @@ bash devlab/run-comparison.sh 100 5 0
 bash devlab/run-comparison.sh 100 1 28800
 ```
 پوشه `devlab-comparison-results` باید جدید باشد. خروجی فقط JSON تجمیعی است، فایل raw، screenshot و DOM به artifact منتقل نمی‌شود. تست پوشش کامل trailing q را در baseline قدیمی اثبات نمی‌کند؛ exact_capture_completeness=null است. تست Crash ناگهانی و مقایسه با سرور آزمایشی به سناریوی مستقل نیاز دارند. هیچ سرور عملیاتی یا Vault واقعی در آزمایش استفاده نمی‌شود.
+
+## شاخه ترکیبی کیفیت و عملکرد
+`feature/performance-quality-integration` کد دو PR را در محیط جدا ترکیب کرده است. با `DEVLAB_REQUIRE_QUALITY=1` آزمون candidate علاوه بر بررسی مستقل q/sq، مرز نهایی و شمارش و نسبت ثبت گزارش خود پلاگین را با ممیزی مستقل DevLab مقایسه می‌کند. baseline همچنان مرز نهایی ندارد. هیچ field مدیریت رضایت در قابلیت جدید وجود ندارد. اجرای محلی طولانی تنها برای Balanced:
+```bash
+DEVLAB_ONLY_CASE=balanced DEVLAB_REQUIRE_QUALITY=1 bash devlab/run-comparison.sh 100 1 28800
+``
+این فرمان باید روی VM آزمایشی اختصاصی اجرا شود و مدت ۸ ساعت واقعاً سپری شود؛ اجرای کوتاه جایگزین آن نیست. گزارش شامل حافظه ابتدا/انتها و بیشینه نمونه‌برداری است. Memory leak از یک نمونه یا یک اجرای کوتاه نتیجه نمی‌شود.

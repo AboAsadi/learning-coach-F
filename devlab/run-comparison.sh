@@ -37,7 +37,7 @@ make_case(){
   fi
   cp "$repo/devlab/specs/"*.mjs "$dir/specs/"
   node "$harness/scripts/generate-performance-vault.mjs" "$dir/vault" "$size"
-  node -e 'const fs=require("fs");const [file,kind,n,d]=process.argv.slice(1);fs.writeFileSync(file,JSON.stringify({case:kind,vault_notes:+n,duration_seconds:+d}));' "$dir/plan.json" "$kind" "$size" "$secs"
+  node -e 'const fs=require("fs");const [file,kind,n,d,q]=process.argv.slice(1);fs.writeFileSync(file,JSON.stringify({case:kind,vault_notes:+n,duration_seconds:+d,require_quality:q==="1"}));' "$dir/plan.json" "$kind" "$size" "$secs" "${DEVLAB_REQUIRE_QUALITY:-0}"
   DEVLAB_ROOT="$dir" DEVLAB_PLUGIN_PATH=plugin DEVLAB_VAULT_PATH=vault DEVLAB_SPECS_PATH=specs DEVLAB_EXTRAS="$extra" \
     DEVLAB_OBSIDIAN_VERSION="${obsidian_version:-latest}" DEVLAB_INSTALLER_VERSION="${installer_version:-latest}" \
     DEVLAB_MOCHA_TIMEOUT_MS="$((secs*1000+300000))" node "$harness/scripts/prepare.mjs"
@@ -58,6 +58,10 @@ for ((i=1;i<=repeats;i++)); do
   # Alternate order to reduce warm-cache/order bias.
   cases=(reference baseline observe balanced)
   if (( i%2==0 )); then cases=(balanced observe baseline reference); fi
+  if [[ -n "${DEVLAB_ONLY_CASE:-}" ]]; then
+    [[ "$DEVLAB_ONLY_CASE" =~ ^(reference|baseline|observe|balanced)$ ]] || exit 2
+    cases=("$DEVLAB_ONLY_CASE")
+  fi
   for kind in "${cases[@]}"; do
     name="$kind-$i"; dir="$scratch/$name"; home="$scratch/home-$name"
     mkdir "$home"; cp -a "$warmhome/." "$home/"

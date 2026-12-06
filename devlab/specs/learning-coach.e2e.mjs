@@ -82,10 +82,19 @@ describe('Learning Coach synthetic offline comparison',()=>{
        const sid=t.sessionId,allocatedBeforeStop=t.globalSequence,insertedChars=t.metrics.inserted_chars;
        if(window.app.vault.configDir!=='.obsidian')throw Error('unexpected fixture config directory');
        await t.stopLogging('plugin_unload');
-       return {sid,allocatedBeforeStop,insertedChars,performance:p.getPerformanceReport?.()??null};
+       // Combined candidate: compare the recorder's own report with the lab audit.
+       let quality=null;
+       if(typeof t.rQualityClaim==='function'){
+         const claim=await t.rQualityClaim(sid);
+         const report=await t.rQualityReport(sid,null);
+         quality={claim_available:!!claim,generated:claim?.generated_q??null,missing:report.capture?.missing_event_count??null,completeness:report.capture?.completeness??null,stream_claim_records:claim?Object.fromEntries(Object.entries(claim.streams).map(([k,v])=>[k,v.records])):null};
+       }
+       return {sid,allocatedBeforeStop,insertedChars,quality,performance:p.getPerformanceReport?.()??null};
      },id);
      integrity=await auditSession(path.join(root,'.devlab-runtime','vault','.obsidian','plugins',id,'logs'),collected.sid,collected);
      performanceReport=collected.performance;
+     integrity.recorder_quality=collected.quality;
+     if(plan.require_quality&&plan.case!=='baseline'&&!collected.quality)throw Error('combined_candidate_quality_missing');
    }
    const processStats=await browser.execute(()=>{try{const m=process.memoryUsage();return {rss_bytes:m.rss,heap_used_bytes:m.heapUsed};}catch(_){return null;}});
    const row={...results,case:plan.case,vault_notes:plan.vault_notes,workload:plan.duration_seconds>0?'typing-pointer-endurance':'typing-pointer-short',duration_seconds:plan.duration_seconds,
@@ -102,6 +111,13 @@ describe('Learning Coach synthetic offline comparison',()=>{
      expect(integrity.issues.stream_order).toBe(0);
      // Deliberately fail if capture is incomplete: don't hide loss as optimization.
      expect(integrity.status).toBe('observed_sequences_ok');
+     if(plan.require_quality&&plan.case!=='baseline'){
+       expect(integrity.recorder_quality.claim_available).toBe(true);
+       expect(integrity.recorder_quality.generated).toBe(integrity.boundary_generated_q);
+       expect(integrity.recorder_quality.missing).toBe(integrity.exact_missing);
+       expect(integrity.recorder_quality.completeness).toBe(integrity.exact_capture_completeness);
+       expect(integrity.recorder_quality.stream_claim_records).toEqual(integrity.stream_counts);
+     }
    }
  });
 });
