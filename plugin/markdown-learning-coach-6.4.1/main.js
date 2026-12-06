@@ -10306,7 +10306,7 @@ async function auditStreams(sources,manifest,boundary=null,hashFactory=null){
   const knownBad=malformed||readErrors||orderErrors||duplicates||countMismatches||missingFiles||invalidDropMarkers||(consistent&&(missing>0||drops!==missing));
   return {quality_schema_version:'1.0.0',session_id:manifest.session_id,session_status:manifest.status,
     status:knownBad?'incomplete':!consistent||unknownCounts?'indeterminate':'verified_local_sequences',
-    plugin_version:manifest.environment?.plugin_version??null,research_schema_version:manifest.schema_version??null,consent_version:null,
+    plugin_version:manifest.environment?.plugin_version??null,research_schema_version:manifest.schema_version??null,
     capture:{basis:'allocated record IDs; not all real-world activity',boundary_verified:exact,generated_records:exact?boundary.generated_q:null,unique_persisted_records:observed,
       completeness:captureComplete,missing_event_count:consistent?missing:null,observed_sequence_gaps:globalGaps,observed_gap_examples:gaps,highest_observed_q:lastQ,
       reported_buffer_drops:drops,reported_drops_are_complete:consistent&&drops===missing,streams:per,issues},
@@ -10384,8 +10384,7 @@ function makeClaim(report,boundary){
     streams:Object.fromEntries(streams.map(s=>[s,{records:c.streams[s].valid_records,sequence_sha256:c.streams[s].sequence_sha256}])),
     reported_buffer_drops:c.reported_buffer_drops,
     diagnostics:{clock_discontinuities:report.timing.clock_discontinuities,clock_sample_count:report.timing.clock_sample_count,
-      heartbeat_excess_gap_ms:report.timing.heartbeat_excess_gap_ms,completed_exercises:report.learning.completed_exercises,assisted_exercises:report.learning.assisted_exercises},
-    consent_version:null};
+      heartbeat_excess_gap_ms:report.timing.heartbeat_excess_gap_ms,completed_exercises:report.learning.completed_exercises,assisted_exercises:report.learning.assisted_exercises}};
 }
 module.exports={auditStreams,auditDirectory,uploadQuality,validBoundary,makeClaim};
 

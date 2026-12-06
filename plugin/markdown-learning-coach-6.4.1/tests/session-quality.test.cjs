@@ -70,7 +70,7 @@ test('quality claim includes only sequence evidence and bounded diagnostics',asy
   const c=makeClaim(r,b);
   assert.equal(c.generated_q,5);assert.equal(c.streams.forensic.records,2);
   assert.match(c.streams.forensic.sequence_sha256,/^[a-f0-9]{64}$/);
-  assert.equal(c.consent_version,null);assert.equal(c.diagnostics.assisted_exercises,1);
+  assert.equal(Object.hasOwn(c,'consent_version'),false);assert.equal(c.diagnostics.assisted_exercises,1);
   assert.equal(makeClaim(r,null),null);
 });
 test('all-dropped stream with expected zero is not a missing file',async()=>{
