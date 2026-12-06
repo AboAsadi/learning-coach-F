@@ -23,6 +23,20 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.generation = 0;
     this.unloading = false;
     this.transitioning = false;
+    this.performanceManager = new LearningCoachPerformance.PerformanceManager({queue:()=>{
+      const t=this.telemetry || this.researchRecorder?.telemetry;
+      return t?.settings ? {bytes:t.queueBytes||0,limit:Number(t.settings.maxBufferedBytes),records:t.queue?.length||0,recordLimit:Number(t.settings.maxBufferedRecords)} : null;
+    }});
+    this.performanceManager.start();
+    this.addCommand({id:'performance-report',name:'گزارش عملکرد محلی Learning Coach',callback:()=>{
+      const modal=new Modal(this.app);modal.titleEl.setText('Learning Coach — Performance');
+      modal.contentEl.createEl('p',{text:'آمار فرایند مشترک Obsidian است؛ زمان عملیات پلاگین جداگانه اندازه‌گیری می‌شود.'});
+      modal.contentEl.createEl('pre',{text:JSON.stringify(this.getPerformanceReport(),null,2)});
+      modal.open();
+    }});
+    for(const profile of ['observe','efficiency','balanced','performance'])this.addCommand({id:'performance-profile-'+profile,name:'Performance profile: '+profile,callback:()=>{
+      this.performanceManager.setProfile(profile);new Notice('Performance: '+profile+' (until restart)');
+    }});
     this.registerView(COURSE_HUB_VIEW_TYPE, leaf => new LearningCourseHubView(leaf, this));
     this.addSettingTab(new CoachSettingsTab(this.app, this));
     // Snapshot and historical recovery exports are strictly local and opt-in.
@@ -189,8 +203,10 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     console.error('[Learning Center]', error);
     new Notice('اجرای این عمل ناموفق بود؛ داده‌های قبلی را پاک نکردم. دوباره تلاش کن.');
   }
+  getPerformanceReport() { return this.performanceManager?.report() ?? null; }
   onunload() {
     this.unloading = true;
+    this.performanceManager?.stop();
     this.snapshotManager?.stopAutomatic();
     try { this.updater?.onunload(); } catch (error) { console.error('[Learning Coach Updater] Shutdown cleanup failed.', error); }
     try { this.researchRecorder?.onunload(); }

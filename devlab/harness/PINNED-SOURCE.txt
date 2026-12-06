@@ -1,0 +1,2 @@
+helliprojects/obsidian-devlab@1b99fca0ecb8cc86f639010bac1920a8ebf08a10
+Generic harness files copied byte-for-byte; no consumer plugin code or credentials in DevLab.
