@@ -53,6 +53,25 @@ runtime="$report/runtime.json"
 obsidian_version="$(node -e 'const x=require(process.argv[1]);if(!x.appVersion)throw Error("missing version");process.stdout.write(String(x.appVersion));' "$runtime")"
 installer_version="$(node -e 'const x=require(process.argv[1]);if(!x.installerVersion)throw Error("missing installer");process.stdout.write(String(x.installerVersion));' "$runtime")"
 node -e 'const fs=require("fs");fs.writeFileSync(process.argv[1],JSON.stringify({baseline:process.argv[2],candidate:process.argv[3],notes:+process.argv[4],repeats:+process.argv[5],duration_seconds:+process.argv[6]},null,2))' "$report/plan.json" "$baseline" "$candidate" "$notes" "$repeats" "$duration"
+if [[ "${DEVLAB_CRASH_ONLY:-0}" == 1 ]]; then
+  name=crash;dir="$scratch/$name";home="$scratch/home-$name"
+  mkdir "$home";cp -a "$warmhome/." "$home/"
+  make_case "$name" crash-write "$candidate_plugin" 100 0
+  # Replace only runtime specs. Keep the same disposable vault across restart.
+  rm -rf "$harness/runtime-specs"
+  mkdir "$harness/runtime-specs"
+  cp "$repo/devlab/crash-specs/crash.e2e.mjs" "$harness/runtime-specs/"
+  (cd "$harness"; DEVLAB_ROOT="$dir" DEVLAB_CACHE_DIR="$cache" DEVLAB_ISOLATED_HOME="$home" \
+    bash scripts/run-isolated-linux.sh timeout 180s xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:e2e) > "$scratch/crash-write.log" 2>&1 || true
+  node "$repo/devlab/check-crash-boundary.mjs" "$dir" > "$report/crash-boundary.json"
+  # Do not call prepare again: the exact same vault and WAL must be reopened.
+  node -e 'const fs=require("fs"),f=process.argv[1];const p=JSON.parse(fs.readFileSync(f));p.case="crash-recover";fs.writeFileSync(f,JSON.stringify(p));' "$dir/plan.json"
+  (cd "$harness"; DEVLAB_ROOT="$dir" DEVLAB_CACHE_DIR="$cache" DEVLAB_ISOLATED_HOME="$home" \
+    bash scripts/run-isolated-linux.sh timeout 180s xvfb-run -a -s '-screen 0 1440x1000x24' npm run test:e2e) 2>&1 | tee "$scratch/crash-recover.log"
+  node -e 'const fs=require("fs"),text=fs.readFileSync(process.argv[1],"utf8"),marker="DEVLAB_CRASH_RESULT ";const rows=text.split("\n").filter(l=>l.includes(marker));if(rows.length!==1)throw Error("crash_result_missing");const r=JSON.parse(rows[0].slice(rows[0].indexOf(marker)+marker.length));if(r.old_status!=="interrupted"||r.old_record_replayed_exactly_once!==true||r.wal_removed!==true||r.new_session_active!==true||r.old_boundary_unknown!==true)throw Error("crash_recovery_failed");fs.writeFileSync(process.argv[2],JSON.stringify(r,null,2));' "$scratch/crash-recover.log" "$report/crash-recovery-result.json"
+  cat "$report/crash-recovery-result.json"
+  exit 0
+fi
 failed=0
 for ((i=1;i<=repeats;i++)); do
   # Alternate order to reduce warm-cache/order bias.
