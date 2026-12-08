@@ -21,7 +21,10 @@ const pure=vm.runInNewContext('(function(){const module={exports:{}};\n'+coreTex
 if(typeof pure.validateLesson!=='function'||typeof pure.DemoBuffer!=='function')throw Error('missing reviewed exports');
 const local=require(path.join(src,'operational-sqlite.cjs'));
 const {WindowStats}=require(path.join(src,'performance-monitor.cjs'));
-const updater=require(path.join(src,'08-auto-updater-core.js'));
+const updaterSandbox={module:{exports:{}},URL};
+vm.runInNewContext(await readFile(path.join(src,'08-auto-updater-core.js'),'utf8'),updaterSandbox,{filename:'updater-core.js',timeout:2000,contextCodeGeneration:{strings:false,wasm:false}});
+const updater=updaterSandbox.module.exports;
+if(!Array.isArray(updater.ALLOWED_FILES)||typeof updater.validateReleasePayload!=='function')throw Error('reviewed updater exports missing');
 const checksum=s=>createHash('sha256').update(s).digest('hex');
 const sourceDigests=Object.fromEntries(await Promise.all(['00-runtime-and-core.js','operational-sqlite.cjs','performance-monitor.cjs','08-auto-updater-core.js'].map(async name=>[name,checksum(await readFile(path.join(src,name)))])));
 const text='## Synthetic heading\n\n- [ ] Synthetic task\n\n[[Synthetic concept]]\n\n> [!question]\n> What is a synthetic question?\n\n'.repeat(20);
