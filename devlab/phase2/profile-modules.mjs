@@ -8,6 +8,7 @@ import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 import {profileWorkload,writeProfileReports} from './helpers/node-profiler.mjs';
 import {hostConditions} from './helpers/system-metrics.mjs';
+import {localGraphWork,localBackupWork,checkScope} from './local-backup-fixtures.mjs';
 const require=createRequire(import.meta.url);
 const src=path.resolve(import.meta.dirname,'../../plugin/markdown-learning-coach-6.4.1/src');
 const [dest,...extra]=process.argv.slice(2);
@@ -20,13 +21,14 @@ if(start<0||end<=start||!coreText.slice(start,end).includes('module.exports = { 
 const pure=vm.runInNewContext('(function(){const module={exports:{}};\n'+coreText.slice(start,end)+'\nreturn module.exports;})()',Object.create(null),{filename:'learning-core.js',timeout:2000,contextCodeGeneration:{strings:false,wasm:false}});
 if(typeof pure.validateLesson!=='function'||typeof pure.DemoBuffer!=='function')throw Error('missing reviewed exports');
 const local=require(path.join(src,'operational-sqlite.cjs'));
+const backupCore=require(path.join(src,'snapshot-core.cjs'));
 const {WindowStats}=require(path.join(src,'performance-monitor.cjs'));
 const updaterSandbox={module:{exports:{}},URL};
 vm.runInNewContext(await readFile(path.join(src,'08-auto-updater-core.js'),'utf8'),updaterSandbox,{filename:'updater-core.js',timeout:2000,contextCodeGeneration:{strings:false,wasm:false}});
 const updater=updaterSandbox.module.exports;
 if(!Array.isArray(updater.ALLOWED_FILES)||typeof updater.validateReleasePayload!=='function')throw Error('reviewed updater exports missing');
 const checksum=s=>createHash('sha256').update(s).digest('hex');
-const sourceDigests=Object.fromEntries(await Promise.all(['00-runtime-and-core.js','operational-sqlite.cjs','performance-monitor.cjs','08-auto-updater-core.js'].map(async name=>[name,checksum(await readFile(path.join(src,name)))])));
+const sourceDigests=Object.fromEntries(await Promise.all(['00-runtime-and-core.js','operational-sqlite.cjs','performance-monitor.cjs','08-auto-updater-core.js','snapshot-core.cjs'].map(async name=>[name,checksum(await readFile(path.join(src,name)))])));
 const text='## Synthetic heading\n\n- [ ] Synthetic task\n\n[[Synthetic concept]]\n\n> [!question]\n> What is a synthetic question?\n\n'.repeat(20);
 function learningValidation(){
  let passed=0;
@@ -65,7 +67,9 @@ function updaterValidation(){
  }
  return {accepted:2000,rejected:2000,network_requests:0};
 }
-const workloads={'updater-manifest-validation':updaterValidation,'learning-validation':learningValidation,'learning-demo':learningDemo,'local-sqlite-metadata':sqliteMetadata,'monitor-window-statistics':monitorStats};
+const scopeCheck=checkScope(backupCore);
+console.log('DEVLAB_SCOPE_CHECK '+JSON.stringify(scopeCheck));
+const workloads={'local-manual-graph-5000':()=>localGraphWork(backupCore,5000),'explicit-local-backup-100':()=>localBackupWork(backupCore,100),'updater-manifest-validation':updaterValidation,'learning-validation':learningValidation,'learning-demo':learningDemo,'local-sqlite-metadata':sqliteMetadata,'monitor-window-statistics':monitorStats};
 await writeFile(path.join(out,'environment.json'),JSON.stringify({synthetic:true,node:process.version,host:hostConditions(),source_sha256:sourceDigests,harness_commit:'b1bb69c0b0e42a4eff4ad5c620ee37425f8d979b',scope:'allowlisted actual source primitives in Node; not full Obsidian or full module attribution'},null,2));
 const rows=[];
 for(const [name,work] of Object.entries(workloads)){
