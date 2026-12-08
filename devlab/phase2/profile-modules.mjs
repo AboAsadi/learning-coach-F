@@ -21,8 +21,9 @@ const pure=vm.runInNewContext('(function(){const module={exports:{}};\n'+coreTex
 if(typeof pure.validateLesson!=='function'||typeof pure.DemoBuffer!=='function')throw Error('missing reviewed exports');
 const local=require(path.join(src,'operational-sqlite.cjs'));
 const {WindowStats}=require(path.join(src,'performance-monitor.cjs'));
+const updater=require(path.join(src,'08-auto-updater-core.js'));
 const checksum=s=>createHash('sha256').update(s).digest('hex');
-const sourceDigests=Object.fromEntries(await Promise.all(['00-runtime-and-core.js','operational-sqlite.cjs','performance-monitor.cjs'].map(async name=>[name,checksum(await readFile(path.join(src,name)))])));
+const sourceDigests=Object.fromEntries(await Promise.all(['00-runtime-and-core.js','operational-sqlite.cjs','performance-monitor.cjs','08-auto-updater-core.js'].map(async name=>[name,checksum(await readFile(path.join(src,name)))])));
 const text='## Synthetic heading\n\n- [ ] Synthetic task\n\n[[Synthetic concept]]\n\n> [!question]\n> What is a synthetic question?\n\n'.repeat(20);
 function learningValidation(){
  let passed=0;
@@ -52,7 +53,16 @@ async function sqliteMetadata(){
   return {inserted:1000,lookups:1000,found,integrity:'ok'};
  }finally{db?.close();await rm(dir,{recursive:true,force:true});}
 }
-const workloads={'learning-validation':learningValidation,'learning-demo':learningDemo,'local-sqlite-metadata':sqliteMetadata,'monitor-window-statistics':monitorStats};
+function updaterValidation(){
+ const options={pluginId:'synthetic-fixture',channel:'stable',baseUrl:'https://fixture.invalid',currentMinAppVersion:'1.7.2'};
+ const payload={plugin_id:options.pluginId,channel:'stable',version:'9.0.0',release_id:'synthetic-9',rollback:false,min_app_version:'1.7.2',rollout:{percentage:100,salt:'synthetic-only'},files:updater.ALLOWED_FILES.map(path=>({path,size:10,sha256:'a'.repeat(64),url:'/releases/9.0.0/'+path}))};
+ const rejected={...payload,files:payload.files.map((f,i)=>i===0?{...f,url:'https://wrong.invalid/releases/9.0.0/'+f.path}:f)};
+ for(let i=0;i<2000;i++){
+   if(!updater.validateReleasePayload(payload,options).ok||updater.validateReleasePayload(rejected,options).ok)throw Error('release validation mismatch');
+ }
+ return {accepted:2000,rejected:2000,network_requests:0};
+}
+const workloads={'updater-manifest-validation':updaterValidation,'learning-validation':learningValidation,'learning-demo':learningDemo,'local-sqlite-metadata':sqliteMetadata,'monitor-window-statistics':monitorStats};
 await writeFile(path.join(out,'environment.json'),JSON.stringify({synthetic:true,node:process.version,host:hostConditions(),source_sha256:sourceDigests,harness_commit:'b1bb69c0b0e42a4eff4ad5c620ee37425f8d979b',scope:'allowlisted actual source primitives in Node; not full Obsidian or full module attribution'},null,2));
 const rows=[];
 for(const [name,work] of Object.entries(workloads)){

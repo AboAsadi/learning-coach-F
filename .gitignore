@@ -14,3 +14,5 @@ node_modules/
 *.heapsnapshot
 *.cpuprofile
 *.heapprofile
+
+/course-profile-results/

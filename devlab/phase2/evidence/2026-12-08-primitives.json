@@ -1,0 +1,41 @@
+{
+  "synthetic": true,
+  "source_run": "https://github.com/AboAsadi/learning-coach-F/actions/runs/48161568767",
+  "commit": "4464574d7cdc045013b171c4db5c75b8e029cfbb",
+  "scope": "isolated actual source primitives; five plain passes; distinct workloads cannot be ranked as module shares",
+  "rows": [
+    {
+      "workload": "learning-validation",
+      "plain_runs": 5,
+      "wall_median_ms": 78.628084,
+      "wall_min_ms": 58.07082300000002,
+      "wall_max_ms": 118.49701000000002,
+      "cpu_samples": 118
+    },
+    {
+      "workload": "learning-demo",
+      "plain_runs": 5,
+      "wall_median_ms": 47.68845699999997,
+      "wall_min_ms": 29.050505000000157,
+      "wall_max_ms": 49.253281000000015,
+      "cpu_samples": 33
+    },
+    {
+      "workload": "local-sqlite-metadata",
+      "plain_runs": 5,
+      "wall_median_ms": 15.740362000000005,
+      "wall_min_ms": 15.277808999999934,
+      "wall_max_ms": 19.326707999999826,
+      "cpu_samples": 17
+    },
+    {
+      "workload": "monitor-window-statistics",
+      "plain_runs": 5,
+      "wall_median_ms": 0.526651000000129,
+      "wall_min_ms": 0.48962200000005396,
+      "wall_max_ms": 4.389179000000013,
+      "cpu_samples": 2
+    }
+  ],
+  "limitations": "Transcribed from verified run stdout, not independent artifact verification. Two CPU samples are inadequate for function ranking."
+}
