@@ -1,0 +1,20 @@
+{
+  "synthetic": true,
+  "source_run": "https://github.com/AboAsadi/learning-coach-F/actions/runs/48163386598",
+  "commit": "bd6ecd563b4fc8b4d4829012bf58bdb327ac62c0",
+  "scope": "educational course-only actual Obsidian, Linux; 5 passes with 30 renders each",
+  "open_view_ms": 29.19999999999709,
+  "p95_render_ms": [
+    2,
+    1.5999999999912689,
+    1.3000000000029104,
+    1.1000000000058208,
+    1.2000000000116415
+  ],
+  "cdp": {
+    "metrics": "measured",
+    "cpu": "measured",
+    "cpu_samples": 570
+  },
+  "limitations": "Transcribed from verified CI stdout; no full plugin loaded. Render function wall time is not key-to-pixel or app startup."
+}

@@ -28,7 +28,7 @@ cp -a "$scratch/warmhome/." "$scratch/home/"
 node "$repo/devlab/phase2/build-course-fixture.mjs" "$scratch/course/plugin" > "$report/source.json"
 cp "$repo/devlab/phase2/course-specs/"*.mjs "$scratch/course/specs/"
 prepare course
-cp "$repo/devlab/phase2/helpers/"{chromium-profiler,node-profiler}.mjs "$harness/runtime-specs/_devlab/"
+cp "$repo/devlab/phase2/helpers/"{chromium-profiler,chromium-trace,node-profiler}.mjs "$harness/runtime-specs/_devlab/"
 (cd "$harness"; DEVLAB_ROOT="$scratch/course" DEVLAB_CACHE_DIR="$scratch/cache" DEVLAB_ISOLATED_HOME="$scratch/home" bash scripts/run-isolated-linux.sh xvfb-run -a npm run test:e2e) > "$scratch/course.log" 2>&1 || { echo 'Offline educational renderer run failed; no online fallback'; exit 1; }
 cp "$scratch/course/course-hub-profile.json" "$report/course-hub-profile.json"
-node --input-type=module -e 'import fs from "node:fs";const x=JSON.parse(fs.readFileSync(process.argv[1]));console.log(JSON.stringify({open_view_ms:x.open_view_ms,plain:x.plain.map(r=>r.result.render_ms),cdp:x.profiles.map(r=>({mode:r.mode,status:r.status,samples:r.cpu?.sample_count??null}))}));' "$report/course-hub-profile.json"
+node --input-type=module -e 'import fs from "node:fs";const x=JSON.parse(fs.readFileSync(process.argv[1]));console.log(JSON.stringify({open_view_ms:x.open_view_ms,plain:x.plain.map(r=>r.result.render_ms),cdp:x.profiles.map(r=>({mode:r.mode,status:r.status,samples:r.cpu?.sample_count??null,trace_events:r.trace?.event_count??null,renderer_threads:r.trace?.renderer_main_threads??null}))}));' "$report/course-hub-profile.json"

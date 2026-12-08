@@ -1,5 +1,6 @@
 import {browser,expect} from '@wdio/globals';
 import {profileRenderer} from './_devlab/chromium-profiler.mjs';
+import {traceRenderer} from './_devlab/chromium-trace.mjs';
 import {summarize} from './_devlab/performance.mjs';
 import {writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -26,6 +27,7 @@ describe('actual educational course hub in a disposable Obsidian renderer',()=>{
   function aggregate(r){const {times,frames,...rest}=r.result;return {...r,result:{...rest,render_ms:summarize(times),render_to_callback_ms:summarize(frames)}};}
   const plain=[];for(let i=0;i<5;i++)plain.push(aggregate({status:'measured',result:await work()}));
   const profiles=[];for(const mode of ['metrics','cpu'])profiles.push(aggregate({mode,...await profileRenderer(browser,work,{mode,synthetic:true})}));
+  profiles.push(aggregate({mode:'trace',...await traceRenderer(browser,work,{synthetic:true})}));
   const output={synthetic:true,scope:'actual course hub source only; no full plugin or research recorder; open-view wall time, not app startup',appVersion:String(await browser.getObsidianVersion()),installerVersion:String(await browser.getObsidianInstallerVersion()),open_view_ms:opened,plain,profiles};
   await writeFile(path.join(process.env.DEVLAB_ROOT,'course-hub-profile.json'),JSON.stringify(output,null,2));
   expect(plain.length).toBe(5);expect(plain[0].result.cards).toBe(6);

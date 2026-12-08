@@ -1,0 +1,64 @@
+{
+  "synthetic": true,
+  "source_run": "https://github.com/AboAsadi/learning-coach-F/actions/runs/48163673500",
+  "commit": "dee6cbf50e2138f244a61048f234ffbf067e5b3c",
+  "scope": "seven independent workloads; each five plain passes; distinct tasks not comparable as total module percentages",
+  "rows": [
+    {
+      "workload": "local-manual-graph-5000",
+      "wall_median_ms": 41.81950499999999,
+      "wall_min_ms": 28.179535999999985,
+      "wall_max_ms": 48.779075000000034,
+      "cpu_samples": 45
+    },
+    {
+      "workload": "explicit-local-backup-100",
+      "wall_median_ms": 21.168868999999972,
+      "wall_min_ms": 19.691749000000073,
+      "wall_max_ms": 35.31722500000001,
+      "cpu_samples": 20
+    },
+    {
+      "workload": "updater-manifest-validation",
+      "wall_median_ms": 29.96271999999999,
+      "wall_min_ms": 27.107629000000088,
+      "wall_max_ms": 45.406167000000096,
+      "cpu_samples": 42
+    },
+    {
+      "workload": "learning-validation",
+      "wall_median_ms": 39.278051000000005,
+      "wall_min_ms": 39.003486000000066,
+      "wall_max_ms": 51.58644100000015,
+      "cpu_samples": 37
+    },
+    {
+      "workload": "learning-demo",
+      "wall_median_ms": 21.140634999999975,
+      "wall_min_ms": 19.7350849999998,
+      "wall_max_ms": 25.173029999999926,
+      "cpu_samples": 22
+    },
+    {
+      "workload": "local-sqlite-metadata",
+      "wall_median_ms": 13.47352200000023,
+      "wall_min_ms": 12.918029999999817,
+      "wall_max_ms": 16.921534000000065,
+      "cpu_samples": 14
+    },
+    {
+      "workload": "monitor-window-statistics",
+      "wall_median_ms": 0.35221199999978126,
+      "wall_min_ms": 0.3132720000003246,
+      "wall_max_ms": 3.093127000000095,
+      "cpu_samples": 2
+    }
+  ],
+  "scope_check": {
+    "included": 1,
+    "outside_or_hidden_excluded": 2,
+    "non_native_excluded": 1,
+    "unverified_relative_excluded": 1
+  },
+  "limitations": "Values transcribed from successful CI stdout. Graph includes synthetic input construction; backup uses in-memory input and actual compressed output and validation; no automatic capture, recorder, or network. CPU samples too sparse for robust function ranking."
+}
