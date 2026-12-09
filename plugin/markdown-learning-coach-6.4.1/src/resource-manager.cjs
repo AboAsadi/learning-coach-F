@@ -9,12 +9,12 @@ const now=()=>performance.now();
 const finite=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const error=code=>Object.assign(new Error(code),{code});
-const limits=Object.freeze({concurrency:2,cpu:1,io:1,queue:32,workers:1,cacheEntries:32,memoryBytes:8*1024*1024,pollMs:100,maxWaitMs:5000,freeRatio:.08,lagMs:40});
+const limits=Object.freeze({concurrency:2,cpu:1,io:1,queue:32,workers:1,cacheEntries:32,memoryBytes:8*1024*1024,pollMs:100,maxWaitMs:5000,freeRatio:.08,systemCpuRatio:.90,lagMs:40});
 function options(overrides={}){
  const x={...limits,...overrides};
  for(const k of Object.keys(overrides))if(!Object.hasOwn(limits,k))throw error('unknown_resource_limit');
  for(const [k,min,max] of [['concurrency',1,4],['cpu',1,4],['io',1,4],['queue',1,128],['workers',1,2],['cacheEntries',1,128],['memoryBytes',1024,64*1024*1024],['pollMs',20,1000],['maxWaitMs',20,60000]])if(!integer(x[k],min,max))throw error('invalid_resource_limit');
- if(!finite(x.freeRatio)||x.freeRatio>1||!finite(x.lagMs)||x.lagMs>1000||x.cpu>x.concurrency||x.io>x.concurrency||x.workers>x.cpu)throw error('invalid_resource_policy');
+ if(!finite(x.freeRatio)||x.freeRatio>1||!finite(x.systemCpuRatio)||x.systemCpuRatio>1||!finite(x.lagMs)||x.lagMs>1000||x.cpu>x.concurrency||x.io>x.concurrency||x.workers>x.cpu)throw error('invalid_resource_policy');
  return Object.freeze(x);
 }
 class PerformanceMonitor {
@@ -23,9 +23,9 @@ class PerformanceMonitor {
  report(){return Object.fromEntries(Object.entries(this.stats).map(([k,s])=>[k,{...s,mean_ms:s.count?s.total_ms/s.count:null}]));}
 }
 class SystemPressureMonitor {
- constructor(policy,{clock=now,system=os,proc=process}={}){this.policy=policy;this.clock=clock;this.system=system;this.proc=proc;this.last=null;this.cpuBaseline=null;}
+ constructor(policy,{clock=now,system=os,proc=process}={}){this.policy=policy;this.clock=clock;this.system=system;this.proc=proc;this.last=null;this.cpuBaseline=null;this.hostCpuBaseline=null;}
  sample(lag=null){
-  let free=null,total=null,cpu=null,rss=null,heap=null;
+  let free=null,total=null,cpu=null,rss=null,heap=null,hostCpu=null;
   try{const t=this.system.totalmem(),f=this.system.freemem();if(finite(t)&&t>0&&finite(f)&&f<=t){free=f;total=t;}}catch{}
   try{
    const t=this.clock(),u=this.proc.cpuUsage(),mem=this.proc.memoryUsage();
@@ -37,9 +37,20 @@ class SystemPressureMonitor {
     else cpu=this.last?.process_cpu_percent_one_core??null;
    }
   }catch{}
+  try{
+   const t=this.clock(),prev=this.hostCpuBaseline;
+   if(!prev||t-prev.t>=250){
+    const cpus=this.system.cpus();let idle=0,totalTicks=0;
+    for(const c of cpus){idle+=c.times.idle;totalTicks+=Object.values(c.times).reduce((a,v)=>a+v,0);}
+    if(cpus.length&&finite(idle)&&finite(totalTicks)){
+     if(prev&&prev.cores===cpus.length&&totalTicks>prev.totalTicks&&idle>=prev.idle&&idle-prev.idle<=totalTicks-prev.totalTicks)hostCpu=1-(idle-prev.idle)/(totalTicks-prev.totalTicks);
+     this.hostCpuBaseline={t,idle,totalTicks,cores:cpus.length};
+    }
+   }else hostCpu=this.last?.system_cpu_busy_ratio??null;
+  }catch{}
   const ratio=total===null?null:free/total,loop=finite(lag)?lag:null;
-  const reasons=[];if(ratio!==null&&ratio<this.policy.freeRatio)reasons.push('low_system_free_memory');if(loop!==null&&loop>=this.policy.lagMs)reasons.push('event_loop_delay');
-  this.last={level:reasons.length?'high':ratio===null&&loop===null?'unknown':'normal',reasons,system_free_bytes:free,system_total_bytes:total,system_free_ratio:ratio,process_cpu_percent_one_core:cpu,process_rss_bytes:rss,process_heap_bytes:heap,event_loop_delay_ms:loop};
+  const reasons=[];if(ratio!==null&&ratio<this.policy.freeRatio)reasons.push('low_system_free_memory');if(loop!==null&&loop>=this.policy.lagMs)reasons.push('event_loop_delay');if(hostCpu!==null&&hostCpu>=this.policy.systemCpuRatio)reasons.push('system_cpu_busy');
+  this.last={level:reasons.length?'high':ratio===null&&loop===null&&hostCpu===null?'unknown':'normal',reasons,system_free_bytes:free,system_total_bytes:total,system_free_ratio:ratio,system_cpu_busy_ratio:hostCpu,process_cpu_percent_one_core:cpu,process_rss_bytes:rss,process_heap_bytes:heap,event_loop_delay_ms:loop};
   return this.last;
  }
 }
@@ -64,7 +75,7 @@ class MemoryManager {
  report(){return {budget_bytes:this.maxBytes,cache_entries:this.cache.size,cache_bytes:this.cacheBytes,reserved_bytes:this.reservedBytes,evictions:this.evictions,scope:'caller-estimated owned allocations, not a process RAM limit'};}
 }
 class HealthMonitor {
- constructor(){this.counters={accepted:0,completed:0,failed:0,queue_full:0,expired:0,cancelled:0,pressure_waits:0,worker_failures:0};this.peakQueue=0;this.peakActive=0;}
+ constructor(){this.counters={accepted:0,completed:0,failed:0,queue_full:0,memory_rejected:0,expired:0,cancelled:0,pressure_waits:0,worker_failures:0};this.peakQueue=0;this.peakActive=0;}
  add(key){this.counters[key]++;}
  report(){return {...this.counters,peak_queue:this.peakQueue,peak_active:this.peakActive};}
 }
@@ -81,16 +92,20 @@ class TaskScheduler {
  enqueue(kind,work,{bytes=0,priority='normal',waitMs=this.policy.maxWaitMs,signal}={}){
   if(this.closed)return Promise.reject(error('resource_closed'));
   if(!kinds.includes(kind)||typeof work!=='function'||!['normal','low'].includes(priority)||!integer(bytes,0,this.policy.memoryBytes)||!integer(waitMs,1,this.policy.maxWaitMs))return Promise.reject(error('invalid_resource_task'));
+  if(signal!==undefined&&(!signal||typeof signal.addEventListener!=='function'||typeof signal.removeEventListener!=='function'||typeof signal.aborted!=='boolean'))return Promise.reject(error('invalid_resource_signal'));
   if(signal?.aborted)return Promise.reject(error('resource_cancelled'));
   if(this.queue.length>=this.policy.queue){this.health.add('queue_full');return Promise.reject(error('resource_queue_full'));}
+  // Include admitted queued inputs in the estimated owned-memory budget.
+  const releaseMem=this.memory.reserve(bytes);
+  if(!releaseMem){this.health.add('memory_rejected');return Promise.reject(error('resource_memory_budget'));}
   return new Promise((resolve,reject)=>{
-   const t={kind,work,bytes,priority,expires:this.clock()+waitMs,resolve,reject,signal,controller:new AbortController(),remove:null};
+   const t={kind,work,bytes,priority,expires:this.clock()+waitMs,resolve,reject,signal,controller:new AbortController(),remove:null,releaseMem};
    const abort=()=>{if(this.running.has(t))t.controller.abort();else if(this.queue.includes(t)){this.queue.splice(this.queue.indexOf(t),1);this.reject(t,'resource_cancelled','cancelled');this.pump();}};
-   if(signal){signal.addEventListener('abort',abort,{once:true});t.remove=()=>signal.removeEventListener('abort',abort);}
+   if(signal){try{signal.addEventListener('abort',abort,{once:true});t.remove=()=>signal.removeEventListener('abort',abort);}catch(e){releaseMem();reject(error('invalid_resource_signal'));return;}}
    this.queue.push(t);this.health.add('accepted');this.health.peakQueue=Math.max(this.health.peakQueue,this.queue.length);this.pump();
   });
  }
- reject(t,code,count){t.remove?.();this.health.add(count);t.reject(error(code));}
+ reject(t,code,count){t.remove?.();t.releaseMem();this.health.add(count);t.reject(error(code));}
  wake(){
   if(this.closed||!this.queue.length||this.timer!==null)return;
   const delay=Math.max(1,Math.min(this.policy.pollMs,...this.queue.map(t=>t.expires-this.clock())));
@@ -111,8 +126,7 @@ class TaskScheduler {
    while(this.running.size<this.policy.concurrency){
     const eligible=t=>t.kind==='education_io'?this.io.canStart():this.cpuActive<this.policy.cpu;
     const order=[...this.queue.filter(t=>t.priority==='normal'),...this.queue.filter(t=>t.priority==='low')];
-    let chosen=null,releaseMem=null;
-    for(const t of order){if(!eligible(t))continue;releaseMem=this.memory.reserve(t.bytes);if(releaseMem){chosen=t;break;}}
+    const chosen=order.find(eligible);
     if(!chosen)break;
     this.queue.splice(this.queue.indexOf(chosen),1);
     const isIO=chosen.kind==='education_io',releaseIO=isIO?this.io.acquire():null;
@@ -120,7 +134,7 @@ class TaskScheduler {
     this.running.add(chosen);this.health.peakActive=Math.max(this.health.peakActive,this.running.size);
     const finish=this.monitor.begin(chosen.kind);
     const settle=(failed,value)=>{
-     this.running.delete(chosen);releaseMem();releaseIO?.();if(!isIO)this.cpuActive--;chosen.remove?.();
+     this.running.delete(chosen);chosen.releaseMem();releaseIO?.();if(!isIO)this.cpuActive--;chosen.remove?.();
      finish(failed);this.health.add(failed?'failed':'completed');if(failed)chosen.reject(value);else chosen.resolve(value);this.pump();
     };
     Promise.resolve().then(()=>{if(chosen.controller.signal.aborted)throw error('resource_cancelled');return chosen.work(chosen.controller.signal);}).then(v=>settle(false,v),e=>settle(true,e));
@@ -140,27 +154,28 @@ class TaskScheduler {
 function summarizeDemoText(text){let lines=1,words=0,inWord=false;for(const c of text){if(c==='\n')lines++;if(/\s/u.test(c))inWord=false;else if(!inWord){words++;inWord=true;}}return {utf16_units:text.length,lines,words};}
 const workerCode="'use strict';const {parentPort,workerData}=require('node:worker_threads');const summarize="+summarizeDemoText.toString()+";parentPort.postMessage(summarize(workerData));";
 class WorkerManager {
- constructor(policy,health){this.limit=policy.workers;this.health=health;this.active=new Set();this.closed=false;}
+ constructor(policy,health){this.limit=policy.workers;this.health=health;this.active=new Map();this.closed=false;}
  runDemoSummary(text,signal){
   if(this.closed||signal?.aborted)return Promise.reject(error('resource_cancelled'));
   if(typeof text!=='string'||text.length>131072)return Promise.reject(error('invalid_educational_input'));
   if(this.active.size>=this.limit)return Promise.reject(error('resource_worker_limit'));
   return new Promise((resolve,reject)=>{
    let worker;try{worker=new Worker(workerCode,{eval:true,workerData:text,resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});}catch(e){this.health.add('worker_failures');reject(error('resource_worker_start_failed'));return;}
-   this.active.add(worker);let settled=false;
+   let settled=false;
    const done=(failure,value)=>{
     if(settled)return;settled=true;signal?.removeEventListener('abort',abort);
     // Keep slot occupied until the actual worker has exited.
     worker.terminate().then(()=>{this.active.delete(worker);if(failure)reject(value);else resolve(value);},()=>{this.active.delete(worker);this.health.add('worker_failures');reject(error('resource_worker_termination_failed'));});
    };
    const abort=()=>done(true,error('resource_cancelled'));
+   this.active.set(worker,abort);
    worker.once('message',v=>done(false,v));
    worker.once('error',()=>{this.health.add('worker_failures');done(true,error('resource_worker_failed'));});
    worker.once('exit',()=>{if(!settled){this.health.add('worker_failures');done(true,error('resource_worker_no_result'));}});
    signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
   });
  }
- close(){this.closed=true;/* scheduler aborts active owned workers */}
+ close(){this.closed=true;for(const abort of this.active.values())abort();}
  report(){return {limit:this.limit,active:this.active.size,closed:this.closed};}
 }
 class ResourceManager {
@@ -177,6 +192,7 @@ class ResourceManager {
   return this.scheduler.enqueue('education_worker',signal=>this.workers.runDemoSummary(text,signal),{...opts,bytes:Math.max(text.length*4,1024)});
  }
  close(){this.scheduler.close();this.workers.close();this.memory.close();}
+ samplePressure(){return this.pressure.sample(this.scheduler.lag);}
  report(){return {schema_version:'1.0.0',scope:'educational-only local aggregates; optional admission, no OS quotas; no automatic recording or uploads',policy:this.policy,performance:this.performance.report(),pressure:this.pressure.last??null,scheduler:this.scheduler.report(),workers:this.workers.report(),memory:this.memory.report(),health:this.health.report()};}
 }
 module.exports={ResourceManager,PerformanceMonitor,SystemPressureMonitor,TaskScheduler,WorkerManager,MemoryManager,IOCoordinator,HealthMonitor,summarizeDemoText,options};

@@ -25,6 +25,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.transitioning = false;
     this.educationalResources = new LearningCoachResources.ResourceManager();
     this.addCommand({id:'education-resource-report',name:'گزارش منابع محلی بخش آموزش',callback:()=>{
+      this.educationalResources.samplePressure();
       const modal=new Modal(this.app);modal.titleEl.setText('Learning Coach — Educational resources');
       modal.contentEl.createEl('pre',{text:JSON.stringify(this.educationalResources.report(),null,2)});modal.open();
     }});
