@@ -23,6 +23,11 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.generation = 0;
     this.unloading = false;
     this.transitioning = false;
+    this.educationalResources = new LearningCoachResources.ResourceManager();
+    this.addCommand({id:'education-resource-report',name:'گزارش منابع محلی بخش آموزش',callback:()=>{
+      const modal=new Modal(this.app);modal.titleEl.setText('Learning Coach — Educational resources');
+      modal.contentEl.createEl('pre',{text:JSON.stringify(this.educationalResources.report(),null,2)});modal.open();
+    }});
     this.performanceManager = new LearningCoachPerformance.PerformanceManager({queue:()=>{
       const t=this.telemetry || this.researchRecorder?.telemetry;
       return t?.settings ? {bytes:t.queueBytes||0,limit:Number(t.settings.maxBufferedBytes),records:t.queue?.length||0,recordLimit:Number(t.settings.maxBufferedRecords)} : null;
@@ -213,6 +218,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
   getPerformanceReport() { return this.performanceManager?.report() ?? null; }
   onunload() {
     this.unloading = true;
+    this.educationalResources?.close();
     this.performanceManager?.stop();
     this.snapshotManager?.stopAutomatic();
     try { this.updater?.onunload(); } catch (error) { console.error('[Learning Coach Updater] Shutdown cleanup failed.', error); }
