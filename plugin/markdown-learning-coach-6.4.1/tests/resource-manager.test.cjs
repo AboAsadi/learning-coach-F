@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {ResourceManager,MemoryManager,SystemPressureMonitor,summarizeDemoText,options}=require('../src/resource-manager.cjs');
 const normal={sample:()=>({level:'normal'})};
-const manager=(overrides={})=>new ResourceManager(overrides,{pressure:normal});
+const manager=(overrides={})=>new ResourceManager(overrides,{pressure:normal,mode:'observe'});
 const latch=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 test('limits, LRU, reservation, close and explicit owned bytes',()=>{
  const m=new MemoryManager(options({memoryBytes:1024,cacheEntries:2}));
@@ -20,10 +20,10 @@ test('CPU and IO can overlap, same lane cannot; interactive never deferred',asyn
  assert.equal(r.report().scheduler.active,2);a.resolve();b.resolve();assert.deepEqual(await Promise.all([p,q,s]),[1,2,3]);assert.equal(r.report().scheduler.timer_active,false);r.close();
 });
 test('pressure gates optional tasks, deadline rejects, UI still works',async()=>{
- let high=true;const r=new ResourceManager({pollMs:20,maxWaitMs:100},{pressure:{sample:()=>({level:high?'high':'normal'})}});let ran=0;
+ let high=true,offset=0;const r=new ResourceManager({pollMs:20,maxWaitMs:100},{mode:'balanced',clock:()=>performance.now()+offset,pressure:{sample:()=>({level:high?'high':'normal'})}});let ran=0;
  const p=r.schedule('education_cpu',()=>++ran,{waitMs:35});assert.equal(r.measureInteractive(()=>9),9);
  await assert.rejects(p,{code:'resource_deadline'});assert.equal(ran,0);
- const q=r.schedule('education_cpu',()=>++ran);high=false;assert.equal(await q,1);assert.equal(r.report().health.expired,1);r.close();
+ high=false;offset=1000;const q=r.schedule('education_cpu',()=>++ran);assert.equal(await q,1);assert.equal(r.report().health.expired,1);r.close();
 });
 test('bounded queue, cancellation and close preserve active accounting',async()=>{
  const r=manager({queue:1});const gate=latch();let sig;

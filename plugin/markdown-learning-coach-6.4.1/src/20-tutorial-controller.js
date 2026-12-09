@@ -162,7 +162,7 @@ class TutorialController extends Component {
       if (file.path === this.state.exercise?.notePath) this.requestTick(true);
     }));
     this.registerEvent(this.app.workspace.on('editor-change', (_editor, view) => {
-      if (view.file?.path === this.state.exercise?.notePath) this.requestTick(true);
+      if (view.file?.path === this.state.exercise?.notePath) { this.plugin.educationalResources?.noteInteractive(); this.requestTick(true); }
     }));
     this.registerEvent(this.app.workspace.on('file-open', file => {
       if (file instanceof TFile && this.state.stage === 'CONTEXT' && !this.state.createdCandidate &&

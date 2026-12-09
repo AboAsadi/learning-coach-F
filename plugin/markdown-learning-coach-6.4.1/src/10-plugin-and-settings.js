@@ -23,7 +23,11 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.generation = 0;
     this.unloading = false;
     this.transitioning = false;
-    this.educationalResources = new LearningCoachResources.ResourceManager();
+    this.educationalResources = new LearningCoachResources.ResourceManager({concurrency:3,cpu:2},{mode:LearningCoachResources.normalizeResourceMode(this.data.educationResourceMode)});
+    this.data.educationResourceMode = this.educationalResources.adaptive.mode;
+    for(const mode of LearningCoachResources.resourceModes)this.addCommand({id:'education-resource-mode-'+mode,name:'Educational resource mode: '+mode,callback:async()=>{
+      await this.setEducationalResourceMode(mode);new Notice('Educational resources: '+mode);
+    }});
     this.addCommand({id:'education-resource-report',name:'گزارش منابع محلی بخش آموزش',callback:()=>{
       this.educationalResources.samplePressure();
       const modal=new Modal(this.app);modal.titleEl.setText('Learning Coach — Educational resources');
@@ -91,6 +95,12 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
         await this.openHub();
       }
     });
+  }
+
+  async setEducationalResourceMode(mode) {
+    if(this.unloading)return;
+    this.educationalResources.setMode(mode);this.data.educationResourceMode=mode;
+    try{await this.saveQueued(this.data);}catch(error){this.reportError(error);}
   }
 
   // Legacy public entry point: start(false) and start(true) still launch Markdown.
@@ -257,6 +267,8 @@ class CoachSettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName('جای ثابت مربی').setDesc('اگر خاموش باشد، مربی متناسب با فضای آزاد حرکت می‌کند.')
       .addToggle(toggle => toggle.setValue(this.plugin.settings.fixedPosition)
         .onChange(async value => { this.plugin.settings.fixedPosition = value; await this.plugin.saveSettings(); this.plugin.controller?.scheduleReposition(); }));
+    new Setting(containerEl).setName('مدیریت منابع بخش آموزش').setDesc('تنظیم خودکار پیش‌فرض است؛ فقط کارهای اختیاری آموزشی، بدون تغییر در ذخیره‌سازی یا ثبت پژوهشی.')
+      .addDropdown(d=>d.addOptions({adaptive:'Adaptive — خودکار',efficiency:'Efficiency — کم‌مصرف',balanced:'Balanced — متعادل',performance:'Performance — سریع‌تر',observe:'Observe — مشاهده'}).setValue(this.plugin.educationalResources.adaptive.mode).onChange(mode=>this.plugin.setEducationalResourceMode(mode)));
     // Keep recorder settings accessible without a second settings page.
 
 const recorder = this.plugin.researchRecorder;
