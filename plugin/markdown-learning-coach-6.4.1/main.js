@@ -3129,16 +3129,27 @@ class TutorialController extends Component {
       await this.persistState();
       if (this.isDestroyed) return;
       await this.render();
+      let lastPaint = null;
       const editor = new DemoBuffer(buffer => {
         if (this.isDestroyed || !this.demoSourceEl?.isConnected) return;
-        this.demoSourceEl.empty();
-        if (buffer.selection) {
-          const [start, end] = buffer.selection;
-          this.demoSourceEl.appendText(buffer.value.slice(0, start));
-          this.demoSourceEl.createEl('mark', { text: buffer.value.slice(start, end) });
-          this.demoSourceEl.appendText(buffer.value.slice(end));
-        } else this.demoSourceEl.setText(buffer.value);
-        this.demoSourceEl.scrollTop = this.demoSourceEl.scrollHeight;
+        const el = this.demoSourceEl;
+        const selection = buffer.selection;
+        const from = selection ? selection[0] : null;
+        const to = selection ? selection[1] : null;
+        // A cursor-only update often follows insertion. If the displayed value
+        // and highlight are identical, do not recreate text and mark nodes.
+        if (!lastPaint || lastPaint.el !== el || lastPaint.value !== buffer.value ||
+            lastPaint.selected !== !!selection || lastPaint.from !== from || lastPaint.to !== to) {
+          el.empty();
+          if (selection) {
+            el.appendText(buffer.value.slice(0, from));
+            el.createEl('mark', { text: buffer.value.slice(from, to) });
+            el.appendText(buffer.value.slice(to));
+          } else el.setText(buffer.value);
+          lastPaint = { el, value: buffer.value, selected: !!selection, from, to };
+        }
+        // Preserve the original scroll behavior, including cursor-only updates.
+        el.scrollTop = el.scrollHeight;
       });
       const reduced = this.plugin.settings.demoSpeed === 'instant' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const factor = this.plugin.settings.demoSpeed === 'normal' ? 0.45 : 1;
