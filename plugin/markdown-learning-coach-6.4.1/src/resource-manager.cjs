@@ -87,7 +87,7 @@ class IOCoordinator {
 class TaskScheduler {
  constructor(policy,{pressure,memory,monitor,health,io,clock=now}){
   Object.assign(this,{policy,pressure,memory,monitor,health,io,clock});
-  this.queue=[];this.running=new Set();this.cpuActive=0;this.timer=null;this.timerDue=null;this.lag=null;this.closed=false;this.pumping=false;
+  this.queue=[];this.running=new Set();this.cpuActive=0;this.workerActive=0;this.timer=null;this.timerDue=null;this.lag=null;this.closed=false;this.pumping=false;
  }
  enqueue(kind,work,{bytes=0,priority='normal',waitMs=this.policy.maxWaitMs,signal}={}){
   if(this.closed)return Promise.reject(error('resource_closed'));
@@ -124,17 +124,18 @@ class TaskScheduler {
    // FIFO within priority; allow an available lane to progress. A low-priority
    // job may expire rather than starve the renderer or bypass limits.
    while(this.running.size<this.policy.concurrency){
-    const eligible=t=>t.kind==='education_io'?this.io.canStart():this.cpuActive<this.policy.cpu;
+    const eligible=t=>t.kind==='education_io'?this.io.canStart():this.cpuActive<this.policy.cpu&&(t.kind!=='education_worker'||this.workerActive<this.policy.workers);
     const order=[...this.queue.filter(t=>t.priority==='normal'),...this.queue.filter(t=>t.priority==='low')];
     const chosen=order.find(eligible);
     if(!chosen)break;
     this.queue.splice(this.queue.indexOf(chosen),1);
     const isIO=chosen.kind==='education_io',releaseIO=isIO?this.io.acquire():null;
     if(!isIO)this.cpuActive++;
+    if(chosen.kind==='education_worker')this.workerActive++;
     this.running.add(chosen);this.health.peakActive=Math.max(this.health.peakActive,this.running.size);
     const finish=this.monitor.begin(chosen.kind);
     const settle=(failed,value)=>{
-     this.running.delete(chosen);chosen.releaseMem();releaseIO?.();if(!isIO)this.cpuActive--;chosen.remove?.();
+     this.running.delete(chosen);chosen.releaseMem();releaseIO?.();if(!isIO)this.cpuActive--;if(chosen.kind==='education_worker')this.workerActive--;chosen.remove?.();
      finish(failed);this.health.add(failed?'failed':'completed');if(failed)chosen.reject(value);else chosen.resolve(value);this.pump();
     };
     Promise.resolve().then(()=>{if(chosen.controller.signal.aborted)throw error('resource_cancelled');return chosen.work(chosen.controller.signal);}).then(v=>settle(false,v),e=>settle(true,e));
@@ -148,7 +149,7 @@ class TaskScheduler {
   // callbacks or claim they have stopped until they actually settle.
   for(const t of this.running)t.controller.abort();
  }
- report(){return {queued:this.queue.length,active:this.running.size,cpu_active:this.cpuActive,io_active:this.io.active,timer_active:this.timer!==null,closed:this.closed};}
+ report(){return {queued:this.queue.length,active:this.running.size,cpu_active:this.cpuActive,worker_slots_active:this.workerActive,io_active:this.io.active,timer_active:this.timer!==null,closed:this.closed};}
 }
 // Fixed pure educational operation. No arbitrary worker source or filesystem IO.
 function summarizeDemoText(text){let lines=1,words=0,inWord=false;for(const c of text){if(c==='\n')lines++;if(/\s/u.test(c))inWord=false;else if(!inWord){words++;inWord=true;}}return {utf16_units:text.length,lines,words};}

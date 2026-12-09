@@ -77,3 +77,7 @@ test('system CPU requires interval and recognizes high busy ratio',()=>{
 test('invalid signals cannot retain memory',async()=>{
  const r=manager();await assert.rejects(r.schedule('education_cpu',()=>1,{bytes:200,signal:{}}),{code:'invalid_resource_signal'});assert.equal(r.report().memory.reserved_bytes,0);r.close();
 });
+
+test('worker slot independent from configured CPU lane capacity',async()=>{
+ const r=manager({concurrency:2,cpu:2,workers:1});const a=r.summarizeDemoInWorker('first'),b=r.summarizeDemoInWorker('second');assert.equal(r.report().scheduler.worker_slots_active,1);assert.equal(r.report().scheduler.queued,1);assert.deepEqual(await Promise.all([a,b]),[summarizeDemoText('first'),summarizeDemoText('second')]);assert.equal(r.report().scheduler.worker_slots_active,0);r.close();
+});
