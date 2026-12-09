@@ -10,7 +10,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
@@ -31,10 +31,3 @@ jobs:
           node build.mjs
           node --check main.js
           git diff --exit-code -- main.js
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: course-cache-pair-aggregates
-          path: course-cache-pair-results/
-          retention-days: 7
-          if-no-files-found: warn

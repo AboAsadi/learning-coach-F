@@ -25,8 +25,8 @@ prepare(){
 prepare warm
 (cd "$harness"; env -i PATH="$PATH" HOME="$scratch/warmhome" USER=devlab LOGNAME=devlab XDG_CONFIG_HOME="$scratch/warmhome/.config" XDG_CACHE_HOME="$scratch/warmhome/.cache" XDG_DATA_HOME="$scratch/warmhome/.local/share" DEVLAB_ROOT="$scratch/warm" DEVLAB_CACHE_DIR="$scratch/cache" CI=true LANG=C.UTF-8 xvfb-run -a npm run test:e2e) > "$scratch/warm.log" 2>&1 || { echo 'Public asset warmup failed'; exit 1; }
 # Alternate independent fresh homes. Public download occurs only in the no-op warmup.
-sequence=(baseline candidate candidate baseline)
-for i in 0 1 2 3; do
+sequence=(baseline candidate candidate baseline baseline candidate candidate baseline baseline candidate)
+for i in 0 1 2 3 4 5 6 7 8 9; do
  variant="${sequence[$i]}"; name="case-$i"; home="$scratch/home-$i"
  mkdir "$scratch/$name" "$scratch/$name/specs" "$scratch/$name/vault" "$home" "$report/$name"
  printf '# Synthetic fixture\n' > "$scratch/$name/vault/Welcome.md"
