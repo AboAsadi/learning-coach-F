@@ -33,6 +33,10 @@ const parts = [
   "99-export.js",
 ];
 const bytes = Buffer.concat(parts.map(name => {
+  if (name === '10-plugin-and-settings.js') {
+    const source=fs.readFileSync(path.join(dir,'src','resource-manager.cjs'),'utf8');
+    return Buffer.concat([Buffer.from('const LearningCoachResources = (() => { const module = { exports: {} };\n'+source+'\nreturn module.exports; })();\n'),fs.readFileSync(path.join(dir,'src',name))]);
+  }
   if (name === '90-telemetry-05-telemetry-subsystem.js') {
     const wrap=(name,source)=>Buffer.from('const '+name+' = (() => { const module = { exports: {} };\n'+source+'\nreturn module.exports; })();\n');
     const read=f=>fs.readFileSync(path.join(dir,'src',f),'utf8');

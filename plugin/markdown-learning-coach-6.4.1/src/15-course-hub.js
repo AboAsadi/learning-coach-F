@@ -25,6 +25,10 @@ class LearningCourseHubView extends ItemView {
   }
   async onClose() { this.contentEl.removeClass('mlh-library'); }
   render() {
+    const resources=this.plugin.educationalResources;
+    return resources ? resources.measureInteractive(()=>this.renderContent()) : this.renderContent();
+  }
+  renderContent() {
     const el = this.contentEl;
     if (!el) return;
     el.empty();

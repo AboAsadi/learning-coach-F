@@ -1,0 +1,27 @@
+name: Phase 4 actual educational resource renderer
+on:
+  push:
+    branches: [feature/phase4-resource-manager]
+  pull_request:
+    paths:
+      - 'devlab/phase4/**'
+      - 'plugin/markdown-learning-coach-6.4.1/src/resource-manager.cjs'
+permissions:
+  contents: read
+jobs:
+  renderer:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
+      - run: bash -n devlab/phase4/run-resource-renderer.sh
+      - run: bash devlab/phase4/run-resource-renderer.sh
