@@ -1,0 +1,67 @@
+{
+  "synthetic": true,
+  "source_commit": "cfb72ba618e7de365d4ae9bd266e1b07012a8455",
+  "execution_environment": "V8 tool isolate; exact committed resource-manager.cjs evaluated with mocked Node imports, clock, timers, AbortController and battery API; not Node CI, physical hardware or Electron",
+  "checks": [
+    {
+      "name": "five modes and hard caps",
+      "pass": true
+    },
+    {
+      "name": "staged recovery and downshift",
+      "pass": true
+    },
+    {
+      "name": "activity battery and stale IO",
+      "pass": true
+    },
+    {
+      "name": "limited sampling and cache shrink",
+      "pass": true
+    },
+    {
+      "name": "downshift preserves running jobs and Observe hard cap",
+      "pass": true
+    },
+    {
+      "name": "lazy battery and cleanup",
+      "pass": true
+    }
+  ],
+  "simulation": {
+    "virtual_seconds": 31,
+    "points": [
+      {
+        "second": 0,
+        "tier": "efficiency",
+        "defer": false
+      },
+      {
+        "second": 5,
+        "tier": "balanced",
+        "defer": false
+      },
+      {
+        "second": 10,
+        "tier": "performance",
+        "defer": false
+      },
+      {
+        "second": 15,
+        "tier": "efficiency",
+        "defer": true
+      },
+      {
+        "second": 20,
+        "tier": "efficiency",
+        "defer": true
+      },
+      {
+        "second": 25,
+        "tier": "efficiency",
+        "defer": false
+      }
+    ]
+  },
+  "limitations": "No actual Node thread, web worker, full plugin, timing benchmark or OS measurement. Node CI jobs on cfb72ba failed before runner assignment on Linux and Windows; macOS was queued when inspected."
+}
