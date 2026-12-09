@@ -18,3 +18,5 @@ Course Hub واقعی بدون تأخیر، به‌صورت inline اندازه�
 fixture فقط بخش آموزشی را با ResourceManager واقعی بارگذاری می‌کند. پنج پاس متناوب هر حالت (۱۵۰ render بدون manager و ۱۵۰ render با inline monitor) در همان Obsidian 1.15.1؛ DOM و آمار و idle/close بررسی می‌شوند؛ یک Worker ثابت با متن مصنوعی اجرا می‌شود. هیچ ارسال شبکه‌ای در اجرای fixture یا داده واقعی نیست. شواهد کوچک در log و بدون Artifact خام. این آزمون سربار پایش inline است، نه بهبود سرعت کلی برنامه.
 
 Worker runtime فقط هنگام درخواست صریح load می‌شود تا نبود worker_threads در Electron باعث شکست startup آموزشی نشود. دو اجرای renderer اولیه شکست خوردند و گزارش علت کافی نبود؛ runner جدید tail محدود و پاک‌سازی‌شده محیط مصنوعی را تنها هنگام شکست گزارش می‌کند. این شکست‌ها با تغییر ابزار گزارش‌گیری رفع‌شده محسوب نمی‌شوند.
+
+تشخیص اجرای a4e09bd: WebDriverError: call function result missing int 'status' در execute/sync؛ علت داخلی Electron هنوز اثبات نشده است. آزمایش به دو تست مستقل (inline render و worker) و فرمان‌های کوتاه‌تر تقسیم شد؛ worker با شروع مستقل و polling نتیجه آزمایش می‌شود. هیچ assertion حذف نشده و هر دو باید برای موفقیت Workflow پاس شوند.

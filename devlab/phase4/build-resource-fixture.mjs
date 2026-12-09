@@ -15,6 +15,7 @@ module.exports=class DevLabCourseOnly extends Plugin {
   this.educationalResources=new LearningCoachResources.ResourceManager();
   this.registerView(COURSE_HUB_VIEW_TYPE,leaf=>new LearningCourseHubView(leaf,this));
  }
+ resetResourceFixture(){this.educationalResources?.close();this.educationalResources=new LearningCoachResources.ResourceManager();}
  async openHub(){const leaf=this.app.workspace.getLeaf(true);await leaf.setViewState({type:COURSE_HUB_VIEW_TYPE,active:true});await this.app.workspace.revealLeaf(leaf);return leaf.view;}
  startCourse(){throw Error('course launch is outside this fixture');}
  reportError(){throw Error('course fixture error');}
