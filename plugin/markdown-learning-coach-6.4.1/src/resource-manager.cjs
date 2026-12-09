@@ -3,7 +3,6 @@
 // data persistence, or scheduling of correctness-critical operations.
 const {performance}=require('node:perf_hooks');
 const os=require('node:os');
-const {Worker}=require('node:worker_threads');
 const kinds=Object.freeze(['education_cpu','education_io','education_worker']);
 const now=()=>performance.now();
 const finite=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
@@ -161,7 +160,7 @@ class WorkerManager {
   if(typeof text!=='string'||text.length>131072)return Promise.reject(error('invalid_educational_input'));
   if(this.active.size>=this.limit)return Promise.reject(error('resource_worker_limit'));
   return new Promise((resolve,reject)=>{
-   let worker;try{worker=new Worker(workerCode,{eval:true,workerData:text,resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});}catch(e){this.health.add('worker_failures');reject(error('resource_worker_start_failed'));return;}
+   let worker;try{const {Worker}=require('node:worker_threads');worker=new Worker(workerCode,{eval:true,workerData:text,resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});}catch(e){this.health.add('worker_failures');reject(error('resource_worker_start_failed'));return;}
    let settled=false;
    const done=(failure,value)=>{
     if(settled)return;settled=true;signal?.removeEventListener('abort',abort);
