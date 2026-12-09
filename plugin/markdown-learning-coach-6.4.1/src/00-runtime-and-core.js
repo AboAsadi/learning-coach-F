@@ -154,33 +154,33 @@ function validateLesson(id, input) {
   const raw = String(input || '').replace(/\r\n?/g, '\n');
   const parsed = splitFences(stripComments(raw));
   const text = unescapedMarkup(withoutInlineCode(parsed.prose));
-  const h2 = /^ {0,3}##[ \t]+[^\s#].*$/m.test(text);
-  const bullets = (text.match(/^ {0,3}[-*+][ \t]+(?!\[[^\]\n]\])\S.*$/gm) || []).length;
-  const ordered = (text.match(/^ {0,3}[0-9]{1,9}[.)][ \t]+\S.*$/gm) || []).length;
-  const tasks = (text.match(/^ {0,3}[-*+][ \t]+\[[ xX]\][ \t]+\S.*$/gm) || []).length;
+  const h2 = () => /^ {0,3}##[ \t]+[^\s#].*$/m.test(text);
+  const bullets = () => (text.match(/^ {0,3}[-*+][ \t]+(?!\[[^\]\n]\])\S.*$/gm) || []).length;
+  const ordered = () => (text.match(/^ {0,3}[0-9]{1,9}[.)][ \t]+\S.*$/gm) || []).length;
+  const tasks = () => (text.match(/^ {0,3}[-*+][ \t]+\[[ xX]\][ \t]+\S.*$/gm) || []).length;
   const ok = (complete, next) => ({ complete, next: complete ? 'ساختار تمرین درست است؛ ادامه را بزن.' : next });
   switch (id) {
     case 'intro': return ok(text.trim().length >= 12, 'یک جمله درباره هدف یادگیری‌ات بنویس.');
     case 'note': return ok(text.replace(/[#>*_`\-]/g, '').trim().length >= 8, 'یک موضوع واقعی برای یادگیری بنویس.');
-    case 'headings': return ok(h2, 'یک خط با ##، فاصله و عنوان بساز.');
+    case 'headings': return ok(h2(), 'یک خط با ##، فاصله و عنوان بساز.');
     case 'emphasis': {
       const bold = /(^|[^*])\*\*[^*\s](?:[^*\n]*[^*\s])?\*\*(?!\*)|(^|[^\p{L}\p{N}_])__[^_\s](?:[^_\n]*[^_\s])?__(?![\p{L}\p{N}_])/mu;
       const rest = text.replace(/\*\*[^*\n]+\*\*|__[^_\n]+__/g, ' ');
       const italic = /(^|[^*])\*[^*\s](?:[^*\n]*[^*\s])?\*(?!\*)|(^|[^\p{L}\p{N}_])_[^_\s](?:[^_\n]*[^_\s])?_(?![\p{L}\p{N}_])/mu;
       return ok(bold.test(text) && italic.test(rest), 'یک عبارت Bold و یک عبارت جداگانه Italic بساز.');
     }
-    case 'bullets': return ok(bullets >= 3, `سه Bullet با متن لازم است؛ اکنون ${bullets} مورد داری.`);
-    case 'ordered': return ok(ordered >= 3, 'سه مرحله با ارقام انگلیسی، نقطه یا پرانتز و فاصله بساز.');
+    case 'bullets': { const count = bullets(); return ok(count >= 3, `سه Bullet با متن لازم است؛ اکنون ${count} مورد داری.`); }
+    case 'ordered': return ok(ordered() >= 3, 'سه مرحله با ارقام انگلیسی، نقطه یا پرانتز و فاصله بساز.');
     case 'self-explain': return ok(/^ {0,3}>[ \t]+(?!\[!).{12,}$/m.test(text), 'یک جمله از خودت پس از > و فاصله بنویس.');
     case 'question-callout': return ok(hasQuestion(text), 'داخل همان Question Callout، سؤال دارای متن و ؟ بنویس.');
-    case 'spacing': return ok(tasks >= 3, `سه Task با متن لازم است؛ اکنون ${tasks} مورد داری.`);
+    case 'spacing': { const count = tasks(); return ok(count >= 3, `سه Task با متن لازم است؛ اکنون ${count} مورد داری.`); }
     case 'table': return ok(hasTable(parsed.prose), 'سربرگ، جداکننده و یک ردیف داده با تعداد ستون یکسان بساز.');
     case 'links': return ok(hasInternalLink(text), 'یک لینک [[نام مفهوم]] با مقصد غیرخالی بساز.');
     case 'source-link': return ok(hasExternalLink(text), 'یک عنوان غیرخالی و آدرس معتبر با https بساز.');
     case 'footnote': return ok(hasFootnote(text), 'هم ارجاع داخل متن و هم تعریف غیرخالی با همان شناسه لازم است.');
     case 'code': return ok(/(^|[^`])(`+)(?!`)[^\n]+?\2(?!`)/m.test(unescapedMarkup(parsed.prose)) && parsed.blocks.some(block => block.trim()), 'یک Inline Code و یک بلوک بسته با محتوای غیرخالی بساز.');
     case 'final': {
-      const checks = [[h2, 'H2 با عنوان'], [hasQuestion(text), 'Question Callout با سؤال'], [tasks >= 1, 'Task با متن'], [hasInternalLink(text), 'Internal Link با مقصد']];
+      const checks = [[h2(), 'H2 با عنوان'], [hasQuestion(text), 'Question Callout با سؤال'], [tasks() >= 1, 'Task با متن'], [hasInternalLink(text), 'Internal Link با مقصد']];
       const missing = checks.filter(([passed]) => !passed).map(([, label]) => label);
       return ok(!missing.length, `هنوز لازم است: ${missing.join('، ')}.`);
     }
@@ -190,12 +190,39 @@ function validateLesson(id, input) {
 
 // A small in-memory editor drives the typewriter. It never writes to the vault.
 class DemoBuffer {
-  constructor(onChange = () => {}) { this.value = ''; this.cursor = { line: 0, ch: 0 }; this.selection = null; this.onChange = onChange; }
+  constructor(onChange = () => {}) { this.value = ''; this.cursor = { line: 0, ch: 0 }; this.selection = null; this.onChange = onChange; this._endValue = ''; this._endPosition = { line: 0, ch: 0 }; }
   getValue() { return this.value; }
   getCursor() { return { ...this.cursor }; }
   posToOffset(pos) { const lines = this.value.split('\n'); return lines.slice(0, pos.line).reduce((sum, line) => sum + line.length + 1, 0) + pos.ch; }
   offsetToPos(offset) { const lines = this.value.slice(0, offset).split('\n'); return { line: lines.length - 1, ch: lines.at(-1).length }; }
-  replaceRange(text, pos) { const at = this.posToOffset(pos); this.value = this.value.slice(0, at) + text + this.value.slice(at); this.cursor = this.offsetToPos(at + text.length); this.selection = null; this.onChange(this); }
+  replaceRange(text, pos) {
+    // The typewriter normally appends at the known document end. Avoid splitting
+    // the entire accumulated demo twice for every character. All other edits
+    // retain the original coordinate conversion, including unusual positions.
+    const end = this._endPosition;
+    if (typeof text === 'string' && this.value === this._endValue && end &&
+        pos.line === end.line && pos.ch === end.ch) {
+      this.value += text;
+      const lines = text.split('\n');
+      this.cursor = lines.length === 1
+        ? { line: end.line, ch: end.ch + text.length }
+        : { line: end.line + lines.length - 1, ch: lines.at(-1).length };
+      this._endValue = this.value;
+      this._endPosition = { ...this.cursor };
+    } else {
+      const at = this.posToOffset(pos);
+      this.value = this.value.slice(0, at) + text + this.value.slice(at);
+      this.cursor = this.offsetToPos(at + text.length);
+      this._endValue = null;
+      this._endPosition = null;
+      if (typeof text === 'string' && at + text.length === this.value.length) {
+        this._endValue = this.value;
+        this._endPosition = { ...this.cursor };
+      }
+    }
+    this.selection = null;
+    this.onChange(this);
+  }
   setCursor(pos) { this.cursor = { ...pos }; this.selection = null; this.onChange(this); }
   setSelection(start, end) { this.cursor = { ...end }; this.selection = [this.posToOffset(start), this.posToOffset(end)]; this.onChange(this); }
   getRange(start, end) { return this.value.slice(this.posToOffset(start), this.posToOffset(end)); }

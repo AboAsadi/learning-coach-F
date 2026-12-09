@@ -1,0 +1,35 @@
+name: Phase 3 combined educational regression
+on:
+  push:
+    branches: [feature/phase3-education-integration]
+  pull_request:
+    paths:
+      - 'devlab/phase3/validation-scaling.mjs'
+      - '.github/workflows/phase3-education-integration.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node devlab/phase3/demo-buffer-benchmark.mjs
+      - run: node devlab/phase3/validation-benchmark.mjs
+      - run: node devlab/phase3/validation-scaling.mjs
+      - name: Check generated bundle matches source
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: |
+          node build.mjs
+          node --check main.js
+          git diff --exit-code -- main.js
