@@ -1,11 +1,13 @@
 // Explicit allowlist of educational-only sources. Never builds or imports the complete plugin.
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-const [dest]=process.argv.slice(2);if(!dest)throw Error('new fixture directory required');
+const [dest,variant='candidate',...rest]=process.argv.slice(2);if(!dest||rest.length||!['baseline','candidate'].includes(variant))throw Error('new fixture directory and valid variant required');
+const baseline='18aa18eb747ca91883040749a048c3109c1f2456';
 const src=path.resolve(import.meta.dirname,'../../plugin/markdown-learning-coach-6.4.1/src');
 const names=['bundle-header.js','00-runtime-and-core.js','40-lessons.js','41-git-course.js','42-git-terminal-course.js','05-course-registry.js','15-course-hub.js'];
-const chunks=await Promise.all(names.map(n=>readFile(path.join(src,n),'utf8')));
+const chunks=await Promise.all(names.map(n=>variant==='baseline'&&n==='15-course-hub.js'?execFileSync('git',['show',baseline+':plugin/markdown-learning-coach-6.4.1/src/'+n],{encoding:'utf8'}):readFile(path.join(src,n),'utf8')));
 const wrapper=`
 module.exports=class DevLabCourseOnly extends Plugin {
  onload(){
@@ -22,4 +24,4 @@ await mkdir(dest);
 await writeFile(path.join(dest,'main.js'),chunks.join('\n')+'\n'+wrapper,{flag:'wx'});
 await writeFile(path.join(dest,'manifest.json'),JSON.stringify({id:'devlab-course-only',name:'Synthetic course hub lab',version:'0.0.1',minAppVersion:'1.7.2',description:'Isolated educational UI fixture',author:'DevLab',isDesktopOnly:true}));
 const css=await readFile(path.join(src,'../styles.css'));await writeFile(path.join(dest,'styles.css'),css,{flag:'wx'});
-console.log(JSON.stringify({synthetic:true,source_sha256:{...Object.fromEntries(names.map((n,i)=>[n,createHash('sha256').update(chunks[i]).digest('hex')])), 'styles.css':createHash('sha256').update(css).digest('hex')}}));
+console.log(JSON.stringify({synthetic:true,variant,baseline,source_sha256:{...Object.fromEntries(names.map((n,i)=>[n,createHash('sha256').update(chunks[i]).digest('hex')])), 'styles.css':createHash('sha256').update(css).digest('hex')}}));
