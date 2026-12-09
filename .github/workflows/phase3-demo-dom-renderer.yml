@@ -1,0 +1,31 @@
+name: Phase 3 real educational demo DOM
+on:
+  push:
+    branches: [feature/phase3-demo-dom-dedup]
+    paths:
+      - 'devlab/phase3/**'
+      - '.github/workflows/phase3-demo-dom-renderer.yml'
+  pull_request:
+    paths:
+      - 'devlab/phase3/demo-dom-specs/**'
+      - 'devlab/phase3/build-demo-dom-fixture.mjs'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
+      - run: bash -n devlab/phase3/run-demo-dom-profile.sh
+      - run: bash devlab/phase3/run-demo-dom-profile.sh
