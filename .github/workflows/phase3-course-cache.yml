@@ -1,0 +1,33 @@
+name: Phase 3 isolated course hub before-after
+on:
+  push:
+    branches: [feature/phase3-course-hub-cache]
+  pull_request:
+    paths:
+      - 'devlab/phase3/compare-course-cache.mjs'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
+      - run: bash -n devlab/phase2/run-course-cache-pair.sh
+      - run: bash devlab/phase2/run-course-cache-pair.sh
+      - name: Verify generated bundle
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: |
+          node build.mjs
+          node --check main.js
+          git diff --exit-code -- main.js
