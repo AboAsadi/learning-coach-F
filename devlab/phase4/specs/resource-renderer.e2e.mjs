@@ -62,10 +62,10 @@ describe('resource manager in actual educational-only Obsidian renderer',()=>{
   const result=await browser.execute(()=>{
    const p=window.app.plugins.plugins['devlab-course-only'],probe=p.__workerProbe;
    p.educationalResources.close();const state=p.educationalResources.report();delete p.__workerProbe;
-   return {probe,worker_active:state.workers.active,reserved_bytes:state.memory.reserved_bytes,closed:state.scheduler.closed};
+   return {probe,backend:state.workers.backend,worker_active:state.workers.active,reserved_bytes:state.memory.reserved_bytes,closed:state.scheduler.closed};
   });
   console.log('DEVLAB_RESOURCE_WORKER '+JSON.stringify({synthetic:true,...result}));
-  expect(result.probe.status).toBe('completed');expect(result.probe.value.lines).toBe(2);expect(result.probe.value.words).toBe(4);
+  expect(result.backend).toBe('web_worker');expect(result.probe.status).toBe('completed');expect(result.probe.value.lines).toBe(2);expect(result.probe.value.words).toBe(4);
   expect(result.worker_active).toBe(0);expect(result.reserved_bytes).toBe(0);expect(result.closed).toBe(true);
  });
 });

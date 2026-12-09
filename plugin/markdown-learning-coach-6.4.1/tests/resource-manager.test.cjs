@@ -81,3 +81,13 @@ test('invalid signals cannot retain memory',async()=>{
 test('worker slot independent from configured CPU lane capacity',async()=>{
  const r=manager({concurrency:2,cpu:2,workers:1});const a=r.summarizeDemoInWorker('first'),b=r.summarizeDemoInWorker('second');assert.equal(r.report().scheduler.worker_slots_active,1);assert.equal(r.report().scheduler.queued,1);assert.deepEqual(await Promise.all([a,b]),[summarizeDemoText('first'),summarizeDemoText('second')]);assert.equal(r.report().scheduler.worker_slots_active,0);r.close();
 });
+
+test('web worker adapter uses fixed source, validates output, revokes URL and cancels',async()=>{
+ const {WorkerManager}=require('../src/resource-manager.cjs');let revoked=0,terminated=0,source='';const calls=[];
+ class W{constructor(url){assert.equal(url,'blob:synthetic');this.events={};}addEventListener(k,fn){this.events[k]=fn;}postMessage(text){calls.push(text);if(text!=='pending')queueMicrotask(()=>this.events.message({data:summarizeDemoText(text)}));}terminate(){terminated++;}}
+ const environment={Worker:W,Blob:class{constructor(parts){source=parts.join('');}},URL:{createObjectURL:()=> 'blob:synthetic',revokeObjectURL:url=>{assert.equal(url,'blob:synthetic');revoked++;}}};
+ const health={add:()=>{}};const w=new WorkerManager(options(),health,{environment});
+ assert.deepEqual(await w.runDemoSummary('سلام synthetic'),summarizeDemoText('سلام synthetic'));assert.ok(!source.includes('سلام synthetic'));assert.equal(w.report().backend,'web_worker');assert.equal(w.report().active,0);
+ const a=w.runDemoSummary('pending');w.close();await assert.rejects(a,{code:'resource_cancelled'});assert.equal(revoked,2);assert.equal(terminated,2);assert.equal(w.report().active,0);assert.deepEqual(calls,['سلام synthetic','pending']);
+ const unsupported=new WorkerManager(options(),health,{environment:{}});await assert.rejects(unsupported.runDemoSummary('synthetic'),{code:'resource_web_worker_unavailable'});assert.equal(unsupported.report().active,0);
+});

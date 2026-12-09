@@ -1381,30 +1381,59 @@ class TaskScheduler {
 // Fixed pure educational operation. No arbitrary worker source or filesystem IO.
 function summarizeDemoText(text){let lines=1,words=0,inWord=false;for(const c of text){if(c==='\n')lines++;if(/\s/u.test(c))inWord=false;else if(!inWord){words++;inWord=true;}}return {utf16_units:text.length,lines,words};}
 const workerCode="'use strict';const {parentPort,workerData}=require('node:worker_threads');const summarize="+summarizeDemoText.toString()+";parentPort.postMessage(summarize(workerData));";
+// Chromium renderer uses its native Web Worker API, not Electron's optional
+// Node worker_threads bridge. Both execute exactly the same fixed pure function.
+const browserWorkerCode="'use strict';const summarize="+summarizeDemoText.toString()+";self.onmessage=e=>self.postMessage(summarize(e.data));";
+function openEducationalWorker(text,environment){
+ if(environment){
+  if(typeof environment.Worker!=='function'||typeof environment.Blob!=='function'||typeof environment.URL?.createObjectURL!=='function'||typeof environment.URL?.revokeObjectURL!=='function')throw error('resource_web_worker_unavailable');
+  const url=environment.URL.createObjectURL(new environment.Blob([browserWorkerCode],{type:'text/javascript'}));
+  let worker;
+  try{worker=new environment.Worker(url);}catch{environment.URL.revokeObjectURL(url);throw error('resource_web_worker_start_failed');}
+  let stopped=false;
+  return {backend:'web_worker',worker,listen(message,failed){
+   worker.addEventListener('message',e=>message(e.data),{once:true});
+   worker.addEventListener('error',e=>{e.preventDefault?.();failed('resource_web_worker_failed');},{once:true});
+   worker.addEventListener('messageerror',()=>failed('resource_worker_message_failed'),{once:true});
+   worker.postMessage(text);
+  },async stop(){if(stopped)return;stopped=true;try{worker.terminate();}finally{environment.URL.revokeObjectURL(url);}}};
+ }
+ let worker;
+ try{const {Worker}=require('node:worker_threads');worker=new Worker(workerCode,{eval:true,workerData:text,resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});}
+ catch{throw error('resource_node_worker_start_failed');}
+ return {backend:'node_thread',worker,listen(message,failed){
+  worker.once('message',message);worker.once('error',()=>failed('resource_worker_failed'));worker.once('exit',()=>failed('resource_worker_no_result'));
+ },async stop(){await worker.terminate();}};
+}
+function validSummary(v,text){return v&&v.utf16_units===text.length&&integer(v.lines,1,text.length+1)&&integer(v.words,0,text.length);}
 class WorkerManager {
- constructor(policy,health){this.limit=policy.workers;this.health=health;this.active=new Map();this.closed=false;}
+ constructor(policy,health,{environment=typeof window!=='undefined'&&window.document?window:null}={}){
+  this.limit=policy.workers;this.health=health;this.active=new Map();this.closed=false;this.environment=environment;this.backend=environment?'web_worker':'node_thread';
+ }
  runDemoSummary(text,signal){
   if(this.closed||signal?.aborted)return Promise.reject(error('resource_cancelled'));
   if(typeof text!=='string'||text.length>131072)return Promise.reject(error('invalid_educational_input'));
   if(this.active.size>=this.limit)return Promise.reject(error('resource_worker_limit'));
   return new Promise((resolve,reject)=>{
-   let worker;try{const {Worker}=require('node:worker_threads');worker=new Worker(workerCode,{eval:true,workerData:text,resourceLimits:{maxOldGenerationSizeMb:32,maxYoungGenerationSizeMb:8}});}catch(e){this.health.add('worker_failures');reject(error('resource_worker_start_failed'));return;}
-   let settled=false;
+   let handle;try{handle=openEducationalWorker(text,this.environment);}catch(e){this.health.add('worker_failures');reject(error(e?.code||'resource_worker_start_failed'));return;}
+   let settled=false,timer=null;
    const done=(failure,value)=>{
-    if(settled)return;settled=true;signal?.removeEventListener('abort',abort);
-    // Keep slot occupied until the actual worker has exited.
-    worker.terminate().then(()=>{this.active.delete(worker);if(failure)reject(value);else resolve(value);},()=>{this.active.delete(worker);this.health.add('worker_failures');reject(error('resource_worker_termination_failed'));});
+    if(settled)return;settled=true;if(timer!==null)clearTimeout(timer);signal?.removeEventListener('abort',abort);
+    // Node waits for exit; Web Worker terminate is synchronous and has no exit ack.
+    Promise.resolve().then(()=>handle.stop()).then(()=>{this.active.delete(handle.worker);if(failure)reject(value);else resolve(value);},()=>{this.active.delete(handle.worker);this.health.add('worker_failures');reject(error('resource_worker_termination_failed'));});
    };
    const abort=()=>done(true,error('resource_cancelled'));
-   this.active.set(worker,abort);
-   worker.once('message',v=>done(false,v));
-   worker.once('error',()=>{this.health.add('worker_failures');done(true,error('resource_worker_failed'));});
-   worker.once('exit',()=>{if(!settled){this.health.add('worker_failures');done(true,error('resource_worker_no_result'));}});
-   signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
+   const fail=code=>{if(settled)return;this.health.add('worker_failures');done(true,error(code));};
+   this.active.set(handle.worker,abort);
+   timer=setTimeout(()=>fail('resource_worker_execution_timeout'),10000);
+   try{
+    signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}
+    handle.listen(v=>{if(!validSummary(v,text)){fail('resource_worker_invalid_result');return;}done(false,{utf16_units:v.utf16_units,lines:v.lines,words:v.words});},fail);
+   }catch{fail('resource_worker_message_failed');}
   });
  }
  close(){this.closed=true;for(const abort of this.active.values())abort();}
- report(){return {limit:this.limit,active:this.active.size,closed:this.closed};}
+ report(){return {limit:this.limit,active:this.active.size,closed:this.closed,backend:this.backend};}
 }
 class ResourceManager {
  constructor(overrides={},deps={}){
