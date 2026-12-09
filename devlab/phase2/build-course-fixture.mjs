@@ -1,0 +1,25 @@
+// Explicit allowlist of educational-only sources. Never builds or imports the complete plugin.
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+const [dest]=process.argv.slice(2);if(!dest)throw Error('new fixture directory required');
+const src=path.resolve(import.meta.dirname,'../../plugin/markdown-learning-coach-6.4.1/src');
+const names=['bundle-header.js','00-runtime-and-core.js','40-lessons.js','41-git-course.js','42-git-terminal-course.js','05-course-registry.js','15-course-hub.js'];
+const chunks=await Promise.all(names.map(n=>readFile(path.join(src,n),'utf8')));
+const wrapper=`
+module.exports=class DevLabCourseOnly extends Plugin {
+ onload(){
+  this.data={courses:{}};this.activeCourseId=null;this.controller=null;
+  this.registerView(COURSE_HUB_VIEW_TYPE,leaf=>new LearningCourseHubView(leaf,this));
+ }
+ async openHub(){const leaf=this.app.workspace.getLeaf(true);await leaf.setViewState({type:COURSE_HUB_VIEW_TYPE,active:true});await this.app.workspace.revealLeaf(leaf);return leaf.view;}
+ startCourse(){throw Error('course launch is outside this fixture');}
+ reportError(){throw Error('course fixture error');}
+ onunload(){this.app.workspace.detachLeavesOfType(COURSE_HUB_VIEW_TYPE);}
+};
+`;
+await mkdir(dest);
+await writeFile(path.join(dest,'main.js'),chunks.join('\n')+'\n'+wrapper,{flag:'wx'});
+await writeFile(path.join(dest,'manifest.json'),JSON.stringify({id:'devlab-course-only',name:'Synthetic course hub lab',version:'0.0.1',minAppVersion:'1.7.2',description:'Isolated educational UI fixture',author:'DevLab',isDesktopOnly:true}));
+const css=await readFile(path.join(src,'../styles.css'));await writeFile(path.join(dest,'styles.css'),css,{flag:'wx'});
+console.log(JSON.stringify({synthetic:true,source_sha256:{...Object.fromEntries(names.map((n,i)=>[n,createHash('sha256').update(chunks[i]).digest('hex')])), 'styles.css':createHash('sha256').update(css).digest('hex')}}));

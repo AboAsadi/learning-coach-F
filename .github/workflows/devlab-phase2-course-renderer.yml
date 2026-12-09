@@ -1,0 +1,34 @@
+name: Learning Coach educational renderer profiling
+on:
+  push:
+    branches: [feature/devlab-phase2-module-profiling]
+  pull_request:
+    paths:
+      - 'devlab/phase2/**'
+      - '.github/workflows/devlab-phase2-course-renderer.yml'
+permissions:
+  contents: read
+jobs:
+  course:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
+      - run: bash -n devlab/phase2/run-course-profile.sh
+      - run: bash devlab/phase2/run-course-profile.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: educational-renderer-aggregates
+          path: course-profile-results/
+          retention-days: 7
+          if-no-files-found: warn

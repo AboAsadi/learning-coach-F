@@ -1,0 +1,32 @@
+name: Phase 2 explicit local disk backup calibration
+on:
+  push:
+    branches: [feature/devlab-phase2-module-profiling]
+    paths:
+      - 'devlab/phase2/local-disk-profile.mjs'
+      - '.github/workflows/devlab-phase2-local-disk.yml'
+  pull_request:
+    paths:
+      - 'devlab/phase2/local-disk-profile.mjs'
+      - '.github/workflows/devlab-phase2-local-disk.yml'
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Run explicit local synthetic fixture without network
+        shell: bash
+        run: |
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          mkdir "$scratch/home"
+          sudo unshare --net -- env -i PATH="$PATH" HOME="$scratch/home" USER="$(id -un)" LOGNAME="$(id -un)" LANG=C.UTF-8 CI=true setpriv --reuid="$(id -u)" --regid="$(id -g)" --clear-groups node devlab/phase2/local-disk-profile.mjs | tee "$scratch/result.log"
+          grep '^DEVLAB_LOCAL_DISK ' "$scratch/result.log" >> "$GITHUB_STEP_SUMMARY"

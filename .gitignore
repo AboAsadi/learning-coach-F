@@ -9,3 +9,10 @@ node_modules/
 **/participant-*-archive.zip
 **/file-recovery-export*
 **/snapshot-runtime.json
+
+/module-profile-results/
+*.heapsnapshot
+*.cpuprofile
+*.heapprofile
+
+/course-profile-results/
