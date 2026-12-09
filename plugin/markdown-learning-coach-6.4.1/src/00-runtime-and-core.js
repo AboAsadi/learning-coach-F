@@ -154,33 +154,33 @@ function validateLesson(id, input) {
   const raw = String(input || '').replace(/\r\n?/g, '\n');
   const parsed = splitFences(stripComments(raw));
   const text = unescapedMarkup(withoutInlineCode(parsed.prose));
-  const h2 = /^ {0,3}##[ \t]+[^\s#].*$/m.test(text);
-  const bullets = (text.match(/^ {0,3}[-*+][ \t]+(?!\[[^\]\n]\])\S.*$/gm) || []).length;
-  const ordered = (text.match(/^ {0,3}[0-9]{1,9}[.)][ \t]+\S.*$/gm) || []).length;
-  const tasks = (text.match(/^ {0,3}[-*+][ \t]+\[[ xX]\][ \t]+\S.*$/gm) || []).length;
+  const h2 = () => /^ {0,3}##[ \t]+[^\s#].*$/m.test(text);
+  const bullets = () => (text.match(/^ {0,3}[-*+][ \t]+(?!\[[^\]\n]\])\S.*$/gm) || []).length;
+  const ordered = () => (text.match(/^ {0,3}[0-9]{1,9}[.)][ \t]+\S.*$/gm) || []).length;
+  const tasks = () => (text.match(/^ {0,3}[-*+][ \t]+\[[ xX]\][ \t]+\S.*$/gm) || []).length;
   const ok = (complete, next) => ({ complete, next: complete ? 'ساختار تمرین درست است؛ ادامه را بزن.' : next });
   switch (id) {
     case 'intro': return ok(text.trim().length >= 12, 'یک جمله درباره هدف یادگیری‌ات بنویس.');
     case 'note': return ok(text.replace(/[#>*_`\-]/g, '').trim().length >= 8, 'یک موضوع واقعی برای یادگیری بنویس.');
-    case 'headings': return ok(h2, 'یک خط با ##، فاصله و عنوان بساز.');
+    case 'headings': return ok(h2(), 'یک خط با ##، فاصله و عنوان بساز.');
     case 'emphasis': {
       const bold = /(^|[^*])\*\*[^*\s](?:[^*\n]*[^*\s])?\*\*(?!\*)|(^|[^\p{L}\p{N}_])__[^_\s](?:[^_\n]*[^_\s])?__(?![\p{L}\p{N}_])/mu;
       const rest = text.replace(/\*\*[^*\n]+\*\*|__[^_\n]+__/g, ' ');
       const italic = /(^|[^*])\*[^*\s](?:[^*\n]*[^*\s])?\*(?!\*)|(^|[^\p{L}\p{N}_])_[^_\s](?:[^_\n]*[^_\s])?_(?![\p{L}\p{N}_])/mu;
       return ok(bold.test(text) && italic.test(rest), 'یک عبارت Bold و یک عبارت جداگانه Italic بساز.');
     }
-    case 'bullets': return ok(bullets >= 3, `سه Bullet با متن لازم است؛ اکنون ${bullets} مورد داری.`);
-    case 'ordered': return ok(ordered >= 3, 'سه مرحله با ارقام انگلیسی، نقطه یا پرانتز و فاصله بساز.');
+    case 'bullets': { const count = bullets(); return ok(count >= 3, `سه Bullet با متن لازم است؛ اکنون ${count} مورد داری.`); }
+    case 'ordered': return ok(ordered() >= 3, 'سه مرحله با ارقام انگلیسی، نقطه یا پرانتز و فاصله بساز.');
     case 'self-explain': return ok(/^ {0,3}>[ \t]+(?!\[!).{12,}$/m.test(text), 'یک جمله از خودت پس از > و فاصله بنویس.');
     case 'question-callout': return ok(hasQuestion(text), 'داخل همان Question Callout، سؤال دارای متن و ؟ بنویس.');
-    case 'spacing': return ok(tasks >= 3, `سه Task با متن لازم است؛ اکنون ${tasks} مورد داری.`);
+    case 'spacing': { const count = tasks(); return ok(count >= 3, `سه Task با متن لازم است؛ اکنون ${count} مورد داری.`); }
     case 'table': return ok(hasTable(parsed.prose), 'سربرگ، جداکننده و یک ردیف داده با تعداد ستون یکسان بساز.');
     case 'links': return ok(hasInternalLink(text), 'یک لینک [[نام مفهوم]] با مقصد غیرخالی بساز.');
     case 'source-link': return ok(hasExternalLink(text), 'یک عنوان غیرخالی و آدرس معتبر با https بساز.');
     case 'footnote': return ok(hasFootnote(text), 'هم ارجاع داخل متن و هم تعریف غیرخالی با همان شناسه لازم است.');
     case 'code': return ok(/(^|[^`])(`+)(?!`)[^\n]+?\2(?!`)/m.test(unescapedMarkup(parsed.prose)) && parsed.blocks.some(block => block.trim()), 'یک Inline Code و یک بلوک بسته با محتوای غیرخالی بساز.');
     case 'final': {
-      const checks = [[h2, 'H2 با عنوان'], [hasQuestion(text), 'Question Callout با سؤال'], [tasks >= 1, 'Task با متن'], [hasInternalLink(text), 'Internal Link با مقصد']];
+      const checks = [[h2(), 'H2 با عنوان'], [hasQuestion(text), 'Question Callout با سؤال'], [tasks() >= 1, 'Task با متن'], [hasInternalLink(text), 'Internal Link با مقصد']];
       const missing = checks.filter(([passed]) => !passed).map(([, label]) => label);
       return ok(!missing.length, `هنوز لازم است: ${missing.join('، ')}.`);
     }
