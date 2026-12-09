@@ -1,0 +1,40 @@
+name: Phases 3–5 integrated educational regression
+on:
+  push:
+    branches: [feature/phase5-integrated-education]
+  pull_request:
+    paths:
+      - 'devlab/phase3/**'
+      - 'devlab/phase5/**'
+      - 'plugin/markdown-learning-coach-6.4.1/src/00-runtime-and-core.js'
+      - 'plugin/markdown-learning-coach-6.4.1/src/20-tutorial-controller.js'
+permissions:
+  contents: read
+jobs:
+  combined:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node devlab/phase3/demo-buffer-benchmark.mjs
+      - run: node devlab/phase3/validation-benchmark.mjs
+      - run: node devlab/phase3/validation-scaling.mjs
+      - run: node devlab/phase3/demo-dom-benchmark.mjs
+      - run: node devlab/phase5/simulate-adaptive.mjs
+      - name: Resource regression and reproducible build
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: |
+          node --test tests/resource-manager.test.cjs tests/adaptive-resource.test.cjs
+          node build.mjs
+          node --check main.js
+          git diff --exit-code -- main.js
