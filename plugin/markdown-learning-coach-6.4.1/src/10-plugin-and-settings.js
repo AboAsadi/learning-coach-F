@@ -103,16 +103,6 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     try{await this.saveQueued(this.data);}catch(error){this.reportError(error);}
   }
 
-  async setResearchEnabled(enabled) {
-    if(this.unloading)return;
-    const next=Boolean(enabled);
-    if(next===this.settings.researchEnabled)return;
-    this.settings.researchEnabled=next;
-    await this.saveSettings();
-    if(next)await this.researchRecorder?.enableResearch();
-    else await this.researchRecorder?.disableResearch();
-  }
-
   // Legacy public entry point: start(false) and start(true) still launch Markdown.
   async start(reset = false) { return this.startCourse('markdown', reset); }
 
@@ -277,9 +267,7 @@ class CoachSettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName('جای ثابت مربی').setDesc('اگر خاموش باشد، مربی متناسب با فضای آزاد حرکت می‌کند.')
       .addToggle(toggle => toggle.setValue(this.plugin.settings.fixedPosition)
         .onChange(async value => { this.plugin.settings.fixedPosition = value; await this.plugin.saveSettings(); this.plugin.controller?.scheduleReposition(); }));
-    new Setting(containerEl).setName('ثبت پژوهشی').setDesc('با خاموش‌کردن، ثبت جدید، Retry و ارسال خودکار متوقف و درخواست‌های فعال لغو می‌شوند؛ داده‌های قبلی حذف یا پس‌گرفته نمی‌شوند. با روشن‌کردن دوباره، جلسه تازه آغاز و ارسال داده‌های قبلی دوباره مجاز می‌شود.')
-      .addToggle(toggle=>toggle.setValue(this.plugin.settings.researchEnabled).onChange(async value=>{await this.plugin.setResearchEnabled(value);}));
-    new Setting(containerEl).setName('مدیریت منابع بخش آموزش').setDesc('تنظیم خودکار پیش‌فرض است؛ فقط کارهای اختیاری آموزشی، بدون تغییر در ذخیره‌سازی یا ثبت پژوهشی.')
+    new Setting(containerEl).setName('مدیریت منابع بخش آموزش').setDesc('تنظیم خودکار پیش‌فرض است؛ فقط کارهای اختیاری آموزشی، بدون تغییر در ذخیره‌سازی یا ثبت رویدادها.')
       .addDropdown(d=>d.addOptions({adaptive:'Adaptive — خودکار',efficiency:'Efficiency — کم‌مصرف',balanced:'Balanced — متعادل',performance:'Performance — سریع‌تر',observe:'Observe — مشاهده'}).setValue(this.plugin.educationalResources.adaptive.mode).onChange(mode=>this.plugin.setEducationalResourceMode(mode)));
     // Keep recorder settings accessible without a second settings page.
 
@@ -347,7 +335,7 @@ if (recorder) {
 
     new Setting(containerEl)
       .setName('بررسی و نصب به‌روزرسانی')
-      .setDesc('نسخه‌ها با امضای Ed25519 و SHA-256 بررسی می‌شوند. ثبت پژوهشی پیش از نصب به‌صورت امن متوقف و پس از آن بازیابی می‌شود.')
+      .setDesc('نسخه‌ها با امضای Ed25519 و SHA-256 بررسی می‌شوند. ثبت رویدادها پیش از نصب به‌صورت امن متوقف و پس از آن بازیابی می‌شود.')
       .addButton(button => {
         button.setButtonText('بررسی و به‌روزرسانی');
         button.setDisabled(!updater);
