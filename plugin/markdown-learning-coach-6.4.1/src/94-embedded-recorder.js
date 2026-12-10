@@ -132,7 +132,7 @@ class EmbeddedSchoolResearchRecorder {
   }
 
   async startAutomaticLogging() {
-    if (!this.layoutReady || this.unloading || !this.telemetry) return;
+    if (!this.layoutReady || this.unloading || !this.telemetry || this.owner.settings?.researchEnabled === false) return;
     // Never run two recorders in one Vault during an upgrade.
     if (this.app.plugins?.enabledPlugins?.has?.(STANDALONE_RECORDER_ID)) {
       console.warn('[School Research Recorder] Disable the old standalone recorder before starting the combined plugin.');
@@ -143,15 +143,17 @@ class EmbeddedSchoolResearchRecorder {
     this.startPromise = (async () => {
       try { await this.migrateLegacyLogsIfNeeded(); }
       catch (error) { console.error('[School Research Recorder] Legacy log migration deferred; starting a new session without removing the old data.', error); }
-      if (this.unloading) return;
+      if (this.unloading || this.owner.settings?.researchEnabled === false) return;
       this.telemetry.startPendingRetryWorker();
       // Enrollment and pending uploads continue even when the tutorial never opens.
       void this.telemetry.ensureUploadCredential().then(async () => {
+        if (this.unloading || this.owner.settings?.researchEnabled === false) return;
         this.telemetry.startClientStatusHeartbeat?.();
         await this.telemetry.reportPluginStatus?.({ force: true });
       }).catch(error => {
         console.error('[School Research Recorder] Automatic enrollment/status reporting will retry.', error);
       });
+      if (this.unloading || this.owner.settings?.researchEnabled === false) { this.telemetry.stopPendingRetryWorker(); return; }
       await this.telemetry.startLogging('obsidian_startup');
 
       // Clear a durable updater resume marker only after the new session is safely started.
@@ -165,8 +167,21 @@ class EmbeddedSchoolResearchRecorder {
     finally { this.startPromise = null; }
   }
 
+  async disableResearch() {
+    this.telemetry?.setResearchEnabled(false);
+    this.telemetry?.stopClientStatusHeartbeat?.();
+    this.telemetry?.stopPendingRetryWorker?.();
+    if (this.startPromise) { try { await this.startPromise; } catch (_error) {} }
+    if (this.telemetry?.isLogging) await this.telemetry.stopLogging('research_disabled');
+  }
+
+  async enableResearch() {
+    this.telemetry?.setResearchEnabled(true);
+    await this.startAutomaticLogging();
+  }
+
   recordLearningEvent(name, payload = {}) {
-    if (!this.telemetry?.isLogging ||
+    if (this.owner.settings?.researchEnabled === false || !this.telemetry?.isLogging ||
         !/^learning_[a-z0-9_]{1,80}$/.test(String(name))) return null;
     try {
       return this.telemetry.logResearch(name, { ...payload }, {}, null);

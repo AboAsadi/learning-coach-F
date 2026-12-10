@@ -290,8 +290,23 @@ class TelemetrySubsystem {
   registerEditorExtension(extension) { return this.host.registerEditorExtension(extension); }
   addCommand(command) { return this.host.addCommand(command); }
   addRibbonIcon(...args) { return this.host.addRibbonIcon(...args); }
+  setResearchEnabled(enabled) {
+    this.researchEnabled = Boolean(enabled);
+    if (!this.researchEnabled) {
+      this.stopPendingRetryWorker();
+      for (const request of [...this.activeUploadRequests]) {
+        try { request.destroy(new Error('research_disabled')); } catch (_error) {}
+      }
+    }
+  }
+  trackActiveUploadRequest(request) {
+    this.activeUploadRequests.add(request);
+    request.once('close', () => this.activeUploadRequests.delete(request));
+    return request;
+  }
   async onload() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) ?? {});
+    this.researchEnabled = this.host.owner?.settings?.researchEnabled !== false;
     this.migrateSettings();
     this.settings.deviceId ||= makeId('device');
     this.settings.vaultId ||= makeId('vault');
@@ -396,6 +411,7 @@ class TelemetrySubsystem {
   }
 
   startPendingRetryWorker() {
+    if (!this.researchEnabled) return;
     if (this.pendingRetryTimer) window.clearTimeout(this.pendingRetryTimer);
     if (this.pendingRetryInterval) window.clearInterval(this.pendingRetryInterval);
 
@@ -428,7 +444,7 @@ class TelemetrySubsystem {
   }
 
   async runPendingRetryCycle() {
-    if (this.pendingRetryInFlight || this.unloaded) return;
+    if (!this.researchEnabled || this.pendingRetryInFlight || this.unloaded) return;
     this.pendingRetryInFlight = true;
     try {
       await this.ensureUploadCredential();
@@ -609,6 +625,7 @@ class TelemetrySubsystem {
 
   logForensic(category, eventName, source, payload = {}, context = {}) {
     if (this.qualityCaptureSealed) return null;
+    if (!this.researchEnabled && category !== 'logger') return null;
     if (!this.isLogging && category !== 'logger' && category !== 'error') return null;
     const record = this.buildCompactRecord('forensic', eventName, category, source, payload, context);
     this.count('forensic', eventName);
@@ -618,7 +635,7 @@ class TelemetrySubsystem {
 
   logResearch(eventName, payload = {}, context = {}, sourceRange = null) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return null;
+    if (!this.researchEnabled || !this.isLogging) return null;
     const record = this.buildCompactRecord('research', eventName, 'research', 'derived_live', payload, context, sourceRange);
     this.count('research', eventName);
     if (this.enqueue('research', record) === false) return null;
@@ -627,7 +644,7 @@ class TelemetrySubsystem {
 
   logEpisode(eventName, startT, endT, payload = {}, context = {}, sourceRange = null) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return null;
+    if (!this.researchEnabled || !this.isLogging) return null;
     const seq = this.nextSequence('episodes');
     const record = {
       v: 2,
@@ -649,7 +666,7 @@ class TelemetrySubsystem {
 
   logCheckpoint(eventName, payload = {}, context = {}) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return null;
+    if (!this.researchEnabled || !this.isLogging) return null;
     const record = this.buildCompactRecord('checkpoints', eventName, 'checkpoint', 'derived', payload, context);
     this.count('checkpoints', eventName);
     if (this.enqueue('checkpoints', record) === false) return null;
@@ -792,6 +809,7 @@ class TelemetrySubsystem {
   }
 
   async postGzipChunk(url, participantId, sessionId, chunkId, compressed) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const token = await this.ensureUploadCredential();
     const transport = url.protocol === 'https:' ? https : http;
     let request;
@@ -821,6 +839,7 @@ class TelemetrySubsystem {
           body: Buffer.concat(chunks).toString('utf8').slice(0, 1024 * 1024),
         }));
       });
+      this.trackActiveUploadRequest(request);
       request.on('error', reject);
       request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
         request.destroy(new Error('Live telemetry chunk upload timed out.'));
@@ -888,6 +907,7 @@ class TelemetrySubsystem {
   }
 
   scheduleBackgroundSessionTransfer(sessionId, participantId, state) {
+    if (!this.researchEnabled) return;
     const task = (async () => {
       try {
         let previous = {};
@@ -1040,6 +1060,7 @@ class TelemetrySubsystem {
   }
 
   async postJson(url, payload, extraHeaders = {}) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const body = Buffer.from(JSON.stringify(payload), 'utf8');
     const transport = url.protocol === 'https:' ? https : http;
     let request;
@@ -1068,6 +1089,7 @@ class TelemetrySubsystem {
           resolve({ status: response.statusCode ?? 0, body: text, json });
         });
       });
+      this.trackActiveUploadRequest(request);
       request.on('error', reject);
       request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
         request.destroy(new Error('Registration request timed out.'));
@@ -1084,6 +1106,7 @@ class TelemetrySubsystem {
   }
 
   async ensureUploadCredential() {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const existing = String(this.settings.uploadToken ?? '').trim();
     if (existing) return existing;
     if (this.enrollmentPromise) return await this.enrollmentPromise;
@@ -1134,6 +1157,7 @@ class TelemetrySubsystem {
   }
 
   async postMultipartSession(url, participantId, sessionId, files) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const token = await this.ensureUploadCredential();
 
     const boundary = `----PKMTelemetry${makeId('upload').replace(/[^A-Za-z0-9]/g, '')}`;
@@ -1183,6 +1207,7 @@ class TelemetrySubsystem {
           });
         });
       });
+      this.trackActiveUploadRequest(request);
       request.on('error', reject);
       request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
         request.destroy(new Error('Upload request timed out.'));
@@ -1209,6 +1234,7 @@ class TelemetrySubsystem {
   }
 
   async uploadSession(sessionId = this.sessionId, participantId = this.settings.participantId, { showNotice = true } = {}) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     if (!sessionId) throw new Error('No session is available to upload.');
     if (!this.settings.uploadEnabled) throw new Error('Server upload is disabled in settings.');
     if (!/^[A-Za-z0-9._-]+$/.test(String(participantId))) throw new Error('Participant ID for server upload may only contain letters, numbers, dot, underscore, and hyphen.');
@@ -1289,7 +1315,7 @@ class TelemetrySubsystem {
   }
 
   async retryPendingUploads({ showNotice = true } = {}) {
-    if (!this.settings.uploadEnabled) return { attempted: 0, uploaded: 0 };
+    if (!this.researchEnabled || !this.settings.uploadEnabled) return { attempted: 0, uploaded: 0 };
     const adapter = this.app.vault.adapter;
     if (!(await adapter.exists(this.logRoot))) return { attempted: 0, uploaded: 0 };
     const listing = await adapter.list(this.logRoot);
@@ -1322,7 +1348,7 @@ class TelemetrySubsystem {
   }
 
   async startLogging(reason = 'manual_start') {
-    if (this.isLogging || this.isStopping) return;
+    if (!this.researchEnabled || this.isLogging || this.isStopping) return;
     await this.ensureFolder(this.logRoot);
 
     this.sessionId = `${this.settings.participantId}-${compactDate()}-${makeId('s').split('-').pop().slice(0, 8)}`;
@@ -1452,7 +1478,7 @@ class TelemetrySubsystem {
           transport_version: 4,
           shutdown_local_finalize_ms: Math.round(localFinalizeMs * 10) / 10,
         });
-        if (this.settings.uploadOnSessionStop && !this.unloaded && reason !== 'plugin_unload' && reason !== 'app_quit') {
+        if (this.researchEnabled && this.settings.uploadOnSessionStop && !this.unloaded && reason !== 'plugin_unload' && reason !== 'app_quit' && reason !== 'research_disabled') {
           // During an ordinary tutorial stop, transfer in the background. During
           // actual plugin/app shutdown, do NOT start fresh network I/O: leave the
           // complete local session as pending and let the retry worker recover it
@@ -1514,14 +1540,14 @@ class TelemetrySubsystem {
   }
 
   markInteraction(source) {
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     const now = this.elapsedMs();
     this.lastInteractionT = now;
     if (this.idleStartT !== null) this.endIdle(source);
   }
 
   checkIdleState() {
-    if (!this.isLogging || this.idleStartT !== null) return;
+    if (!this.researchEnabled || !this.isLogging || this.idleStartT !== null) return;
     const now = this.elapsedMs();
     if (now - this.lastInteractionT >= this.settings.idleThresholdSeconds * 1000) {
       const start = this.lastInteractionT + this.settings.idleThresholdSeconds * 1000;
@@ -1825,7 +1851,7 @@ class TelemetrySubsystem {
 
   registerCodeMirrorTelemetry() {
     const extension = EditorView.updateListener.of((update) => {
-      if (!this.isLogging) return;
+      if (!this.researchEnabled || !this.isLogging) return;
       try {
       if (!(update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged || update.geometryChanged)) return;
       let info = null;
@@ -2051,7 +2077,7 @@ class TelemetrySubsystem {
 
       if (this.settings.capturePointerMove) {
         this.registerDomEvent(doc, 'pointermove', (event) => {
-          if (!this.isLogging) return;
+          if (!this.researchEnabled || !this.isLogging) return;
           const now = this.elapsedMs();
           if (this.settings.pointerMoveSampleMs > 0 && now - this.lastPointerMoveWrittenT < this.settings.pointerMoveSampleMs) return;
           this.lastPointerMoveWrittenT = now;
@@ -2245,7 +2271,7 @@ class TelemetrySubsystem {
   }
 
   scheduleFileCheckpoint(file, reason, delay = 2500) {
-    if (!this.isLogging || !file || this.isOwnPath(file.path)) return;
+    if (!this.researchEnabled || !this.isLogging || !file || this.isOwnPath(file.path)) return;
     if (this.baselineFiles.has(file.path) && reason !== 'manual_command') return;
     const previous = this.checkpointTimers.get(file.path);
     if (previous) window.clearTimeout(previous);
@@ -2257,7 +2283,7 @@ class TelemetrySubsystem {
   }
 
   async captureFileCheckpoint(file, reason) {
-    if (!this.isLogging || !(file instanceof TFile) || this.isOwnPath(file.path)) return;
+    if (!this.researchEnabled || !this.isLogging || !(file instanceof TFile) || this.isOwnPath(file.path)) return;
     if (this.baselineFiles.has(file.path) && reason !== 'manual_command') return;
     try {
       const content = file.extension === 'md' || file.extension === 'txt' ? await this.app.vault.read(file) : null;
@@ -2293,7 +2319,7 @@ class TelemetrySubsystem {
   }
 
   async captureGraphCheckpoint(reason) {
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     if (!['session_start','session_end','manual_command'].includes(reason) && Date.now() - (this.lastGraphCaptureAt || 0) < 60000) return;
     this.lastGraphCaptureAt = Date.now();
     try {
@@ -2336,7 +2362,7 @@ class TelemetrySubsystem {
   }
 
   async captureWorkspaceCheckpoint(reason) {
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     try {
       const leaves = [];
       this.app.workspace.iterateAllLeaves((leaf) => leaves.push(this.leafContext(leaf)));
@@ -2348,7 +2374,7 @@ class TelemetrySubsystem {
 
   captureError(eventName, error, extra = {}) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     const seq = this.nextSequence('errors');
     const record = { v: 2, q: seq.q, sq: seq.sq, t: this.elapsedMs(), e: eventName, c: 'error', s: 'logger', x: { error: errorPayload(error), ...extra } };
     this.count('errors', eventName);
