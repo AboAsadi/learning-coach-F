@@ -13,8 +13,7 @@ GitHub Actions بستر اصلی CI و اجرای ماتریس آزمایش اس
 | Very High | ۸ CPU، ۳۲ GiB، NVMe | Runner ۸/۳۲؛ NVMe فقط با تأیید مستقل دستگاه |
 
 متغیرهای اختیاری GitHub:
-- `DEVLAB_4CPU_16GB_RUNNER`: label دقیق Runner بزرگ‌تر ۴/۱۶.
-- `DEVLAB_4CPU_16GB_RUNNER`: label یک Runner لینوکسی ۴/۱۶ برای Medium و High.
+- `DEVLAB_4CPU_16GB_RUNNER`: label یک Runner لینوکسی ۴/۱۶ برای Medium و High (خودمیزبان یا Larger Runner سازمانی واجد شرایط).
 - `DEVLAB_NVME_8CPU_32GB_RUNNER`: label یک Runner خودمیزبان لینوکسی ۸/۳۲ با NVMe واقعی؛ وجود دستگاه NVMe نیز با lsblk بررسی می‌شود.
 
 Larger runners مدیریت‌شده فقط برای Organization/Enterprise واجد شرایط هستند. برای این مخزن خصوصی، ماتریس پیش‌فرض بر Runner استاندارد تکیه دارد. Runner بزرگ‌تر ممکن است هزینه مصرفی داشته باشد؛ هیچ Runner پولی به‌طور خودکار ساخته یا فعال نمی‌شود.
