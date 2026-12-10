@@ -190,12 +190,39 @@ function validateLesson(id, input) {
 
 // A small in-memory editor drives the typewriter. It never writes to the vault.
 class DemoBuffer {
-  constructor(onChange = () => {}) { this.value = ''; this.cursor = { line: 0, ch: 0 }; this.selection = null; this.onChange = onChange; }
+  constructor(onChange = () => {}) { this.value = ''; this.cursor = { line: 0, ch: 0 }; this.selection = null; this.onChange = onChange; this._endValue = ''; this._endPosition = { line: 0, ch: 0 }; }
   getValue() { return this.value; }
   getCursor() { return { ...this.cursor }; }
   posToOffset(pos) { const lines = this.value.split('\n'); return lines.slice(0, pos.line).reduce((sum, line) => sum + line.length + 1, 0) + pos.ch; }
   offsetToPos(offset) { const lines = this.value.slice(0, offset).split('\n'); return { line: lines.length - 1, ch: lines.at(-1).length }; }
-  replaceRange(text, pos) { const at = this.posToOffset(pos); this.value = this.value.slice(0, at) + text + this.value.slice(at); this.cursor = this.offsetToPos(at + text.length); this.selection = null; this.onChange(this); }
+  replaceRange(text, pos) {
+    // The typewriter normally appends at the known document end. Avoid splitting
+    // the entire accumulated demo twice for every character. All other edits
+    // retain the original coordinate conversion, including unusual positions.
+    const end = this._endPosition;
+    if (typeof text === 'string' && this.value === this._endValue && end &&
+        pos.line === end.line && pos.ch === end.ch) {
+      this.value += text;
+      const lines = text.split('\n');
+      this.cursor = lines.length === 1
+        ? { line: end.line, ch: end.ch + text.length }
+        : { line: end.line + lines.length - 1, ch: lines.at(-1).length };
+      this._endValue = this.value;
+      this._endPosition = { ...this.cursor };
+    } else {
+      const at = this.posToOffset(pos);
+      this.value = this.value.slice(0, at) + text + this.value.slice(at);
+      this.cursor = this.offsetToPos(at + text.length);
+      this._endValue = null;
+      this._endPosition = null;
+      if (typeof text === 'string' && at + text.length === this.value.length) {
+        this._endValue = this.value;
+        this._endPosition = { ...this.cursor };
+      }
+    }
+    this.selection = null;
+    this.onChange(this);
+  }
   setCursor(pos) { this.cursor = { ...pos }; this.selection = null; this.onChange(this); }
   setSelection(start, end) { this.cursor = { ...end }; this.selection = [this.posToOffset(start), this.posToOffset(end)]; this.onChange(this); }
   getRange(start, end) { return this.value.slice(this.posToOffset(start), this.posToOffset(end)); }

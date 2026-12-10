@@ -1,0 +1,29 @@
+name: Phase 3 educational DemoBuffer benchmark
+on:
+  push:
+    branches: [feature/phase3-demo-buffer-append]
+  pull_request:
+    paths:
+      - 'plugin/markdown-learning-coach-6.4.1/src/00-runtime-and-core.js'
+      - 'devlab/phase3/demo-buffer-benchmark.mjs'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: node devlab/phase3/demo-buffer-benchmark.mjs
+      - name: Check generated bundle matches source
+        working-directory: plugin/markdown-learning-coach-6.4.1
+        run: |
+          node build.mjs
+          node --check main.js
+          git diff --exit-code -- main.js
