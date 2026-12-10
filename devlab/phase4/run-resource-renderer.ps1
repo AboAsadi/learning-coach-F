@@ -11,6 +11,15 @@ $exitCode = 0
 $reportCreated = $false
 $script:ownedLauncherPids = [System.Collections.Generic.HashSet[int]]::new()
 
+function Assert-InteractiveDesktop {
+    if (-not [Environment]::UserInteractive) {
+        throw 'Obsidian desktop tests require an interactive Windows logon session. Run the self-hosted GitHub Actions runner interactively, not as a Session 0 Windows service.'
+    }
+    $sessionId = (Get-Process -Id $PID).SessionId
+    if ($sessionId -eq 0) {
+        throw 'The self-hosted runner is in Windows Session 0. Start the runner from an elevated interactive desktop session before running Obsidian UI tests.'
+    }
+}
 function Assert-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -141,12 +150,14 @@ function Write-SanitizedFailure {
 }
 
 try {
+    Assert-InteractiveDesktop
     Assert-Administrator
     Assert-NoPreexistingLauncher
     if (Test-Path -LiteralPath $report) {
         throw 'resource-renderer-results already exists. Remove or archive the previous report directory before a fresh run.'
     }
     New-Item -ItemType Directory -Path $report | Out-Null
+    $reportCreated = $true
     $runnerTemp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
     $scratch = Join-Path $runnerTemp ('learning-coach-renderer-' + [guid]::NewGuid().ToString('N'))
     $cache = Join-Path $scratch 'obsidian-cache'
@@ -170,6 +181,7 @@ try {
 
     # Warm the pinned Obsidian app/installer using only the no-op reference plugin.
     $warm = Join-Path $scratch 'warm'
+    New-Item -ItemType Directory -Path $warm -Force | Out-Null
     foreach ($name in @('plugin', 'vault', 'specs')) {
         New-Item -ItemType Directory -Path (Join-Path $warm $name) -Force | Out-Null
     }
