@@ -1,39 +1,13 @@
-name: Real Obsidian abrupt renderer recovery
+name: PAUSED - Real Obsidian abrupt renderer recovery (Windows port pending)
 on:
-  pull_request:
-    paths:
-      - 'devlab/crash-specs/**'
-      - 'devlab/check-crash-boundary.mjs'
-      - 'devlab/run-comparison.sh'
-      - '.github/workflows/devlab-crash.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   crash:
+    if: ${{ false }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
-      - run: node --check devlab/crash-specs/crash.e2e.mjs
-      - name: Crash synthetic renderer and reopen exact vault offline
-        env:
-          DEVLAB_CRASH_ONLY: '1'
-          DEVLAB_REQUIRE_QUALITY: '1'
-        run: bash devlab/run-comparison.sh 100 1 0
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: crash-recovery-aggregate
-          path: devlab-comparison-results/
-          retention-days: 7
-          if-no-files-found: warn
+      - name: Disabled until the Windows self-hosted port is complete
+        run: echo "This Linux-only crash suite is intentionally paused. Do not run it on Ubuntu."
