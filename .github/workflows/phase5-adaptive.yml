@@ -13,12 +13,11 @@ permissions:
   contents: read
 jobs:
   policy:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    runs-on: [self-hosted, windows, x64]
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: cmd
     steps:
       - uses: actions/checkout@v5
         with:
