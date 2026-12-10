@@ -18,6 +18,7 @@ test('disabled research blocks startup, future uploads and retries',()=>{
  assert.match(telemetry,/if \(!this\.researchEnabled\) throw new Error\('research_disabled'\)/);
  assert.match(telemetry,/if \(!this\.researchEnabled \|\| this\.pendingRetryInFlight/);
  assert.match(telemetry,/activeUploadRequests/);
+ assert.equal((telemetry.match(/trackActiveUploadRequest\\(request\\)/g)||[]).length,3);
  assert.match(bundle,/research_disabled/);
 });
 test('disabling preserves local records and skips automatic transfer',()=>{

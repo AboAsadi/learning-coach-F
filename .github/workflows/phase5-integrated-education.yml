@@ -8,6 +8,9 @@ on:
       - 'devlab/phase3/**'
       - 'devlab/phase5/**'
       - 'plugin/markdown-learning-coach-6.4.1/src/00-runtime-and-core.js'
+      - 'plugin/markdown-learning-coach-6.4.1/src/10-plugin-and-settings.js'
+      - 'plugin/markdown-learning-coach-6.4.1/src/90-telemetry-05-telemetry-subsystem.js'
+      - 'plugin/markdown-learning-coach-6.4.1/src/94-embedded-recorder.js'
       - 'plugin/markdown-learning-coach-6.4.1/src/20-tutorial-controller.js'
 permissions:
   contents: read
@@ -35,7 +38,7 @@ jobs:
       - name: Resource regression and reproducible build
         working-directory: plugin/markdown-learning-coach-6.4.1
         run: |
-          node --test tests/resource-manager.test.cjs tests/adaptive-resource.test.cjs
+          node --test tests/resource-manager.test.cjs tests/adaptive-resource.test.cjs tests/research-gate.test.cjs
           node build.mjs
           node --check main.js
           git diff --exit-code -- main.js

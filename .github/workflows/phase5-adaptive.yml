@@ -7,6 +7,7 @@ on:
     paths:
       - 'plugin/markdown-learning-coach-6.4.1/src/resource-manager.cjs'
       - 'plugin/markdown-learning-coach-6.4.1/tests/adaptive-resource.test.cjs'
+      - 'plugin/markdown-learning-coach-6.4.1/tests/research-gate.test.cjs'
       - 'devlab/phase5/**'
 permissions:
   contents: read
@@ -27,7 +28,7 @@ jobs:
           node-version: '22'
       - name: Resource and feedback policy tests
         working-directory: plugin/markdown-learning-coach-6.4.1
-        run: node --test tests/resource-manager.test.cjs tests/adaptive-resource.test.cjs
+        run: node --test tests/resource-manager.test.cjs tests/adaptive-resource.test.cjs tests/research-gate.test.cjs
       - run: node devlab/phase5/simulate-adaptive.mjs
       - name: Check generated bundle
         working-directory: plugin/markdown-learning-coach-6.4.1
