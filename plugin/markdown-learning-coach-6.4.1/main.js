@@ -6401,6 +6401,7 @@ class TelemetrySubsystem {
 
   logForensic(category, eventName, source, payload = {}, context = {}) {
     if (this.qualityCaptureSealed) return null;
+    if (!this.researchEnabled && category !== 'logger') return null;
     if (!this.isLogging && category !== 'logger' && category !== 'error') return null;
     const record = this.buildCompactRecord('forensic', eventName, category, source, payload, context);
     this.count('forensic', eventName);
@@ -6410,7 +6411,7 @@ class TelemetrySubsystem {
 
   logResearch(eventName, payload = {}, context = {}, sourceRange = null) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return null;
+    if (!this.researchEnabled || !this.isLogging) return null;
     const record = this.buildCompactRecord('research', eventName, 'research', 'derived_live', payload, context, sourceRange);
     this.count('research', eventName);
     if (this.enqueue('research', record) === false) return null;
@@ -6419,7 +6420,7 @@ class TelemetrySubsystem {
 
   logEpisode(eventName, startT, endT, payload = {}, context = {}, sourceRange = null) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return null;
+    if (!this.researchEnabled || !this.isLogging) return null;
     const seq = this.nextSequence('episodes');
     const record = {
       v: 2,
@@ -6441,7 +6442,7 @@ class TelemetrySubsystem {
 
   logCheckpoint(eventName, payload = {}, context = {}) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return null;
+    if (!this.researchEnabled || !this.isLogging) return null;
     const record = this.buildCompactRecord('checkpoints', eventName, 'checkpoint', 'derived', payload, context);
     this.count('checkpoints', eventName);
     if (this.enqueue('checkpoints', record) === false) return null;
@@ -7315,14 +7316,14 @@ class TelemetrySubsystem {
   }
 
   markInteraction(source) {
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     const now = this.elapsedMs();
     this.lastInteractionT = now;
     if (this.idleStartT !== null) this.endIdle(source);
   }
 
   checkIdleState() {
-    if (!this.isLogging || this.idleStartT !== null) return;
+    if (!this.researchEnabled || !this.isLogging || this.idleStartT !== null) return;
     const now = this.elapsedMs();
     if (now - this.lastInteractionT >= this.settings.idleThresholdSeconds * 1000) {
       const start = this.lastInteractionT + this.settings.idleThresholdSeconds * 1000;
@@ -7626,7 +7627,7 @@ class TelemetrySubsystem {
 
   registerCodeMirrorTelemetry() {
     const extension = EditorView.updateListener.of((update) => {
-      if (!this.isLogging) return;
+      if (!this.researchEnabled || !this.isLogging) return;
       try {
       if (!(update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged || update.geometryChanged)) return;
       let info = null;
@@ -7852,7 +7853,7 @@ class TelemetrySubsystem {
 
       if (this.settings.capturePointerMove) {
         this.registerDomEvent(doc, 'pointermove', (event) => {
-          if (!this.isLogging) return;
+          if (!this.researchEnabled || !this.isLogging) return;
           const now = this.elapsedMs();
           if (this.settings.pointerMoveSampleMs > 0 && now - this.lastPointerMoveWrittenT < this.settings.pointerMoveSampleMs) return;
           this.lastPointerMoveWrittenT = now;
@@ -8046,7 +8047,7 @@ class TelemetrySubsystem {
   }
 
   scheduleFileCheckpoint(file, reason, delay = 2500) {
-    if (!this.isLogging || !file || this.isOwnPath(file.path)) return;
+    if (!this.researchEnabled || !this.isLogging || !file || this.isOwnPath(file.path)) return;
     if (this.baselineFiles.has(file.path) && reason !== 'manual_command') return;
     const previous = this.checkpointTimers.get(file.path);
     if (previous) window.clearTimeout(previous);
@@ -8058,7 +8059,7 @@ class TelemetrySubsystem {
   }
 
   async captureFileCheckpoint(file, reason) {
-    if (!this.isLogging || !(file instanceof TFile) || this.isOwnPath(file.path)) return;
+    if (!this.researchEnabled || !this.isLogging || !(file instanceof TFile) || this.isOwnPath(file.path)) return;
     if (this.baselineFiles.has(file.path) && reason !== 'manual_command') return;
     try {
       const content = file.extension === 'md' || file.extension === 'txt' ? await this.app.vault.read(file) : null;
@@ -8094,7 +8095,7 @@ class TelemetrySubsystem {
   }
 
   async captureGraphCheckpoint(reason) {
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     if (!['session_start','session_end','manual_command'].includes(reason) && Date.now() - (this.lastGraphCaptureAt || 0) < 60000) return;
     this.lastGraphCaptureAt = Date.now();
     try {
@@ -8137,7 +8138,7 @@ class TelemetrySubsystem {
   }
 
   async captureWorkspaceCheckpoint(reason) {
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     try {
       const leaves = [];
       this.app.workspace.iterateAllLeaves((leaf) => leaves.push(this.leafContext(leaf)));
@@ -8149,7 +8150,7 @@ class TelemetrySubsystem {
 
   captureError(eventName, error, extra = {}) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     const seq = this.nextSequence('errors');
     const record = { v: 2, q: seq.q, sq: seq.sq, t: this.elapsedMs(), e: eventName, c: 'error', s: 'logger', x: { error: errorPayload(error), ...extra } };
     this.count('errors', eventName);

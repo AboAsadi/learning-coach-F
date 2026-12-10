@@ -17,6 +17,7 @@ test('disabled research blocks startup, future uploads and retries',()=>{
  assert.match(recorder,/disableResearch\(\)/);
  assert.match(telemetry,/if \(!this\.researchEnabled\) throw new Error\('research_disabled'\)/);
  assert.match(telemetry,/if \(!this\.researchEnabled \|\| this\.pendingRetryInFlight/);
+ assert.match(telemetry,/if \(!this\.researchEnabled \|\| !this\.isLogging\)/);
  assert.match(telemetry,/activeUploadRequests/);
  assert.equal(telemetry.split('this.trackActiveUploadRequest(request)').length-1,3);
  assert.match(bundle,/research_disabled/);
