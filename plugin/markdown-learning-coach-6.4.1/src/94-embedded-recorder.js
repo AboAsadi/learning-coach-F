@@ -181,7 +181,7 @@ class EmbeddedSchoolResearchRecorder {
   }
 
   recordLearningEvent(name, payload = {}) {
-    if (!this.telemetry?.isLogging ||
+    if (this.owner.settings?.researchEnabled === false || !this.telemetry?.isLogging ||
         !/^learning_[a-z0-9_]{1,80}$/.test(String(name))) return null;
     try {
       return this.telemetry.logResearch(name, { ...payload }, {}, null);

@@ -15,6 +15,7 @@ test('research recording defaults to existing behaviour but supports explicit op
 test('disabled research blocks startup, future uploads and retries',()=>{
  assert.match(recorder,/this\.owner\.settings\?\.researchEnabled === false/);
  assert.match(recorder,/disableResearch\(\)/);
+ assert.match(recorder,/owner\.settings\?\.researchEnabled === false \|\| !this\.telemetry\?\.isLogging/);
  assert.match(telemetry,/if \(!this\.researchEnabled\) throw new Error\('research_disabled'\)/);
  assert.match(telemetry,/if \(!this\.researchEnabled \|\| this\.pendingRetryInFlight/);
  assert.match(telemetry,/if \(!this\.researchEnabled \|\| !this\.isLogging\)/);

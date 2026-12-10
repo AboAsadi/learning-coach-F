@@ -1845,7 +1845,7 @@ class CoachSettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName('جای ثابت مربی').setDesc('اگر خاموش باشد، مربی متناسب با فضای آزاد حرکت می‌کند.')
       .addToggle(toggle => toggle.setValue(this.plugin.settings.fixedPosition)
         .onChange(async value => { this.plugin.settings.fixedPosition = value; await this.plugin.saveSettings(); this.plugin.controller?.scheduleReposition(); }));
-    new Setting(containerEl).setName('ثبت پژوهشی').setDesc('با خاموش‌کردن، ثبت جدید و ارسال خودکار پژوهش متوقف می‌شود؛ داده‌های قبلی حذف نمی‌شوند. با روشن‌کردن دوباره، جلسه تازه آغاز می‌شود.')
+    new Setting(containerEl).setName('ثبت پژوهشی').setDesc('با خاموش‌کردن، ثبت جدید، Retry و ارسال خودکار متوقف و درخواست‌های فعال لغو می‌شوند؛ داده‌های قبلی حذف یا پس‌گرفته نمی‌شوند. با روشن‌کردن دوباره، جلسه تازه آغاز و ارسال داده‌های قبلی دوباره مجاز می‌شود.')
       .addToggle(toggle=>toggle.setValue(this.plugin.settings.researchEnabled).onChange(async value=>{await this.plugin.setResearchEnabled(value);}));
     new Setting(containerEl).setName('مدیریت منابع بخش آموزش').setDesc('تنظیم خودکار پیش‌فرض است؛ فقط کارهای اختیاری آموزشی، بدون تغییر در ذخیره‌سازی یا ثبت پژوهشی.')
       .addDropdown(d=>d.addOptions({adaptive:'Adaptive — خودکار',efficiency:'Efficiency — کم‌مصرف',balanced:'Balanced — متعادل',performance:'Performance — سریع‌تر',observe:'Observe — مشاهده'}).setValue(this.plugin.educationalResources.adaptive.mode).onChange(mode=>this.plugin.setEducationalResourceMode(mode)));
@@ -11532,7 +11532,7 @@ class EmbeddedSchoolResearchRecorder {
   }
 
   recordLearningEvent(name, payload = {}) {
-    if (!this.telemetry?.isLogging ||
+    if (this.owner.settings?.researchEnabled === false || !this.telemetry?.isLogging ||
         !/^learning_[a-z0-9_]{1,80}$/.test(String(name))) return null;
     try {
       return this.telemetry.logResearch(name, { ...payload }, {}, null);
