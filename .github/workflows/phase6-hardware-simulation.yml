@@ -69,11 +69,12 @@ jobs:
       - name: Low — native standard private runner
         run: bash devlab/phase6/run-profile.sh low
   optional-4cpu-runner:
-    if: vars.DEVLAB_4CPU_16GB_RUNNER != ''
+    if: vars.DEVLAB_4CPU_16GB_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ vars.DEVLAB_4CPU_16GB_RUNNER }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         profile: [medium, high]
     steps:
@@ -87,7 +88,7 @@ jobs:
         run: docker pull node:22-bookworm
       - run: bash devlab/phase6/run-profile.sh "${{ matrix.profile }}"
   optional-nvme-runner:
-    if: vars.DEVLAB_NVME_8CPU_32GB_RUNNER != ''
+    if: vars.DEVLAB_NVME_8CPU_32GB_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ vars.DEVLAB_NVME_8CPU_32GB_RUNNER }}
     timeout-minutes: 15
     steps:

@@ -53,3 +53,6 @@ Larger runners مدیریت‌شده فقط برای Organization/Enterprise و�
 5. محدودیت‌های HDD، NVMe، Sleep و power-loss در گزارش صریح بمانند.
 
 این فاز به Recorder، Snapshot، Telemetry، شبکه محصول یا Vault واقعی دست نمی‌زند.
+
+## تنظیم Runner خودمیزبان
+برای اجرای Medium/High یک Runner لینوکسی ۴ هسته/۱۶ GiB و Docker نصب‌شده ثبت کن و label دلخواهی مانند `devlab-4cpu-16gb` بده؛ سپس Repository → Settings → Secrets and variables → Actions → Variables، متغیر `DEVLAB_4CPU_16GB_RUNNER` را برابر همان label قرار بده. برای Very High یک Runner لینوکسی ۸ هسته/۳۲ GiB با دیسک NVMe واقعی و `lsblk` نصب‌شده ثبت کن و label آن را در `DEVLAB_NVME_8CPU_32GB_RUNNER` بگذار. این دو job برای PRهای fork اجرا نمی‌شوند تا کد غیرقابل‌اعتماد روی Runner شخصی اجرا نشود. Runnerهای خودمیزبان را اختصاصی و به‌روز نگه دار؛ اجرای job روی آن‌ها از منابع و امنیت همان میزبان استفاده می‌کند.
