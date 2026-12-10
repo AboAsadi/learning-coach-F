@@ -1,8 +1,12 @@
 import {browser,expect} from '@wdio/globals';
+const assertOfflinePolicy=()=>{
+ if(process.env.DEVLAB_NETWORK_ISOLATED!=='1')throw Error('network isolation required');
+ if(process.platform==='win32'&&process.env.DEVLAB_WINDOWS_EGRESS_BLOCKED!=='1')throw Error('Windows Obsidian egress firewall block required');
+};
 describe('resource manager in actual educational-only Obsidian renderer',()=>{
  it('preserves DOM, measures inline render, keeps idle queue stopped and closes',async function(){
   this.timeout(180000);
-  if(process.env.DEVLAB_NETWORK_ISOLATED!=='1')throw Error('network isolation required');
+  assertOfflinePolicy();
   const opened=await browser.execute(async()=>{
    const p=window.app.plugins.plugins['devlab-course-only'];if(!p)throw Error('fixture absent');
    const manager=p.educationalResources,view=await p.openHub();
@@ -43,15 +47,15 @@ describe('resource manager in actual educational-only Obsidian renderer',()=>{
    return {measured_renders:observed,idle_timer_active:idle.scheduler.timer_active,closed:closed.scheduler.closed,pressure:closed.pressure?.level??null};
   });
   expect(state.measured_renders).toBe(150);
-  const result={synthetic:true,scope:'actual educational-only renderer; inline monitoring overhead; no full plugin or background capture',groups,baseline_median_p95_ms:median(groups.baseline.map(x=>x.render_p95_ms)),managed_median_p95_ms:median(groups.managed.map(x=>x.render_p95_ms)),...state,appVersion:String(await browser.getObsidianVersion()),installerVersion:String(await browser.getObsidianInstallerVersion())};
+  const result={synthetic:true,scope:'actual educational-only renderer; inline monitoring overhead; no full plugin or background capture',network_policy:process.platform==='win32'?'windows-firewall-program-block':'linux-network-namespace',groups,baseline_median_p95_ms:median(groups.baseline.map(x=>x.render_p95_ms)),managed_median_p95_ms:median(groups.managed.map(x=>x.render_p95_ms)),...state,appVersion:String(await browser.getObsidianVersion()),installerVersion:String(await browser.getObsidianInstallerVersion())};
   console.log('DEVLAB_RESOURCE_RENDERER '+JSON.stringify(result));
  });
  it('independently tests explicit fixed worker in Electron and verifies release',async function(){
   this.timeout(90000);
+  assertOfflinePolicy();
   await browser.execute(()=>{
    const p=window.app.plugins.plugins['devlab-course-only'];p.resetResourceFixture();
    p.__workerProbe={status:'pending'};
-   // Do not return an Electron/Node worker-backed promise through execute/sync.
    p.educationalResources.summarizeDemoInWorker('سلام دنیا\nsynthetic demo').then(
     value=>{p.__workerProbe={status:'completed',value};},
     e=>{p.__workerProbe={status:'failed',code:String(e?.code||'unknown')};}
@@ -64,7 +68,7 @@ describe('resource manager in actual educational-only Obsidian renderer',()=>{
    p.educationalResources.close();const state=p.educationalResources.report();delete p.__workerProbe;
    return {probe,backend:state.workers.backend,worker_active:state.workers.active,reserved_bytes:state.memory.reserved_bytes,closed:state.scheduler.closed};
   });
-  console.log('DEVLAB_RESOURCE_WORKER '+JSON.stringify({synthetic:true,...result}));
+  console.log('DEVLAB_RESOURCE_WORKER '+JSON.stringify({synthetic:true,network_policy:process.platform==='win32'?'windows-firewall-program-block':'linux-network-namespace',...result}));
   expect(result.backend).toBe('web_worker');expect(result.probe.status).toBe('completed');expect(result.probe.value.lines).toBe(2);expect(result.probe.value.words).toBe(4);
   expect(result.worker_active).toBe(0);expect(result.reserved_bytes).toBe(0);expect(result.closed).toBe(true);
  });
