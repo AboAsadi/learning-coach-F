@@ -4,7 +4,7 @@ set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 harness="$repo/devlab/harness"
 notes="${1:-100}"; repeats="${2:-1}"; duration="${3:-0}"
-[[ "$notes" =~ ^(100|5000|20000)$ && "$repeats" =~ ^[1-5]$ && "$duration" =~ ^[0-9]{1,5}$ ]] || exit 2
+[[ "$notes" =~ ^(100|1000|5000|20000|50000)$ && "$repeats" =~ ^[1-5]$ && "$duration" =~ ^[0-9]{1,5}$ ]] || exit 2
 ((duration<=28800)) || exit 2
 [[ "$(uname -s)" == Linux ]] || { echo 'Linux isolation required' >&2; exit 2; }
 # Artifacts outside temporary vaults, with no raw logs/screenshots/DOM.
@@ -76,10 +76,10 @@ fi
 failed=0
 for ((i=1;i<=repeats;i++)); do
   # Alternate order to reduce warm-cache/order bias.
-  cases=(reference baseline observe balanced)
-  if (( i%2==0 )); then cases=(balanced observe baseline reference); fi
+  cases=(reference baseline adaptive efficiency balanced performance observe)
+  if (( i%2==0 )); then cases=(observe performance balanced efficiency adaptive baseline reference); fi
   if [[ -n "${DEVLAB_ONLY_CASE:-}" ]]; then
-    [[ "$DEVLAB_ONLY_CASE" =~ ^(reference|baseline|observe|balanced)$ ]] || exit 2
+    [[ "$DEVLAB_ONLY_CASE" =~ ^(reference|baseline|adaptive|efficiency|balanced|performance|observe)$ ]] || exit 2
     cases=("$DEVLAB_ONLY_CASE")
   fi
   for kind in "${cases[@]}"; do

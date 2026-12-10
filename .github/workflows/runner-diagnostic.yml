@@ -1,0 +1,61 @@
+name: Runner allocation diagnostic
+
+on:
+  push:
+    branches:
+      - feature/phase6-runner-diagnostic-and-benchmark
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runner-smoke:
+    name: Minimal Ubuntu runner smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Record runner identity and capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const os = require('node:os');
+          const fs = require('node:fs');
+          const row = {
+            runnerName: process.env.RUNNER_NAME ?? null,
+            runnerOs: process.env.RUNNER_OS ?? null,
+            runnerArch: process.env.RUNNER_ARCH ?? null,
+            imageOs: process.env.ImageOS ?? null,
+            imageVersion: process.env.ImageVersion ?? null,
+            platform: process.platform,
+            arch: process.arch,
+            node: process.version,
+            availableCpus: typeof os.availableParallelism === 'function'
+              ? os.availableParallelism()
+              : os.cpus().length,
+            reportedCpus: os.cpus().length,
+            totalMemoryBytes: os.totalmem(),
+            tempDirectory: process.env.RUNNER_TEMP ?? null
+          };
+          console.log('RUNNER_DIAGNOSTIC ' + JSON.stringify(row));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            '## Runner diagnostic\n\n```json\n' +
+            JSON.stringify(row, null, 2) + '\n```\n');
+          const probe = require('node:path').join(process.env.RUNNER_TEMP, 'runner-diagnostic.txt');
+          fs.writeFileSync(probe, 'runner-ready\n', { flag: 'wx' });
+          if (fs.readFileSync(probe, 'utf8') !== 'runner-ready\n') {
+            throw new Error('runner_temp_write_read_failed');
+          }
+          fs.unlinkSync(probe);
+          NODE
+      - name: Confirm job completed on an assigned runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${RUNNER_NAME:-}"
+          printf 'RUNNER_STEP_EXECUTED=true\n'
+          printf 'RUNNER_NAME=%s\n' "$RUNNER_NAME"

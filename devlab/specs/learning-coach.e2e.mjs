@@ -20,9 +20,13 @@ describe('Learning Coach synthetic offline comparison',()=>{
      const p=app.plugins.plugins[id];
      if(kind==='reference'||kind==='warmup'){if(p)throw Error('reference unexpectedly loaded Learning Coach');}
      else if(!p?.telemetry)throw Error('missing recorder');
-     if(kind==='observe'||kind==='balanced'){
-       if(!p.performanceManager||!p.getPerformanceReport)throw Error('candidate performance manager missing');
-       p.performanceManager.setProfile(kind);
+     const resourceModes=['adaptive','efficiency','balanced','performance','observe'];
+     if(resourceModes.includes(kind)){
+       if(!p.educationalResources?.setMode||!p.educationalResources?.report)throw Error('educational resource manager missing');
+       p.educationalResources.setMode(kind);
+       p.educationalResources.samplePressure();
+       const state=p.educationalResources.report();
+       if(state.adaptive?.mode!==kind)throw Error('educational resource mode was not applied');
      }
      const file=app.vault.getAbstractFileByPath('Welcome.md');
      if(!file)throw Error('synthetic fixture missing');
@@ -75,10 +79,20 @@ describe('Learning Coach synthetic offline comparison',()=>{
      }
      endurance={duration_ms:Date.now()-started,cycles,memory};
    }
-   let integrity=null,performanceReport=null;
+   let integrity=null,performanceReport=null,educationResourceReport=null;
    if(!reference){
-     const collected=await browser.execute(async id=>{
+     const collected=await browser.execute(async ({id,kind})=>{
        const p=window.app.plugins.plugins[id],t=p.telemetry;
+       if(['adaptive','efficiency','balanced','performance','observe'].includes(kind)){
+         const resources=p.educationalResources;
+         if(!resources)throw Error('educational resource manager missing');
+         const cpu=await resources.schedule('education_cpu',()=>({completed:true,mode:kind}),{bytes:1024});
+         const worker=await resources.summarizeDemoInWorker('Synthetic educational worker benchmark');
+         if(cpu.completed!==true||worker.words<1)throw Error('educational resource workload failed');
+         const report=resources.report();
+         if(report.adaptive?.mode!==kind||report.scheduler?.active!==0||report.scheduler?.queued!==0||report.workers?.active!==0||report.memory?.reserved_bytes!==0)throw Error('educational resource cleanup or mode mismatch');
+         window.__devlabEducationResourceReport=report;
+       }
        const sid=t.sessionId,allocatedBeforeStop=t.globalSequence,insertedChars=t.metrics.inserted_chars;
        if(window.app.vault.configDir!=='.obsidian')throw Error('unexpected fixture config directory');
        await t.stopLogging('plugin_unload');
@@ -90,7 +104,8 @@ describe('Learning Coach synthetic offline comparison',()=>{
          quality={claim_available:!!claim,generated:claim?.generated_q??null,missing:report.capture?.missing_event_count??null,completeness:report.capture?.completeness??null,stream_claim_records:claim?Object.fromEntries(Object.entries(claim.streams).map(([k,v])=>[k,v.records])):null};
        }
        return {sid,allocatedBeforeStop,insertedChars,quality,performance:p.getPerformanceReport?.()??null};
-     },id);
+     },{id,kind:plan.case});
+     educationResourceReport=await browser.execute(()=>window.__devlabEducationResourceReport??null);
      integrity=await auditSession(path.join(root,'.devlab-runtime','vault','.obsidian','plugins',id,'logs'),collected.sid,collected);
      performanceReport=collected.performance;
      integrity.recorder_quality=collected.quality;
@@ -98,7 +113,7 @@ describe('Learning Coach synthetic offline comparison',()=>{
    }
    const processStats=await browser.execute(()=>{try{const m=process.memoryUsage();return {rss_bytes:m.rss,heap_used_bytes:m.heapUsed};}catch(_){return null;}});
    const row={...results,case:plan.case,vault_notes:plan.vault_notes,workload:plan.duration_seconds>0?'typing-pointer-endurance':'typing-pointer-short',duration_seconds:plan.duration_seconds,
-     appVersion:String(await browser.getObsidianVersion()),installerVersion:String(await browser.getObsidianInstallerVersion()),plugin:info,integrity,performance:performanceReport,process:processStats,endurance};
+     appVersion:String(await browser.getObsidianVersion()),installerVersion:String(await browser.getObsidianInstallerVersion()),plugin:info,integrity,performance:performanceReport,educational_resources:educationResourceReport,process:processStats,endurance};
    await saveBenchmark('learning-coach-benchmark',row);
    // Explicit aggregate-only stdout marker also survives service report-path issues.
    console.log('DEVLAB_BENCHMARK_JSON '+JSON.stringify({schema_version:'1.0.0',platform:process.platform,arch:process.arch,...row}));
