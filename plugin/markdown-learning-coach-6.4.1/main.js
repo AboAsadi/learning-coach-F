@@ -6085,6 +6085,8 @@ class TelemetrySubsystem {
     this.pendingRetryTimer = null;
     this.pendingRetryInterval = null;
     this.pendingRetryInFlight = false;
+    // Shared with the v4 transport and updater safety gate.
+    this.activeUploadRequests = new Set();
 
     this.heartbeatTimer = null;
     this.idleTimer = null;

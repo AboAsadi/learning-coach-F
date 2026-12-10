@@ -26,4 +26,5 @@ test('automatic recording, enrollment, uploads and retries remain enabled',()=>{
   assert.match(telemetry,/async startLogging/);
   assert.match(telemetry,/async stopLogging/);
   assert.match(telemetry,/scheduleBackgroundSessionTransfer/);
+  assert.match(telemetry,/this\\.activeUploadRequests = new Set\\(\\)/);
 });
