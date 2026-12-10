@@ -8,6 +8,8 @@ $scratch = $null
 $ruleName = $null
 $courseLog = $null
 $exitCode = 0
+$reportCreated = $false
+$script:ownedLauncherPids = [System.Collections.Generic.HashSet[int]]::new()
 
 function Assert-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -44,6 +46,8 @@ function Invoke-Prepare {
 function Invoke-Wdio {
     param([Parameter(Mandatory)][string]$Root, [Parameter(Mandatory)][string]$LogPath, [switch]$Offline)
     Set-DevLabEnvironment -Root $Root -Offline:$Offline
+    $beforePids = [System.Collections.Generic.HashSet[int]]::new()
+    foreach ($process in @(Get-LauncherProcesses)) { $beforePids.Add([int]$process.ProcessId) | Out-Null }
     Push-Location $harness
     try {
         $code = 0
@@ -51,6 +55,7 @@ function Invoke-Wdio {
         $code = $LASTEXITCODE
     } finally {
         Pop-Location
+        Capture-OwnedLauncherProcesses -Before $beforePids
     }
     if ($code -ne 0) { throw "WebdriverIO/Obsidian run failed with exit code $code. See the sanitized failure artifact." }
 }
@@ -62,11 +67,29 @@ function Get-ObsidianExecutable {
     }
     return $paths[0]
 }
-function Assert-NoPreexistingLauncher {
-    $processes = @(Get-CimInstance Win32_Process -Filter "Name='Obsidian.exe'" |
+function Get-LauncherProcesses {
+    return @(Get-CimInstance Win32_Process -Filter "Name='Obsidian.exe'" |
         Where-Object { $_.CommandLine -and $_.CommandLine.Contains('--tag=obsidian-launcher') })
+}
+function Assert-NoPreexistingLauncher {
+    $processes = @(Get-LauncherProcesses)
     if ($processes.Count -gt 0) {
         throw 'A pre-existing obsidian-launcher test process is running. Stop the previous test cleanly before starting another run.'
+    }
+}
+function Capture-OwnedLauncherProcesses {
+    param([Parameter(Mandatory)][System.Collections.Generic.HashSet[int]]$Before)
+    foreach ($process in @(Get-LauncherProcesses)) {
+        $processId = [int]$process.ProcessId
+        if (-not $Before.Contains($processId)) {
+            $script:ownedLauncherPids.Add($processId) | Out-Null
+        }
+    }
+}
+function Assert-OwnedLauncherStopped {
+    $remaining = @(Get-LauncherProcesses | Where-Object { $script:ownedLauncherPids.Contains([int]$_.ProcessId) })
+    if ($remaining.Count -gt 0) {
+        throw 'WebdriverIO left a tagged Obsidian process running after the session. The run is not considered clean.'
     }
 }
 function Enable-ObsidianEgressBlock {
@@ -163,7 +186,7 @@ describe("Obsidian Windows warm-up",()=>{
     Invoke-Prepare -Root $warm
     $warmLog = Join-Path $scratch 'warmup.log'
     Invoke-Wdio -Root $warm -LogPath $warmLog
-    Assert-NoPreexistingLauncher
+    Assert-OwnedLauncherStopped
     $obsidianExe = Get-ObsidianExecutable
 
     # Build and prepare the educational-only fixture before enabling the egress block.
@@ -183,6 +206,7 @@ describe("Obsidian Windows warm-up",()=>{
     Enable-ObsidianEgressBlock -Executable $obsidianExe
     $courseLog = Join-Path $scratch 'renderer.log'
     Invoke-Wdio -Root $course -LogPath $courseLog -Offline
+    Assert-OwnedLauncherStopped
 
     $markers = @{}
     foreach ($marker in @('DEVLAB_ADAPTIVE_RENDERER', 'DEVLAB_RESOURCE_RENDERER', 'DEVLAB_RESOURCE_WORKER')) {
@@ -231,14 +255,12 @@ describe("Obsidian Windows warm-up",()=>{
 } catch {
     $exitCode = 1
     Write-Warning $_
-    if (Test-Path -LiteralPath $report) { Write-SanitizedFailure -Message $_.Exception.Message }
+    if ($reportCreated -and (Test-Path -LiteralPath $report)) { Write-SanitizedFailure -Message $_.Exception.Message }
 } finally {
-    # Only terminate tagged launcher processes; never kill a user's normal Obsidian instance.
+    # Terminate only PIDs observed as newly created by this script's own WDIO invocations.
     try {
-        $tagged = @(Get-CimInstance Win32_Process -Filter "Name='Obsidian.exe'" |
-            Where-Object { $_.CommandLine -and $_.CommandLine.Contains('--tag=obsidian-launcher') })
-        foreach ($process in $tagged) {
-            Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue
+        foreach ($processId in $script:ownedLauncherPids) {
+            Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
         }
     } catch {
         Write-Warning "Could not clean up a tagged Obsidian test process: $($_.Exception.Message)"
