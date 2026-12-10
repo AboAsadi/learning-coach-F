@@ -46,6 +46,7 @@ function Invoke-Wdio {
     Set-DevLabEnvironment -Root $Root -Offline:$Offline
     Push-Location $harness
     try {
+        $code = 0
         & npm.cmd run test:e2e 2>&1 | Tee-Object -FilePath $LogPath
         $code = $LASTEXITCODE
     } finally {
@@ -54,8 +55,8 @@ function Invoke-Wdio {
     if ($code -ne 0) { throw "WebdriverIO/Obsidian run failed with exit code $code. See the sanitized failure artifact." }
 }
 function Get-ObsidianExecutable {
-    $matches = @(Get-ChildItem -LiteralPath $cache -Filter 'Obsidian.exe' -File -Recurse -ErrorAction SilentlyContinue)
-    $paths = @($matches | ForEach-Object { [IO.Path]::GetFullPath($_.FullName) } | Sort-Object -Unique)
+    $exeFiles = @(Get-ChildItem -LiteralPath $cache -Filter 'Obsidian.exe' -File -Recurse -ErrorAction SilentlyContinue)
+    $paths = @($exeFiles | ForEach-Object { [IO.Path]::GetFullPath($_.FullName) } | Sort-Object -Unique)
     if ($paths.Count -ne 1) {
         throw "Expected exactly one cached Obsidian.exe after the warm-up run; found $($paths.Count). Refusing to guess which executable to isolate."
     }
@@ -75,7 +76,8 @@ function Enable-ObsidianEgressBlock {
         throw 'Windows Defender Firewall service (MpsSvc) is not running. Refusing to run the renderer online.'
     }
     $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
-    if ($profiles.Count -eq 0 -or @($profiles | Where-Object { $_.Enabled -ne $true }).Count -gt 0) {
+    $disabledProfiles = @($profiles | Where-Object { $_.Enabled -ne $true })
+    if ($profiles.Count -eq 0 -or $disabledProfiles.Count -gt 0) {
         throw 'Windows Defender Firewall is not enabled for every active profile. Refusing to run the renderer online.'
     }
     $script:ruleName = 'LearningCoach-DevLab-Obsidian-Egress-' + [guid]::NewGuid().ToString('N')
@@ -91,7 +93,9 @@ function Enable-ObsidianEgressBlock {
 function Write-SanitizedFailure {
     param([string]$Message)
     try {
-        $safe = $Message.Replace($scratch, '[scratch]').Replace($repoRoot, '[repo]')
+        $safe = $Message
+        if ($scratch) { $safe = $safe.Replace($scratch, '[scratch]') }
+        $safe = $safe.Replace($repoRoot, '[repo]')
         $safe = [regex]::Replace($safe, 'https?://\S+', '[url]')
         [pscustomobject]@{
             status = 'failed'
@@ -122,7 +126,8 @@ try {
     $runnerTemp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
     $scratch = Join-Path $runnerTemp ('learning-coach-renderer-' + [guid]::NewGuid().ToString('N'))
     $cache = Join-Path $scratch 'obsidian-cache'
-    New-Item -ItemType Directory -Path $scratch, $cache | Out-Null
+    New-Item -ItemType Directory -Path $scratch | Out-Null
+    New-Item -ItemType Directory -Path $cache | Out-Null
     if (-not (Test-Path -LiteralPath (Join-Path $harness 'package.json'))) {
         throw 'Pinned local DevLab harness is missing from learning-coach-F.'
     }
@@ -163,7 +168,8 @@ describe("Obsidian Windows warm-up",()=>{
 
     # Build and prepare the educational-only fixture before enabling the egress block.
     $course = Join-Path $scratch 'course'
-    New-Item -ItemType Directory -Path $course, (Join-Path $course 'specs'), (Join-Path $course 'vault') | Out-Null
+    New-Item -ItemType Directory -Path $course | Out-Null
+    New-Item -ItemType Directory -Path (Join-Path $course 'specs'), (Join-Path $course 'vault') | Out-Null
     & node (Join-Path $repoRoot 'devlab\phase4\build-resource-fixture.mjs') (Join-Path $course 'plugin') |
         Set-Content -LiteralPath (Join-Path $report 'source.json') -Encoding utf8NoBOM
     if ($LASTEXITCODE -ne 0) { throw "Building the synthetic educational fixture failed with exit code $LASTEXITCODE." }
@@ -224,7 +230,7 @@ describe("Obsidian Windows warm-up",()=>{
     Write-Output 'Windows self-hosted actual Obsidian renderer, adaptive policy and Web Worker checks passed.'
 } catch {
     $exitCode = 1
-    Write-Error $_
+    Write-Warning $_
     if (Test-Path -LiteralPath $report) { Write-SanitizedFailure -Message $_.Exception.Message }
 } finally {
     # Only terminate tagged launcher processes; never kill a user's normal Obsidian instance.
@@ -243,7 +249,7 @@ describe("Obsidian Windows warm-up",()=>{
             Remove-NetFirewallRule -Name $ruleName -ErrorAction Stop
             Write-Output 'Temporary Obsidian egress firewall rule removed.'
         } catch {
-            Write-Error "CRITICAL: could not remove temporary firewall rule '$ruleName': $($_.Exception.Message)"
+            Write-Warning "CRITICAL: could not remove temporary firewall rule '$ruleName': $($_.Exception.Message)"
             $exitCode = 1
         }
     }
