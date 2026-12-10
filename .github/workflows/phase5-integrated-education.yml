@@ -19,6 +19,9 @@ jobs:
   combined:
     runs-on: [self-hosted, windows, x64]
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: cmd
     steps:
       - uses: actions/checkout@v5
         with:
