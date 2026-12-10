@@ -10,7 +10,7 @@ on:
       vault_notes:
         description: Synthetic vault size
         type: choice
-        options: ['100', '5000', '20000']
+        options: ['100', '1000', '5000', '20000', '50000']
         default: '100'
       repeats:
         description: Repeated runs per case (5 for comparison)
@@ -45,7 +45,7 @@ jobs:
           bash -n devlab/run-comparison.sh devlab/harness/scripts/run-isolated-linux.sh
           node --check devlab/specs/learning-coach.e2e.mjs
           node --test devlab/tests/*.test.mjs
-      - name: Compare reference, baseline, observe, balanced
+      - name: Compare reference, baseline and five educational resource modes
         env:
           VAULT_NOTES: ${{ inputs.vault_notes || '100' }}
           REPEATS: ${{ inputs.repeats || '1' }}
