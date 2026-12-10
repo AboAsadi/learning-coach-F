@@ -1,0 +1,3 @@
+# Phase 5 renderer exit gate
+
+This path intentionally triggers the Phase 4/5 resource manager and actual Obsidian Renderer workflows when the Phase 6 branch is proposed. A green result must include a real assigned runner and executed steps; a queued/cancelled job, empty runner name, zero steps, or missing job log is not a pass. The Renderer gate includes the real Chromium Web Worker, DOM equivalence, idle/close cleanup and bounded resource checks.

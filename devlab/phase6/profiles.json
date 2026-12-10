@@ -44,7 +44,7 @@
       "storage": "nvme",
       "execution": "native-8cpu32gb-runner",
       "storageSimulation": "NVMe must be independently attested; GitHub larger-runner SSD spec is not NVMe proof",
-      "availability": "optional-8cpu32gb-runner-and-nvme-attestation"
+      "availability": "optional-nvme-8cpu32gb-runner"
     }
   ],
   "vaultProfiles": [

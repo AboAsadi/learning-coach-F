@@ -4,6 +4,7 @@ profile="$1"
 case "$profile" in
   very-low)
     docker run --rm --cpus=2 --memory=4g --memory-swap=4g -v "$GITHUB_WORKSPACE:/workspace" -w /workspace node:22-bookworm node devlab/phase6/scenario-runner.mjs --profile very-low --scenario heavy-usage
+    docker run --rm --cpus=2 --memory=4g --memory-swap=4g -v "$GITHUB_WORKSPACE:/workspace" -w /workspace node:22-bookworm node devlab/phase6/scenario-runner.mjs --profile very-low --scenario memory-pressure --memory-mib 512
     docker run --rm --cpus=2 --memory=4g --memory-swap=4g -v "$GITHUB_WORKSPACE:/workspace" -w /workspace node:22-bookworm node devlab/phase6/scenario-runner.mjs --profile very-low --scenario slow-disk
     ;;
   low)

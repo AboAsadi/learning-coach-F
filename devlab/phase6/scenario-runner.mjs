@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 import {Worker} from 'node:worker_threads';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import {once} from 'node:events';
 import {pathToFileURL} from 'node:url';
@@ -100,7 +100,8 @@ async function runnerInfo(){
   if(memory!=='max')cgroup.memoryBytes=Number(memory);
   cgroup.source='cgroup-v2';
  }catch{}
- return {platform:process.platform,arch:process.arch,availableCpus:os.availableParallelism(),reportedCpus:os.cpus().length,totalRamBytes:os.totalmem(),freeRamBytes:os.freemem(),cgroup};
+ let storageDevices=[];if(process.platform==='linux'){try{storageDevices=execFileSync('lsblk',['-dn','-o','NAME,ROTA'],{encoding:'utf8'}).trim().split('\n').filter(Boolean).map(line=>{const [name,rota]=line.trim().split(/\s+/);return {name,rotational:rota==='1'};});}catch{}}
+ return {platform:process.platform,arch:process.arch,availableCpus:os.availableParallelism(),reportedCpus:os.cpus().length,totalRamBytes:os.totalmem(),freeRamBytes:os.freemem(),cgroup,storageDevices};
 }
 const PROFILES={
  'very-low':{cpu:2,ramMiB:4096,container:true},
@@ -117,6 +118,7 @@ async function assertProfile(profile,info){
  }else{
   if(info.availableCpus<p.cpu)throw new Error('runner_cpu_capacity_insufficient');
   if(info.totalRamBytes<p.ramMiB*1024*1024*.90)throw new Error('runner_memory_capacity_insufficient');
+  if(profile==='very-high'&&!info.storageDevices.some(x=>/^nvme/.test(x.name)&&!x.rotational))throw new Error('nvme_device_not_detected');
  }
 }
 export async function runScenario(scenario,{profile=null,memoryMiB=128,latencyMs=20}={}){
