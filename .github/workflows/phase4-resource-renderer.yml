@@ -1,14 +1,6 @@
 name: Phase 4 actual educational resource renderer (Windows self-hosted)
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/phase5-integrated-education]
-    paths:
-      - 'devlab/phase4/**'
-      - 'devlab/harness/**'
-      - 'devlab/reference/**'
-      - 'plugin/markdown-learning-coach-6.4.1/src/resource-manager.cjs'
-      - '.github/workflows/phase4-resource-renderer.yml'
   pull_request:
     paths:
       - 'devlab/phase4/**'
