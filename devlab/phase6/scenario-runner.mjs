@@ -24,11 +24,11 @@ async function memoryLoad(bytes){
  const touched=buffer.length,after=process.memoryUsage().rss;
  return {allocatedBytes:touched,rssBefore:before,rssAfter:after,rssDelta:after-before,checksum:buffer[0]+buffer[buffer.length-1]};
 }
-async function workload(root,count){
+async function workload(root,count,prefix='0'){
  const start=performance.now();let bytes=0;
  for(let i=0;i<count;i++){
   const value='# synthetic '+i+'\n\n'+('markdown content '.repeat(64))+i;
-  const digest=sha(value),file=path.join(root,'work-'+i+'.md');
+  const digest=sha(value),file=path.join(root,'work-'+prefix+'-'+i+'.md');
   await writeFile(file,value,{flag:'wx'});const read=await readFile(file,'utf8');
   if(sha(read)!==digest)throw new Error('synthetic_workload_integrity');
   bytes+=Buffer.byteLength(value);
@@ -130,7 +130,7 @@ export async function runScenario(scenario,{profile=null,memoryMiB=128,latencyMs
    const cpu=process.cpuUsage(before);result={idleMs:300,cpuUserUs:cpu.user,cpuSystemUs:cpu.system,rssBeforeBytes:rss,rssAfterBytes:process.memoryUsage().rss};
   }else if(scenario==='normal-usage')result=await workload(root,20);
   else if(scenario==='heavy-usage'){
-   const groups=await Promise.all(Array.from({length:4},()=>workload(root,20)));
+   const groups=await Promise.all(Array.from({length:4},(_,group)=>workload(root,20,'g'+group)));
    result={groups:groups.length,operations:groups.reduce((n,x)=>n+x.operations,0),bytes:groups.reduce((n,x)=>n+x.bytes,0),wallMs:Math.max(...groups.map(x=>x.wallMs))};
   }else if(scenario==='cpu-contention'){
    const load=cpuLoad(350);const work=workload(root,20);const [cpu,io]=await Promise.all([load,work]);result={cpu,work:io};
