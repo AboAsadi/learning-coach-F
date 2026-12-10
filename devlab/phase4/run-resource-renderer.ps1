@@ -100,7 +100,8 @@ function Enable-ObsidianEgressBlock {
     }
     $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore)
     $disabledProfiles = @($profiles | Where-Object { $_.Enabled -ne $true })
-    if ($profiles.Count -eq 0 -or $disabledProfiles.Count -gt 0) {
+    $localRulesBlocked = @($profiles | Where-Object { $_.AllowLocalFirewallRules -eq $false })
+    if ($profiles.Count -eq 0 -or $disabledProfiles.Count -gt 0 -or $localRulesBlocked.Count -gt 0) {
         throw 'Windows Defender Firewall is not enabled for every active profile. Refusing to run the renderer online.'
     }
     $script:ruleName = 'LearningCoach-DevLab-Obsidian-Egress-' + [guid]::NewGuid().ToString('N')
