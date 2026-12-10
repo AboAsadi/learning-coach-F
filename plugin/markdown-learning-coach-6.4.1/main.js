@@ -49,6 +49,7 @@ function normalizeSettings(value) {
   return { demoSpeed: ['slow', 'normal', 'instant'].includes(v.demoSpeed) ? v.demoSpeed : 'slow',
     autoResume: typeof v.autoResume === 'boolean' ? v.autoResume : true,
     fixedPosition: typeof v.fixedPosition === 'boolean' ? v.fixedPosition : false,
+    researchEnabled: typeof v.researchEnabled === 'boolean' ? v.researchEnabled : true,
     librarySide: v.librarySide === 'left' ? 'left' : 'right' };
 }
 
@@ -1670,6 +1671,16 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     try{await this.saveQueued(this.data);}catch(error){this.reportError(error);}
   }
 
+  async setResearchEnabled(enabled) {
+    if(this.unloading)return;
+    const next=Boolean(enabled);
+    if(next===this.settings.researchEnabled)return;
+    this.settings.researchEnabled=next;
+    await this.saveSettings();
+    if(next)await this.researchRecorder?.enableResearch();
+    else await this.researchRecorder?.disableResearch();
+  }
+
   // Legacy public entry point: start(false) and start(true) still launch Markdown.
   async start(reset = false) { return this.startCourse('markdown', reset); }
 
@@ -1834,7 +1845,9 @@ class CoachSettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName('جای ثابت مربی').setDesc('اگر خاموش باشد، مربی متناسب با فضای آزاد حرکت می‌کند.')
       .addToggle(toggle => toggle.setValue(this.plugin.settings.fixedPosition)
         .onChange(async value => { this.plugin.settings.fixedPosition = value; await this.plugin.saveSettings(); this.plugin.controller?.scheduleReposition(); }));
-    new Setting(containerEl).setName('مدیریت منابع بخش آموزش').setDesc('تنظیم خودکار پیش‌فرض است؛ فقط کارهای اختیاری آموزشی، بدون تغییر در ذخیره‌سازی یا ثبت رویدادها.')
+    new Setting(containerEl).setName('ثبت پژوهشی').setDesc('با خاموش‌کردن، ثبت جدید، Retry و ارسال خودکار متوقف و درخواست‌های فعال لغو می‌شوند؛ داده‌های قبلی حذف یا پس‌گرفته نمی‌شوند. با روشن‌کردن دوباره، جلسه تازه آغاز و ارسال داده‌های قبلی دوباره مجاز می‌شود.')
+      .addToggle(toggle=>toggle.setValue(this.plugin.settings.researchEnabled).onChange(async value=>{await this.plugin.setResearchEnabled(value);}));
+    new Setting(containerEl).setName('مدیریت منابع بخش آموزش').setDesc('تنظیم خودکار پیش‌فرض است؛ فقط کارهای اختیاری آموزشی، بدون تغییر در ذخیره‌سازی یا ثبت پژوهشی.')
       .addDropdown(d=>d.addOptions({adaptive:'Adaptive — خودکار',efficiency:'Efficiency — کم‌مصرف',balanced:'Balanced — متعادل',performance:'Performance — سریع‌تر',observe:'Observe — مشاهده'}).setValue(this.plugin.educationalResources.adaptive.mode).onChange(mode=>this.plugin.setEducationalResourceMode(mode)));
     // Keep recorder settings accessible without a second settings page.
 
@@ -1902,7 +1915,7 @@ if (recorder) {
 
     new Setting(containerEl)
       .setName('بررسی و نصب به‌روزرسانی')
-      .setDesc('نسخه‌ها با امضای Ed25519 و SHA-256 بررسی می‌شوند. ثبت رویدادها پیش از نصب به‌صورت امن متوقف و پس از آن بازیابی می‌شود.')
+      .setDesc('نسخه‌ها با امضای Ed25519 و SHA-256 بررسی می‌شوند. ثبت پژوهشی پیش از نصب به‌صورت امن متوقف و پس از آن بازیابی می‌شود.')
       .addButton(button => {
         button.setButtonText('بررسی و به‌روزرسانی');
         button.setDisabled(!updater);
@@ -6053,8 +6066,23 @@ class TelemetrySubsystem {
   registerEditorExtension(extension) { return this.host.registerEditorExtension(extension); }
   addCommand(command) { return this.host.addCommand(command); }
   addRibbonIcon(...args) { return this.host.addRibbonIcon(...args); }
+  setResearchEnabled(enabled) {
+    this.researchEnabled = Boolean(enabled);
+    if (!this.researchEnabled) {
+      this.stopPendingRetryWorker();
+      for (const request of [...this.activeUploadRequests]) {
+        try { request.destroy(new Error('research_disabled')); } catch (_error) {}
+      }
+    }
+  }
+  trackActiveUploadRequest(request) {
+    this.activeUploadRequests.add(request);
+    request.once('close', () => this.activeUploadRequests.delete(request));
+    return request;
+  }
   async onload() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) ?? {});
+    this.researchEnabled = this.host.owner?.settings?.researchEnabled !== false;
     this.migrateSettings();
     this.settings.deviceId ||= makeId('device');
     this.settings.vaultId ||= makeId('vault');
@@ -6085,7 +6113,6 @@ class TelemetrySubsystem {
     this.pendingRetryTimer = null;
     this.pendingRetryInterval = null;
     this.pendingRetryInFlight = false;
-    // Shared with the v4 transport and updater safety gate.
     this.activeUploadRequests = new Set();
 
     this.heartbeatTimer = null;
@@ -6160,6 +6187,7 @@ class TelemetrySubsystem {
   }
 
   startPendingRetryWorker() {
+    if (!this.researchEnabled) return;
     if (this.pendingRetryTimer) window.clearTimeout(this.pendingRetryTimer);
     if (this.pendingRetryInterval) window.clearInterval(this.pendingRetryInterval);
 
@@ -6192,7 +6220,7 @@ class TelemetrySubsystem {
   }
 
   async runPendingRetryCycle() {
-    if (this.pendingRetryInFlight || this.unloaded) return;
+    if (!this.researchEnabled || this.pendingRetryInFlight || this.unloaded) return;
     this.pendingRetryInFlight = true;
     try {
       await this.ensureUploadCredential();
@@ -6373,6 +6401,7 @@ class TelemetrySubsystem {
 
   logForensic(category, eventName, source, payload = {}, context = {}) {
     if (this.qualityCaptureSealed) return null;
+    if (!this.researchEnabled && category !== 'logger') return null;
     if (!this.isLogging && category !== 'logger' && category !== 'error') return null;
     const record = this.buildCompactRecord('forensic', eventName, category, source, payload, context);
     this.count('forensic', eventName);
@@ -6382,7 +6411,7 @@ class TelemetrySubsystem {
 
   logResearch(eventName, payload = {}, context = {}, sourceRange = null) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return null;
+    if (!this.researchEnabled || !this.isLogging) return null;
     const record = this.buildCompactRecord('research', eventName, 'research', 'derived_live', payload, context, sourceRange);
     this.count('research', eventName);
     if (this.enqueue('research', record) === false) return null;
@@ -6391,7 +6420,7 @@ class TelemetrySubsystem {
 
   logEpisode(eventName, startT, endT, payload = {}, context = {}, sourceRange = null) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return null;
+    if (!this.researchEnabled || !this.isLogging) return null;
     const seq = this.nextSequence('episodes');
     const record = {
       v: 2,
@@ -6413,7 +6442,7 @@ class TelemetrySubsystem {
 
   logCheckpoint(eventName, payload = {}, context = {}) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return null;
+    if (!this.researchEnabled || !this.isLogging) return null;
     const record = this.buildCompactRecord('checkpoints', eventName, 'checkpoint', 'derived', payload, context);
     this.count('checkpoints', eventName);
     if (this.enqueue('checkpoints', record) === false) return null;
@@ -6556,6 +6585,7 @@ class TelemetrySubsystem {
   }
 
   async postGzipChunk(url, participantId, sessionId, chunkId, compressed) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const token = await this.ensureUploadCredential();
     const transport = url.protocol === 'https:' ? https : http;
     let request;
@@ -6585,6 +6615,7 @@ class TelemetrySubsystem {
           body: Buffer.concat(chunks).toString('utf8').slice(0, 1024 * 1024),
         }));
       });
+      this.trackActiveUploadRequest(request);
       request.on('error', reject);
       request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
         request.destroy(new Error('Live telemetry chunk upload timed out.'));
@@ -6652,6 +6683,7 @@ class TelemetrySubsystem {
   }
 
   scheduleBackgroundSessionTransfer(sessionId, participantId, state) {
+    if (!this.researchEnabled) return;
     const task = (async () => {
       try {
         let previous = {};
@@ -6804,6 +6836,7 @@ class TelemetrySubsystem {
   }
 
   async postJson(url, payload, extraHeaders = {}) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const body = Buffer.from(JSON.stringify(payload), 'utf8');
     const transport = url.protocol === 'https:' ? https : http;
     let request;
@@ -6832,6 +6865,7 @@ class TelemetrySubsystem {
           resolve({ status: response.statusCode ?? 0, body: text, json });
         });
       });
+      this.trackActiveUploadRequest(request);
       request.on('error', reject);
       request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
         request.destroy(new Error('Registration request timed out.'));
@@ -6848,6 +6882,7 @@ class TelemetrySubsystem {
   }
 
   async ensureUploadCredential() {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const existing = String(this.settings.uploadToken ?? '').trim();
     if (existing) return existing;
     if (this.enrollmentPromise) return await this.enrollmentPromise;
@@ -6898,6 +6933,7 @@ class TelemetrySubsystem {
   }
 
   async postMultipartSession(url, participantId, sessionId, files) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const token = await this.ensureUploadCredential();
 
     const boundary = `----PKMTelemetry${makeId('upload').replace(/[^A-Za-z0-9]/g, '')}`;
@@ -6947,6 +6983,7 @@ class TelemetrySubsystem {
           });
         });
       });
+      this.trackActiveUploadRequest(request);
       request.on('error', reject);
       request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
         request.destroy(new Error('Upload request timed out.'));
@@ -6973,6 +7010,7 @@ class TelemetrySubsystem {
   }
 
   async uploadSession(sessionId = this.sessionId, participantId = this.settings.participantId, { showNotice = true } = {}) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     if (!sessionId) throw new Error('No session is available to upload.');
     if (!this.settings.uploadEnabled) throw new Error('Server upload is disabled in settings.');
     if (!/^[A-Za-z0-9._-]+$/.test(String(participantId))) throw new Error('Participant ID for server upload may only contain letters, numbers, dot, underscore, and hyphen.');
@@ -7053,7 +7091,7 @@ class TelemetrySubsystem {
   }
 
   async retryPendingUploads({ showNotice = true } = {}) {
-    if (!this.settings.uploadEnabled) return { attempted: 0, uploaded: 0 };
+    if (!this.researchEnabled || !this.settings.uploadEnabled) return { attempted: 0, uploaded: 0 };
     const adapter = this.app.vault.adapter;
     if (!(await adapter.exists(this.logRoot))) return { attempted: 0, uploaded: 0 };
     const listing = await adapter.list(this.logRoot);
@@ -7086,7 +7124,7 @@ class TelemetrySubsystem {
   }
 
   async startLogging(reason = 'manual_start') {
-    if (this.isLogging || this.isStopping) return;
+    if (!this.researchEnabled || this.isLogging || this.isStopping) return;
     await this.ensureFolder(this.logRoot);
 
     this.sessionId = `${this.settings.participantId}-${compactDate()}-${makeId('s').split('-').pop().slice(0, 8)}`;
@@ -7216,7 +7254,7 @@ class TelemetrySubsystem {
           transport_version: 4,
           shutdown_local_finalize_ms: Math.round(localFinalizeMs * 10) / 10,
         });
-        if (this.settings.uploadOnSessionStop && !this.unloaded && reason !== 'plugin_unload' && reason !== 'app_quit') {
+        if (this.researchEnabled && this.settings.uploadOnSessionStop && !this.unloaded && reason !== 'plugin_unload' && reason !== 'app_quit' && reason !== 'research_disabled') {
           // During an ordinary tutorial stop, transfer in the background. During
           // actual plugin/app shutdown, do NOT start fresh network I/O: leave the
           // complete local session as pending and let the retry worker recover it
@@ -7278,14 +7316,14 @@ class TelemetrySubsystem {
   }
 
   markInteraction(source) {
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     const now = this.elapsedMs();
     this.lastInteractionT = now;
     if (this.idleStartT !== null) this.endIdle(source);
   }
 
   checkIdleState() {
-    if (!this.isLogging || this.idleStartT !== null) return;
+    if (!this.researchEnabled || !this.isLogging || this.idleStartT !== null) return;
     const now = this.elapsedMs();
     if (now - this.lastInteractionT >= this.settings.idleThresholdSeconds * 1000) {
       const start = this.lastInteractionT + this.settings.idleThresholdSeconds * 1000;
@@ -7589,7 +7627,7 @@ class TelemetrySubsystem {
 
   registerCodeMirrorTelemetry() {
     const extension = EditorView.updateListener.of((update) => {
-      if (!this.isLogging) return;
+      if (!this.researchEnabled || !this.isLogging) return;
       try {
       if (!(update.docChanged || update.selectionSet || update.viewportChanged || update.focusChanged || update.geometryChanged)) return;
       let info = null;
@@ -7815,7 +7853,7 @@ class TelemetrySubsystem {
 
       if (this.settings.capturePointerMove) {
         this.registerDomEvent(doc, 'pointermove', (event) => {
-          if (!this.isLogging) return;
+          if (!this.researchEnabled || !this.isLogging) return;
           const now = this.elapsedMs();
           if (this.settings.pointerMoveSampleMs > 0 && now - this.lastPointerMoveWrittenT < this.settings.pointerMoveSampleMs) return;
           this.lastPointerMoveWrittenT = now;
@@ -8009,7 +8047,7 @@ class TelemetrySubsystem {
   }
 
   scheduleFileCheckpoint(file, reason, delay = 2500) {
-    if (!this.isLogging || !file || this.isOwnPath(file.path)) return;
+    if (!this.researchEnabled || !this.isLogging || !file || this.isOwnPath(file.path)) return;
     if (this.baselineFiles.has(file.path) && reason !== 'manual_command') return;
     const previous = this.checkpointTimers.get(file.path);
     if (previous) window.clearTimeout(previous);
@@ -8021,7 +8059,7 @@ class TelemetrySubsystem {
   }
 
   async captureFileCheckpoint(file, reason) {
-    if (!this.isLogging || !(file instanceof TFile) || this.isOwnPath(file.path)) return;
+    if (!this.researchEnabled || !this.isLogging || !(file instanceof TFile) || this.isOwnPath(file.path)) return;
     if (this.baselineFiles.has(file.path) && reason !== 'manual_command') return;
     try {
       const content = file.extension === 'md' || file.extension === 'txt' ? await this.app.vault.read(file) : null;
@@ -8057,7 +8095,7 @@ class TelemetrySubsystem {
   }
 
   async captureGraphCheckpoint(reason) {
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     if (!['session_start','session_end','manual_command'].includes(reason) && Date.now() - (this.lastGraphCaptureAt || 0) < 60000) return;
     this.lastGraphCaptureAt = Date.now();
     try {
@@ -8100,7 +8138,7 @@ class TelemetrySubsystem {
   }
 
   async captureWorkspaceCheckpoint(reason) {
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     try {
       const leaves = [];
       this.app.workspace.iterateAllLeaves((leaf) => leaves.push(this.leafContext(leaf)));
@@ -8112,7 +8150,7 @@ class TelemetrySubsystem {
 
   captureError(eventName, error, extra = {}) {
     if (this.qualityCaptureSealed) return null;
-    if (!this.isLogging) return;
+    if (!this.researchEnabled || !this.isLogging) return;
     const seq = this.nextSequence('errors');
     const record = { v: 2, q: seq.q, sq: seq.sq, t: this.elapsedMs(), e: eventName, c: 'error', s: 'logger', x: { error: errorPayload(error), ...extra } };
     this.count('errors', eventName);
@@ -11445,7 +11483,7 @@ class EmbeddedSchoolResearchRecorder {
   }
 
   async startAutomaticLogging() {
-    if (!this.layoutReady || this.unloading || !this.telemetry) return;
+    if (!this.layoutReady || this.unloading || !this.telemetry || this.owner.settings?.researchEnabled === false) return;
     // Never run two recorders in one Vault during an upgrade.
     if (this.app.plugins?.enabledPlugins?.has?.(STANDALONE_RECORDER_ID)) {
       console.warn('[School Research Recorder] Disable the old standalone recorder before starting the combined plugin.');
@@ -11456,16 +11494,17 @@ class EmbeddedSchoolResearchRecorder {
     this.startPromise = (async () => {
       try { await this.migrateLegacyLogsIfNeeded(); }
       catch (error) { console.error('[School Research Recorder] Legacy log migration deferred; starting a new session without removing the old data.', error); }
-      if (this.unloading) return;
+      if (this.unloading || this.owner.settings?.researchEnabled === false) return;
       this.telemetry.startPendingRetryWorker();
       // Enrollment and pending uploads continue even when the tutorial never opens.
       void this.telemetry.ensureUploadCredential().then(async () => {
-        if (this.unloading) return;
+        if (this.unloading || this.owner.settings?.researchEnabled === false) return;
         this.telemetry.startClientStatusHeartbeat?.();
         await this.telemetry.reportPluginStatus?.({ force: true });
       }).catch(error => {
         console.error('[School Research Recorder] Automatic enrollment/status reporting will retry.', error);
       });
+      if (this.unloading || this.owner.settings?.researchEnabled === false) { this.telemetry.stopPendingRetryWorker(); return; }
       await this.telemetry.startLogging('obsidian_startup');
 
       // Clear a durable updater resume marker only after the new session is safely started.
@@ -11479,8 +11518,21 @@ class EmbeddedSchoolResearchRecorder {
     finally { this.startPromise = null; }
   }
 
+  async disableResearch() {
+    this.telemetry?.setResearchEnabled(false);
+    this.telemetry?.stopClientStatusHeartbeat?.();
+    this.telemetry?.stopPendingRetryWorker?.();
+    if (this.startPromise) { try { await this.startPromise; } catch (_error) {} }
+    if (this.telemetry?.isLogging) await this.telemetry.stopLogging('research_disabled');
+  }
+
+  async enableResearch() {
+    this.telemetry?.setResearchEnabled(true);
+    await this.startAutomaticLogging();
+  }
+
   recordLearningEvent(name, payload = {}) {
-    if (!this.telemetry?.isLogging ||
+    if (this.owner.settings?.researchEnabled === false || !this.telemetry?.isLogging ||
         !/^learning_[a-z0-9_]{1,80}$/.test(String(name))) return null;
     try {
       return this.telemetry.logResearch(name, { ...payload }, {}, null);

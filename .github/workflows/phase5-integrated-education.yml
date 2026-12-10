@@ -12,7 +12,6 @@ on:
       - 'plugin/markdown-learning-coach-6.4.1/src/90-telemetry-05-telemetry-subsystem.js'
       - 'plugin/markdown-learning-coach-6.4.1/src/94-embedded-recorder.js'
       - 'plugin/markdown-learning-coach-6.4.1/src/20-tutorial-controller.js'
-      - 'plugin/markdown-learning-coach-6.4.1/tests/recorder-always-on.test.cjs'
 permissions:
   contents: read
 jobs:
@@ -39,7 +38,7 @@ jobs:
       - name: Resource regression and reproducible build
         working-directory: plugin/markdown-learning-coach-6.4.1
         run: |
-          node --test tests/resource-manager.test.cjs tests/adaptive-resource.test.cjs tests/recorder-always-on.test.cjs
+          node --test tests/resource-manager.test.cjs tests/adaptive-resource.test.cjs tests/research-gate.test.cjs
           node build.mjs
           node --check main.js
           git diff --exit-code -- main.js
