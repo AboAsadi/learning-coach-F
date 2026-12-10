@@ -45,7 +45,6 @@ function normalizeSettings(value) {
   return { demoSpeed: ['slow', 'normal', 'instant'].includes(v.demoSpeed) ? v.demoSpeed : 'slow',
     autoResume: typeof v.autoResume === 'boolean' ? v.autoResume : true,
     fixedPosition: typeof v.fixedPosition === 'boolean' ? v.fixedPosition : false,
-    researchEnabled: typeof v.researchEnabled === 'boolean' ? v.researchEnabled : true,
     librarySide: v.librarySide === 'left' ? 'left' : 'right' };
 }
 
