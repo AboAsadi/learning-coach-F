@@ -290,8 +290,18 @@ class TelemetrySubsystem {
   registerEditorExtension(extension) { return this.host.registerEditorExtension(extension); }
   addCommand(command) { return this.host.addCommand(command); }
   addRibbonIcon(...args) { return this.host.addRibbonIcon(...args); }
+  setResearchEnabled(enabled) {
+    this.researchEnabled = Boolean(enabled);
+    if (!this.researchEnabled) {
+      this.stopPendingRetryWorker();
+      for (const request of [...this.activeUploadRequests]) {
+        try { request.destroy(new Error('research_disabled')); } catch (_error) {}
+      }
+    }
+  }
   async onload() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) ?? {});
+    this.researchEnabled = this.host.owner?.settings?.researchEnabled !== false;
     this.migrateSettings();
     this.settings.deviceId ||= makeId('device');
     this.settings.vaultId ||= makeId('vault');
@@ -396,6 +406,7 @@ class TelemetrySubsystem {
   }
 
   startPendingRetryWorker() {
+    if (!this.researchEnabled) return;
     if (this.pendingRetryTimer) window.clearTimeout(this.pendingRetryTimer);
     if (this.pendingRetryInterval) window.clearInterval(this.pendingRetryInterval);
 
@@ -428,7 +439,7 @@ class TelemetrySubsystem {
   }
 
   async runPendingRetryCycle() {
-    if (this.pendingRetryInFlight || this.unloaded) return;
+    if (!this.researchEnabled || this.pendingRetryInFlight || this.unloaded) return;
     this.pendingRetryInFlight = true;
     try {
       await this.ensureUploadCredential();
@@ -792,6 +803,7 @@ class TelemetrySubsystem {
   }
 
   async postGzipChunk(url, participantId, sessionId, chunkId, compressed) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const token = await this.ensureUploadCredential();
     const transport = url.protocol === 'https:' ? https : http;
     let request;
@@ -888,6 +900,7 @@ class TelemetrySubsystem {
   }
 
   scheduleBackgroundSessionTransfer(sessionId, participantId, state) {
+    if (!this.researchEnabled) return;
     const task = (async () => {
       try {
         let previous = {};
@@ -1040,6 +1053,7 @@ class TelemetrySubsystem {
   }
 
   async postJson(url, payload, extraHeaders = {}) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const body = Buffer.from(JSON.stringify(payload), 'utf8');
     const transport = url.protocol === 'https:' ? https : http;
     let request;
@@ -1084,6 +1098,7 @@ class TelemetrySubsystem {
   }
 
   async ensureUploadCredential() {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const existing = String(this.settings.uploadToken ?? '').trim();
     if (existing) return existing;
     if (this.enrollmentPromise) return await this.enrollmentPromise;
@@ -1134,6 +1149,7 @@ class TelemetrySubsystem {
   }
 
   async postMultipartSession(url, participantId, sessionId, files) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     const token = await this.ensureUploadCredential();
 
     const boundary = `----PKMTelemetry${makeId('upload').replace(/[^A-Za-z0-9]/g, '')}`;
@@ -1209,6 +1225,7 @@ class TelemetrySubsystem {
   }
 
   async uploadSession(sessionId = this.sessionId, participantId = this.settings.participantId, { showNotice = true } = {}) {
+    if (!this.researchEnabled) throw new Error('research_disabled');
     if (!sessionId) throw new Error('No session is available to upload.');
     if (!this.settings.uploadEnabled) throw new Error('Server upload is disabled in settings.');
     if (!/^[A-Za-z0-9._-]+$/.test(String(participantId))) throw new Error('Participant ID for server upload may only contain letters, numbers, dot, underscore, and hyphen.');
@@ -1289,7 +1306,7 @@ class TelemetrySubsystem {
   }
 
   async retryPendingUploads({ showNotice = true } = {}) {
-    if (!this.settings.uploadEnabled) return { attempted: 0, uploaded: 0 };
+    if (!this.researchEnabled || !this.settings.uploadEnabled) return { attempted: 0, uploaded: 0 };
     const adapter = this.app.vault.adapter;
     if (!(await adapter.exists(this.logRoot))) return { attempted: 0, uploaded: 0 };
     const listing = await adapter.list(this.logRoot);
@@ -1322,7 +1339,7 @@ class TelemetrySubsystem {
   }
 
   async startLogging(reason = 'manual_start') {
-    if (this.isLogging || this.isStopping) return;
+    if (!this.researchEnabled || this.isLogging || this.isStopping) return;
     await this.ensureFolder(this.logRoot);
 
     this.sessionId = `${this.settings.participantId}-${compactDate()}-${makeId('s').split('-').pop().slice(0, 8)}`;
@@ -1452,7 +1469,7 @@ class TelemetrySubsystem {
           transport_version: 4,
           shutdown_local_finalize_ms: Math.round(localFinalizeMs * 10) / 10,
         });
-        if (this.settings.uploadOnSessionStop && !this.unloaded && reason !== 'plugin_unload' && reason !== 'app_quit') {
+        if (this.researchEnabled && this.settings.uploadOnSessionStop && !this.unloaded && reason !== 'plugin_unload' && reason !== 'app_quit' && reason !== 'research_disabled') {
           // During an ordinary tutorial stop, transfer in the background. During
           // actual plugin/app shutdown, do NOT start fresh network I/O: leave the
           // complete local session as pending and let the retry worker recover it
