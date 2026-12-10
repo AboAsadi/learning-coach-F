@@ -14,8 +14,8 @@ GitHub Actions بستر اصلی CI و اجرای ماتریس آزمایش اس
 
 متغیرهای اختیاری GitHub:
 - `DEVLAB_4CPU_16GB_RUNNER`: label دقیق Runner بزرگ‌تر ۴/۱۶.
-- `DEVLAB_NVME_8CPU_32GB_RUNNER`: label دقیق Runner خودمیزبان ۸/۳۲ با NVMe واقعی؛ وجود دستگاه NVMe نیز با lsblk بررسی می‌شود.
-- `DEVLAB_NVME_8CPU_32GB_RUNNER`: label خودمیزبان ۸/۳۲ با NVMe تأییدشده.
+- `DEVLAB_4CPU_16GB_RUNNER`: label یک Runner لینوکسی ۴/۱۶ برای Medium و High.
+- `DEVLAB_NVME_8CPU_32GB_RUNNER`: label یک Runner خودمیزبان لینوکسی ۸/۳۲ با NVMe واقعی؛ وجود دستگاه NVMe نیز با lsblk بررسی می‌شود.
 
 Larger runners مدیریت‌شده فقط برای Organization/Enterprise واجد شرایط هستند. برای این مخزن خصوصی، ماتریس پیش‌فرض بر Runner استاندارد تکیه دارد. Runner بزرگ‌تر ممکن است هزینه مصرفی داشته باشد؛ هیچ Runner پولی به‌طور خودکار ساخته یا فعال نمی‌شود.
 

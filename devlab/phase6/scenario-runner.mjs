@@ -113,6 +113,7 @@ const PROFILES={
 async function assertProfile(profile,info){
  const p=PROFILES[profile];if(!p)throw new Error('unknown_hardware_profile');
  if(p.container){
+  if(info.availableCpus<p.cpu||info.totalRamBytes<p.ramMiB*1024*1024*.90)throw new Error('host_capacity_below_profile');
   if(!info.cgroup.cpuCores||Math.abs(info.cgroup.cpuCores-p.cpu)>0.05)throw new Error('cpu_cgroup_limit_mismatch');
   if(!info.cgroup.memoryBytes||Math.abs(info.cgroup.memoryBytes-p.ramMiB*1024*1024)>1024*1024)throw new Error('memory_cgroup_limit_mismatch');
  }else{
@@ -124,6 +125,7 @@ async function assertProfile(profile,info){
 export async function runScenario(scenario,{profile=null,memoryMiB=128,latencyMs=20}={}){
  const root=await mkdtemp(path.join(tmpdir(),'devlab-phase6-'));const start=performance.now();
  try{
+  const info=await runnerInfo();if(profile)await assertProfile(profile,info);
   let result={};
   if(scenario==='idle'){
    const before=process.cpuUsage(),rss=process.memoryUsage().rss;await delay(300);
@@ -144,7 +146,6 @@ export async function runScenario(scenario,{profile=null,memoryMiB=128,latencyMs
   }else if(scenario==='sleep-resume')result=await sleepResume();
   else if(scenario==='unexpected-shutdown')result=await unexpectedShutdown(root);
   else throw new Error('unknown_scenario');
-  const info=await runnerInfo();if(profile)await assertProfile(profile,info);
   return {synthetic:true,scenario,profile,wallMs:performance.now()-start,runner:info,result,scope:'synthetic DevLab process workload; not a whole-machine hardware benchmark'};
  }finally{await rm(root,{recursive:true,force:true});}
 }
