@@ -1,10 +1,12 @@
 name: Phase 4 actual educational resource renderer
 on:
+  workflow_dispatch:
   push:
     branches: [feature/phase4-resource-manager, feature/phase5-adaptive-education-resources, feature/phase5-integrated-education]
   pull_request:
     paths:
       - 'devlab/phase4/**'
+      - 'devlab/phase5/**'
       - 'plugin/markdown-learning-coach-6.4.1/src/resource-manager.cjs'
 permissions:
   contents: read
