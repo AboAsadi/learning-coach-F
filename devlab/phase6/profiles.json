@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "hardwareProfiles": [
+    {
+      "id": "very-low",
+      "cpuCores": 2,
+      "ramMiB": 4096,
+      "storage": "hdd",
+      "execution": "linux-docker-cgroup-v2",
+      "storageSimulation": "injected-latency-and-throughput-cap; not a physical HDD",
+      "availability": "standard-private-runner"
+    },
+    {
+      "id": "low",
+      "cpuCores": 2,
+      "ramMiB": 8192,
+      "storage": "ssd",
+      "execution": "native-runner-capability-check",
+      "storageSimulation": "GitHub-hosted virtual SSD; model not certified",
+      "availability": "standard-private-runner"
+    },
+    {
+      "id": "medium",
+      "cpuCores": 4,
+      "ramMiB": 8192,
+      "storage": "ssd",
+      "execution": "docker-cgroup-on-4cpu16gb-runner",
+      "storageSimulation": "GitHub-hosted virtual SSD; model not certified",
+      "availability": "optional-4cpu16gb-runner"
+    },
+    {
+      "id": "high",
+      "cpuCores": 4,
+      "ramMiB": 16384,
+      "storage": "ssd",
+      "execution": "native-4cpu16gb-runner",
+      "storageSimulation": "GitHub-hosted virtual SSD; model not certified",
+      "availability": "optional-4cpu16gb-runner"
+    },
+    {
+      "id": "very-high",
+      "cpuCores": 8,
+      "ramMiB": 32768,
+      "storage": "nvme",
+      "execution": "native-8cpu32gb-runner",
+      "storageSimulation": "NVMe must be independently attested; GitHub larger-runner SSD spec is not NVMe proof",
+      "availability": "optional-nvme-8cpu32gb-runner"
+    }
+  ],
+  "vaultProfiles": [
+    {
+      "id": "tiny",
+      "notes": 100
+    },
+    {
+      "id": "small",
+      "notes": 1000
+    },
+    {
+      "id": "medium",
+      "notes": 5000
+    },
+    {
+      "id": "large",
+      "notes": 20000
+    },
+    {
+      "id": "very-large",
+      "notes": 50000
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "idle",
+      "kind": "process-measurement",
+      "claim": "idle process CPU/RSS; not whole-OS idle"
+    },
+    {
+      "id": "normal-usage",
+      "kind": "synthetic-workload",
+      "claim": "routine synthetic read/write/hash"
+    },
+    {
+      "id": "heavy-usage",
+      "kind": "synthetic-workload",
+      "claim": "bounded parallel synthetic work"
+    },
+    {
+      "id": "cpu-contention",
+      "kind": "worker-thread-contention",
+      "claim": "competing CPU workers in the same constrained container"
+    },
+    {
+      "id": "memory-pressure",
+      "kind": "bounded-allocation",
+      "claim": "bounded resident memory pressure; not whole-machine memory exhaustion"
+    },
+    {
+      "id": "slow-disk",
+      "kind": "injected-io-delay",
+      "claim": "application-level latency injection; not a physical HDD"
+    },
+    {
+      "id": "low-disk-space",
+      "kind": "quota-and-enospc",
+      "claim": "application quota returns ENOSPC without filling the runner disk"
+    },
+    {
+      "id": "offline",
+      "kind": "docker-network-none",
+      "claim": "container has no network interface except loopback"
+    },
+    {
+      "id": "background-plugins",
+      "kind": "synthetic-contention",
+      "claim": "CPU, memory and I/O background load"
+    },
+    {
+      "id": "sleep-resume",
+      "kind": "process-stop-continue",
+      "claim": "SIGSTOP/SIGCONT process pause; not VM or hardware sleep"
+    },
+    {
+      "id": "unexpected-shutdown",
+      "kind": "process-sigkill-and-recovery",
+      "claim": "synthetic child process crash and journal recovery; not host power loss"
+    }
+  ]
+}

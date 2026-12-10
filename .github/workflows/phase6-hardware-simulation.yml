@@ -1,0 +1,122 @@
+name: Phase 6 hardware and runtime simulation
+on:
+  push:
+    branches: [feature/phase6-hardware-simulation]
+  pull_request:
+    paths:
+      - 'devlab/phase6/**'
+      - 'devlab/harness/scripts/generate-performance-vault.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vault-scale:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        count: [100, 1000, 5000, 20000, 50000]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Generate fresh synthetic vault
+        run: node devlab/phase6/generate-vault.mjs "$RUNNER_TEMP/vault-${{ matrix.count }}" "${{ matrix.count }}"
+      - name: Verify all files and links
+        run: node devlab/phase6/verify-vault.mjs "$RUNNER_TEMP/vault-${{ matrix.count }}" "${{ matrix.count }}"
+  scenario-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        scenario: [idle, normal-usage, heavy-usage, cpu-contention, memory-pressure, slow-disk, low-disk-space, offline, background-plugins, sleep-resume, unexpected-shutdown]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Pull isolated Node image for offline test
+        if: matrix.scenario == 'offline'
+        run: docker pull node:22-bookworm
+      - name: Run offline scenario in a networkless container
+        if: matrix.scenario == 'offline'
+        run: docker run --rm --network none -e DEVLAB_NETWORK_ISOLATED=1 -v "$GITHUB_WORKSPACE:/workspace" -w /workspace node:22-bookworm node devlab/phase6/scenario-runner.mjs --scenario offline
+      - name: Run synthetic runtime scenario
+        if: matrix.scenario != 'offline'
+        run: node devlab/phase6/scenario-runner.mjs --scenario "${{ matrix.scenario }}"
+  standard-hardware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: docker pull node:22-bookworm
+      - name: Very Low — 2 CPU / 4 GiB cgroup
+        run: bash devlab/phase6/run-profile.sh very-low
+      - name: Low — native standard private runner
+        run: bash devlab/phase6/run-profile.sh low
+  optional-4cpu-runner:
+    if: vars.DEVLAB_4CPU_16GB_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ vars.DEVLAB_4CPU_16GB_RUNNER }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        profile: [medium, high]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - if: matrix.profile == 'medium'
+        run: docker pull node:22-bookworm
+      - run: bash devlab/phase6/run-profile.sh "${{ matrix.profile }}"
+  optional-nvme-runner:
+    if: vars.DEVLAB_NVME_8CPU_32GB_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ vars.DEVLAB_NVME_8CPU_32GB_RUNNER }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: bash devlab/phase6/run-profile.sh very-high
+  cross-platform:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Phase 6 unit and lifecycle tests
+        run: node --test devlab/phase6/tests/phase6.test.mjs
+      - name: Existing vault generator smoke — 1,000 notes
+        run: |
+          node devlab/harness/scripts/generate-performance-vault.mjs "$RUNNER_TEMP/phase6-smoke" 1000
+          node devlab/phase6/verify-vault.mjs "$RUNNER_TEMP/phase6-smoke" 1000
