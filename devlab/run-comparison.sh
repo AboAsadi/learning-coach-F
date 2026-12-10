@@ -77,7 +77,7 @@ failed=0
 for ((i=1;i<=repeats;i++)); do
   # Alternate order to reduce warm-cache/order bias.
   cases=(reference baseline adaptive efficiency balanced performance observe)
-  if (( i%2==0 )); then cases=(balanced observe baseline reference); fi
+  if (( i%2==0 )); then cases=(observe performance balanced efficiency adaptive baseline reference); fi
   if [[ -n "${DEVLAB_ONLY_CASE:-}" ]]; then
     [[ "$DEVLAB_ONLY_CASE" =~ ^(reference|baseline|adaptive|efficiency|balanced|performance|observe)$ ]] || exit 2
     cases=("$DEVLAB_ONLY_CASE")
