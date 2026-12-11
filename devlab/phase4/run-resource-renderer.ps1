@@ -16,7 +16,7 @@ function Write-Utf8NoBom {
         [Parameter(Mandatory)][string]$Path,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Content
     )
-    $encoding = New-Object System.Text.UTF8Encoding($false)
+    $encoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
     [System.IO.File]::WriteAllText($Path, $Content, $encoding)
 }
 function Assert-InteractiveDesktop {
