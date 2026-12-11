@@ -22,12 +22,12 @@ describe('resource manager in actual educational-only Obsidian renderer',()=>{
   const percentile=(values,q)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.max(0,Math.ceil(q*sorted.length)-1)];};
   const median=values=>percentile(values,.5);
   async function measure(kind,count){
-   return await browser.execute(async kind=>{
+   return await browser.execute(async (kind,count)=>{
     const p=window.app.plugins.plugins['devlab-course-only'],f=p.__resourceFixture;
     const times=[],frames=[];
     p.educationalResources=kind==='managed'?f.manager:null;
     try{
-     for(let j=0;j<arguments[1];j++){
+     for(let j=0;j<count;j++){
       const start=performance.now();f.view.render();times.push(performance.now()-start);
       await new Promise(resolve=>requestAnimationFrame(()=>{frames.push(performance.now()-start);resolve();}));
       if(f.fingerprint()!==f.expected)throw Error('educational DOM changed');
