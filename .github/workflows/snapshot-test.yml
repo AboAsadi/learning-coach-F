@@ -18,6 +18,8 @@ jobs:
         working-directory: plugin/markdown-learning-coach-6.4.1
     steps:
       - uses: actions/checkout@v4
+      - name: Trust checked-out workspace for Git subprocesses
+        run: git config --global --add safe.directory "%GITHUB_WORKSPACE%"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
