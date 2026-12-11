@@ -7,6 +7,7 @@ $cache = $null
 $scratch = $null
 $ruleName = $null
 $courseLog = $null
+$activeWdioLog = $null
 $exitCode = 0
 $reportCreated = $false
 $script:ownedLauncherPids = [System.Collections.Generic.HashSet[int]]::new()
@@ -65,15 +66,25 @@ function Invoke-Wdio {
     Set-DevLabEnvironment -Root $Root -Offline:$Offline
     $beforePids = [System.Collections.Generic.HashSet[int]]::new()
     foreach ($process in @(Get-LauncherProcesses)) { $beforePids.Add([int]$process.ProcessId) | Out-Null }
+    $script:activeWdioLog = $LogPath
+    $stdoutPath = $LogPath + '.stdout'
+    $stderrPath = $LogPath + '.stderr'
     Write-Output ("DEVLAB_STAGE wdio-start root=" + $Root + " time=" + (Get-Date -Format o))
-    Push-Location $harness
     try {
-        $code = 0
-        & npm.cmd run test:e2e 2>&1 | Tee-Object -FilePath $LogPath
-        $code = $LASTEXITCODE
+        # PowerShell 5.1 can turn redirected native stderr into RemoteException records.
+        # With ErrorActionPreference=Stop this may abort Tee-Object before WDIO reports its real exit.
+        # Capture both native streams as files through cmd.exe, then merge them into the diagnostic log.
+        $command = 'npm.cmd run test:e2e'
+        $process = Start-Process -FilePath $env:ComSpec -ArgumentList @('/d','/s','/c', $command) -WorkingDirectory $harness -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+        $code = $process.ExitCode
+        $outText = if (Test-Path -LiteralPath $stdoutPath) { [IO.File]::ReadAllText($stdoutPath) } else { '' }
+        $errText = if (Test-Path -LiteralPath $stderrPath) { [IO.File]::ReadAllText($stderrPath) } else { '' }
+        $combined = $outText + [Environment]::NewLine + '[stderr]' + [Environment]::NewLine + $errText
+        Write-Utf8NoBom -Path $LogPath -Content $combined
+        if ($outText) { Write-Output $outText }
+        if ($errText) { Write-Output ('WDIO_STDERR_CAPTURED ' + $errText) }
         Write-Output ("DEVLAB_STAGE wdio-exit code=" + $code + " time=" + (Get-Date -Format o))
     } finally {
-        Pop-Location
         Capture-OwnedLauncherProcesses -Before $beforePids
     }
     if ($code -ne 0) { throw "WebdriverIO/Obsidian run failed with exit code $code. See the sanitized failure artifact." }
@@ -138,6 +149,8 @@ function Write-SanitizedFailure {
     try {
         $safe = $Message
         if ($scratch) { $safe = $safe.Replace($scratch, '[scratch]') }
+        if ([string]::IsNullOrWhiteSpace($safe)) { $safe = $_.ToString() }
+        if ([string]::IsNullOrWhiteSpace($safe)) { $safe = 'Unspecified PowerShell failure; inspect sanitized WDIO failure-tail artifact.' }
         $safe = $safe.Replace($repoRoot, '[repo]')
         $safe = [regex]::Replace($safe, 'https?://\S+', '[url]')
         [pscustomobject]@{
