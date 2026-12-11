@@ -65,11 +65,13 @@ function Invoke-Wdio {
     Set-DevLabEnvironment -Root $Root -Offline:$Offline
     $beforePids = [System.Collections.Generic.HashSet[int]]::new()
     foreach ($process in @(Get-LauncherProcesses)) { $beforePids.Add([int]$process.ProcessId) | Out-Null }
+    Write-Output ("DEVLAB_STAGE wdio-start root=" + $Root + " time=" + (Get-Date -Format o))
     Push-Location $harness
     try {
         $code = 0
         & npm.cmd run test:e2e 2>&1 | Tee-Object -FilePath $LogPath
         $code = $LASTEXITCODE
+        Write-Output ("DEVLAB_STAGE wdio-exit code=" + $code + " time=" + (Get-Date -Format o))
     } finally {
         Pop-Location
         Capture-OwnedLauncherProcesses -Before $beforePids
@@ -204,9 +206,13 @@ describe("Obsidian Windows warm-up",()=>{
   });
 });
 '@ | ForEach-Object { Write-Utf8NoBom -Path (Join-Path $warm 'specs\warm.e2e.mjs') -Content $_ }
+    Write-Output ("DEVLAB_STAGE warmup-prepare-start time=" + (Get-Date -Format o))
     Invoke-Prepare -Root $warm
+    Write-Output ("DEVLAB_STAGE warmup-prepare-done time=" + (Get-Date -Format o))
     $warmLog = Join-Path $scratch 'warmup.log'
+    Write-Output ("DEVLAB_STAGE warmup-wdio-start time=" + (Get-Date -Format o))
     Invoke-Wdio -Root $warm -LogPath $warmLog
+    Write-Output ("DEVLAB_STAGE warmup-wdio-done time=" + (Get-Date -Format o))
     Assert-OwnedLauncherStopped
     $obsidianExe = Get-ObsidianExecutable
 
@@ -221,12 +227,16 @@ describe("Obsidian Windows warm-up",()=>{
     Write-Utf8NoBom -Path (Join-Path $course 'vault\Welcome.md') -Content ("# Synthetic Learning Coach renderer fixture" + [Environment]::NewLine)
     & node --check (Join-Path $course 'plugin\main.js')
     if ($LASTEXITCODE -ne 0) { throw 'Generated educational-only fixture failed node --check.' }
+    Write-Output ("DEVLAB_STAGE course-prepare-start time=" + (Get-Date -Format o))
     Invoke-Prepare -Root $course
+    Write-Output ("DEVLAB_STAGE course-prepare-done time=" + (Get-Date -Format o))
 
     # Fail closed: create and verify the rule before the Learning Coach fixture is launched.
     Enable-ObsidianEgressBlock -Executable $obsidianExe
     $courseLog = Join-Path $scratch 'renderer.log'
+    Write-Output ("DEVLAB_STAGE course-wdio-start time=" + (Get-Date -Format o))
     Invoke-Wdio -Root $course -LogPath $courseLog -Offline
+    Write-Output ("DEVLAB_STAGE course-wdio-done time=" + (Get-Date -Format o))
     Assert-OwnedLauncherStopped
 
     $markers = @{}
