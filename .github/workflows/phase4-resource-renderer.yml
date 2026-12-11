@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 35
     defaults:
       run:
-        shell: powershell
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"
     steps:
       - uses: actions/checkout@v5
         with:
