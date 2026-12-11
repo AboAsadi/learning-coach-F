@@ -11,6 +11,14 @@ $exitCode = 0
 $reportCreated = $false
 $script:ownedLauncherPids = [System.Collections.Generic.HashSet[int]]::new()
 
+function Write-Utf8NoBom {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Content
+    )
+    $encoding = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Path, $Content, $encoding)
+}
 function Assert-InteractiveDesktop {
     if (-not [Environment]::UserInteractive) {
         throw 'Obsidian desktop tests require an interactive Windows logon session. Run the self-hosted GitHub Actions runner interactively, not as a Session 0 Windows service.'
@@ -135,14 +143,14 @@ function Write-SanitizedFailure {
             reason = $safe
             platform = 'win32'
             network_policy = 'Windows Firewall outbound block on Obsidian.exe; no online fallback'
-        } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $report 'failure.json') -Encoding utf8NoBOM
+        } | ConvertTo-Json -Depth 8 | ForEach-Object { Write-Utf8NoBom -Path (Join-Path $report 'failure.json') -Content $_ }
     } catch {
         Write-Warning "Could not write failure summary: $($_.Exception.Message)"
     }
     if ($courseLog -and (Test-Path -LiteralPath $courseLog)) {
         try {
-            & node (Join-Path $repoRoot 'devlab\phase4\synthetic-failure-tail.mjs') $courseLog $scratch $repoRoot |
-                Set-Content -LiteralPath (Join-Path $report 'failure-tail.json') -Encoding utf8NoBOM
+            $tail = & node (Join-Path $repoRoot 'devlab\phase4\synthetic-failure-tail.mjs') $courseLog $scratch $repoRoot
+            Write-Utf8NoBom -Path (Join-Path $report 'failure-tail.json') -Content ($tail -join [Environment]::NewLine)
         } catch {
             Write-Warning "Could not extract sanitized failure tail: $($_.Exception.Message)"
         }
@@ -186,7 +194,7 @@ try {
         New-Item -ItemType Directory -Path (Join-Path $warm $name) -Force | Out-Null
     }
     Copy-Item -Path (Join-Path $repoRoot 'devlab\reference\*') -Destination (Join-Path $warm 'plugin') -Recurse -Force
-    Set-Content -LiteralPath (Join-Path $warm 'vault\Welcome.md') -Value ("# Synthetic DevLab fixture" + [Environment]::NewLine) -Encoding utf8NoBOM
+    Write-Utf8NoBom -Path (Join-Path $warm 'vault\Welcome.md') -Content ("# Synthetic DevLab fixture" + [Environment]::NewLine)
     @'
 import {browser,expect} from "@wdio/globals";
 describe("Obsidian Windows warm-up",()=>{
@@ -195,7 +203,7 @@ describe("Obsidian Windows warm-up",()=>{
     expect(String(await browser.getObsidianInstallerVersion())).toBe("1.15.1");
   });
 });
-'@ | Set-Content -LiteralPath (Join-Path $warm 'specs\warm.e2e.mjs') -Encoding utf8NoBOM
+'@ | ForEach-Object { Write-Utf8NoBom -Path (Join-Path $warm 'specs\warm.e2e.mjs') -Content $_ }
     Invoke-Prepare -Root $warm
     $warmLog = Join-Path $scratch 'warmup.log'
     Invoke-Wdio -Root $warm -LogPath $warmLog
@@ -207,10 +215,10 @@ describe("Obsidian Windows warm-up",()=>{
     New-Item -ItemType Directory -Path $course | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $course 'specs'), (Join-Path $course 'vault') | Out-Null
     & node (Join-Path $repoRoot 'devlab\phase4\build-resource-fixture.mjs') (Join-Path $course 'plugin') |
-        Set-Content -LiteralPath (Join-Path $report 'source.json') -Encoding utf8NoBOM
+        ForEach-Object { Write-Utf8NoBom -Path (Join-Path $report 'source.json') -Content $_ }
     if ($LASTEXITCODE -ne 0) { throw "Building the synthetic educational fixture failed with exit code $LASTEXITCODE." }
     Copy-Item -Path (Join-Path $repoRoot 'devlab\phase4\specs\*.mjs') -Destination (Join-Path $course 'specs') -Force
-    Set-Content -LiteralPath (Join-Path $course 'vault\Welcome.md') -Value ("# Synthetic Learning Coach renderer fixture" + [Environment]::NewLine) -Encoding utf8NoBOM
+    Write-Utf8NoBom -Path (Join-Path $course 'vault\Welcome.md') -Content ("# Synthetic Learning Coach renderer fixture" + [Environment]::NewLine)
     & node --check (Join-Path $course 'plugin\main.js')
     if ($LASTEXITCODE -ne 0) { throw 'Generated educational-only fixture failed node --check.' }
     Invoke-Prepare -Root $course
@@ -263,7 +271,7 @@ describe("Obsidian Windows warm-up",()=>{
         adaptive = $adaptive
         renderer = $renderer
         worker = $worker
-    } | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $report 'result.json') -Encoding utf8NoBOM
+    } | ConvertTo-Json -Depth 20 | ForEach-Object { Write-Utf8NoBom -Path (Join-Path $report 'result.json') -Content $_ }
     Write-Output 'Windows self-hosted actual Obsidian renderer, adaptive policy and Web Worker checks passed.'
 } catch {
     $exitCode = 1
