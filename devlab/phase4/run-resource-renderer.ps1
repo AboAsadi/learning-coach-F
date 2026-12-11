@@ -44,7 +44,7 @@ function Set-DevLabEnvironment {
     $env:DEVLAB_SPECS_PATH = 'specs'
     $env:DEVLAB_EXTRAS = '[]'
     $env:DEVLAB_OBSIDIAN_VERSION = '1.15.1'
-    $env:DEVLAB_INSTALLER_VERSION = '1.15.1'
+    $env:DEVLAB_INSTALLER_VERSION = '1.5.8'
     $env:DEVLAB_MOCHA_TIMEOUT_MS = '180000'
     $env:DEVLAB_CACHE_DIR = $cache
     if ($Offline) {
@@ -183,9 +183,15 @@ try {
     $reportCreated = $true
     $runnerTemp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
     $scratch = Join-Path $runnerTemp ('learning-coach-renderer-' + [guid]::NewGuid().ToString('N'))
-    $cache = Join-Path $scratch 'obsidian-cache'
+    $cache = Join-Path $env:LOCALAPPDATA 'obsidian-devlab-cache'
     New-Item -ItemType Directory -Path $scratch | Out-Null
-    New-Item -ItemType Directory -Path $cache | Out-Null
+    New-Item -ItemType Directory -Path $cache -Force | Out-Null
+    # Reuse the manually downloaded app/installer cache and keep it outside per-run scratch cleanup.
+    $downloadedCache = Join-Path $env:TEMP 'obsidian-test-cache'
+    if (Test-Path -LiteralPath $downloadedCache) {
+        Copy-Item -Path (Join-Path $downloadedCache '*') -Destination $cache -Recurse -Force
+        Write-Output ("DEVLAB_CACHE_REUSED path=" + $cache)
+    }
     if (-not (Test-Path -LiteralPath (Join-Path $harness 'package.json'))) {
         throw 'Pinned local DevLab harness is missing from learning-coach-F.'
     }
@@ -215,7 +221,7 @@ import {browser,expect} from "@wdio/globals";
 describe("Obsidian Windows warm-up",()=>{
   it("downloads and opens the pinned app with only the no-op reference plugin",async()=>{
     expect(String(await browser.getObsidianVersion())).toBe("1.15.1");
-    expect(String(await browser.getObsidianInstallerVersion())).toBe("1.15.1");
+    expect(String(await browser.getObsidianInstallerVersion())).toBe("1.5.8");
   });
 });
 '@ | ForEach-Object { Write-Utf8NoBom -Path (Join-Path $warm 'specs\warm.e2e.mjs') -Content $_ }
