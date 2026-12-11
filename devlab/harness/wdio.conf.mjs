@@ -12,7 +12,7 @@ export const config={
  services:['obsidian'],
  reporters:['spec',['junit',{outputDir:report,outputFileFormat:({cid})=>'junit-'+cid+'.xml'}]],
  cacheDir:process.env.DEVLAB_CACHE_DIR||path.join(root,'.obsidian-cache'),
- logLevel:'warn',outputDir:path.join(report,'logs'),
+ logLevel:'info',outputDir:path.join(report,'logs'),
  waitforTimeout:15000,connectionRetryTimeout:120000,connectionRetryCount:1,
  mochaOpts:{ui:'bdd',timeout:settings.mochaTimeoutMs||90000},
  before:async()=>{
