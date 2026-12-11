@@ -13,7 +13,7 @@ permissions:
 jobs:
   renderer:
     runs-on: [self-hosted, windows, x64]
-    timeout-minutes: 35
+    timeout-minutes: 60
     defaults:
       run:
         shell: powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"
