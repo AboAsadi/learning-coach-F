@@ -16,26 +16,37 @@ describe('resource manager in actual educational-only Obsidian renderer',()=>{
    return true;
   });
   expect(opened).toBe(true);
-  const groups={baseline:[],managed:[]};
-  const p95=x=>[...x].sort((a,b)=>a-b)[Math.ceil(.95*x.length)-1];
-  const median=x=>[...x].sort((a,b)=>a-b)[Math.floor(x.length/2)];
-  for(let i=0;i<5;i++){
-   for(const kind of i%2?['managed','baseline']:['baseline','managed']){
-    const row=await browser.execute(async kind=>{
-     const p=window.app.plugins.plugins['devlab-course-only'],f=p.__resourceFixture;
-     const times=[],frames=[];
-     p.educationalResources=kind==='managed'?f.manager:null;
-     try{
-      for(let j=0;j<30;j++){
-       const start=performance.now();f.view.render();times.push(performance.now()-start);
-       await new Promise(resolve=>requestAnimationFrame(()=>{frames.push(performance.now()-start);resolve();}));
-       if(f.fingerprint()!==f.expected)throw Error('educational DOM changed');
-      }
-     }finally{p.educationalResources=f.manager;}
-     return {times,frames};
-    },kind);
-    groups[kind].push({count:row.times.length,render_p95_ms:p95(row.times),callback_p95_ms:p95(row.frames)});
+  // Warm both modes before collecting measurements, then alternate their order.
+  // Aggregate raw samples across rounds rather than taking a percentile of only 30 samples.
+  const groups={baseline:{times:[],frames:[],rounds:[]},managed:{times:[],frames:[],rounds:[]}};
+  const percentile=(values,q)=>{const sorted=[...values].sort((a,b)=>a-b);return sorted[Math.max(0,Math.ceil(q*sorted.length)-1)];};
+  const median=values=>percentile(values,.5);
+  async function measure(kind,count){
+   return await browser.execute(async kind=>{
+    const p=window.app.plugins.plugins['devlab-course-only'],f=p.__resourceFixture;
+    const times=[],frames=[];
+    p.educationalResources=kind==='managed'?f.manager:null;
+    try{
+     for(let j=0;j<arguments[1];j++){
+      const start=performance.now();f.view.render();times.push(performance.now()-start);
+      await new Promise(resolve=>requestAnimationFrame(()=>{frames.push(performance.now()-start);resolve();}));
+      if(f.fingerprint()!==f.expected)throw Error('educational DOM changed');
+     }
+    }finally{p.educationalResources=f.manager;}
+    return {times,frames};
+   },kind,count);
+  }
+  for(const kind of ['baseline','managed'])await measure(kind,20);
+  for(let round=0;round<10;round++){
+   for(const kind of round%2?['managed','baseline']:['baseline','managed']){
+    const row=await measure(kind,50);
+    groups[kind].times.push(...row.times);groups[kind].frames.push(...row.frames);
+    groups[kind].rounds.push({render_p95_ms:percentile(row.times,.95),callback_p95_ms:percentile(row.frames,.95)});
    }
+  }
+  for(const kind of ['baseline','managed']){
+   groups[kind]={count:groups[kind].times.length,render_median_ms:median(groups[kind].times),render_p95_ms:percentile(groups[kind].times,.95),
+    callback_median_ms:median(groups[kind].frames),callback_p95_ms:percentile(groups[kind].frames,.95),rounds:groups[kind].rounds};
   }
   const state=await browser.execute(()=>{
    const p=window.app.plugins.plugins['devlab-course-only'],f=p.__resourceFixture,manager=f.manager;
@@ -47,7 +58,7 @@ describe('resource manager in actual educational-only Obsidian renderer',()=>{
    return {measured_renders:observed,idle_timer_active:idle.scheduler.timer_active,closed:closed.scheduler.closed,pressure:closed.pressure?.level??null};
   });
   expect(state.measured_renders).toBe(150);
-  const result={synthetic:true,scope:'actual educational-only renderer; inline monitoring overhead; no full plugin or background capture',network_policy:process.platform==='win32'?'windows-firewall-program-block':'linux-network-namespace',groups,baseline_median_p95_ms:median(groups.baseline.map(x=>x.render_p95_ms)),managed_median_p95_ms:median(groups.managed.map(x=>x.render_p95_ms)),...state,appVersion:String(await browser.getObsidianVersion()),installerVersion:String(await browser.getObsidianInstallerVersion())};
+  const result={synthetic:true,scope:'actual educational-only renderer; inline monitoring overhead; no full plugin or background capture',network_policy:process.platform==='win32'?'windows-firewall-program-block':'linux-network-namespace',groups,baseline_render_p95_ms:groups.baseline.render_p95_ms,managed_render_p95_ms:groups.managed.render_p95_ms,render_p95_delta_percent:groups.baseline.render_p95_ms?((groups.managed.render_p95_ms/groups.baseline.render_p95_ms)-1)*100:null,...state,appVersion:String(await browser.getObsidianVersion()),installerVersion:String(await browser.getObsidianInstallerVersion())};
   console.log('DEVLAB_RESOURCE_RENDERER '+JSON.stringify(result));
  });
  it('independently tests explicit fixed worker in Electron and verifies release',async function(){
