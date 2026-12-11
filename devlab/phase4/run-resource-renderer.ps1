@@ -97,7 +97,7 @@ function Assert-NoPreexistingLauncher {
     }
 }
 function Capture-OwnedLauncherProcesses {
-    param([Parameter(Mandatory)][System.Collections.Generic.HashSet[int]]$Before)
+    param([Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.HashSet[int]]$Before)
     foreach ($process in @(Get-LauncherProcesses)) {
         $processId = [int]$process.ProcessId
         if (-not $Before.Contains($processId)) {
