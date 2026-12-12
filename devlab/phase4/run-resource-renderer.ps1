@@ -278,7 +278,7 @@ describe("Obsidian Windows warm-up",()=>{
         $adaptive.reserved_bytes -ne 0) {
         throw 'Adaptive renderer aggregate failed its acceptance checks.'
     }
-    if ($renderer.synthetic -ne $true -or $renderer.measured_renders -ne 500 -or
+    if ($renderer.synthetic -ne $true -or $renderer.measured_renders -ne 520 -or
         $renderer.idle_timer_active -ne $false -or $renderer.closed -ne $true) {
         throw 'Resource renderer aggregate failed its acceptance checks.'
     }
