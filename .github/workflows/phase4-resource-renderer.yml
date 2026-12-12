@@ -22,7 +22,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Trust checked-out workspace for Git subprocesses
-        run: git config --global --add safe.directory "%GITHUB_WORKSPACE%"
+        shell: pwsh
+        run: git config --global --add safe.directory "$env:GITHUB_WORKSPACE"
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
