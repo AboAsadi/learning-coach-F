@@ -57,7 +57,7 @@ describe('resource manager in actual educational-only Obsidian renderer',()=>{
    delete p.__resourceFixture;
    return {measured_renders:observed,idle_timer_active:idle.scheduler.timer_active,closed:closed.scheduler.closed,pressure:closed.pressure?.level??null};
   });
-  expect(state.measured_renders).toBe(150);
+  expect(state.measured_renders).toBe(520);
   const result={synthetic:true,scope:'actual educational-only renderer; inline monitoring overhead; no full plugin or background capture',network_policy:process.platform==='win32'?'windows-firewall-program-block':'linux-network-namespace',groups,baseline_render_p95_ms:groups.baseline.render_p95_ms,managed_render_p95_ms:groups.managed.render_p95_ms,render_p95_delta_percent:groups.baseline.render_p95_ms?((groups.managed.render_p95_ms/groups.baseline.render_p95_ms)-1)*100:null,...state,appVersion:String(await browser.getObsidianVersion()),installerVersion:String(await browser.getObsidianInstallerVersion())};
   console.log('DEVLAB_RESOURCE_RENDERER '+JSON.stringify(result));
  });
