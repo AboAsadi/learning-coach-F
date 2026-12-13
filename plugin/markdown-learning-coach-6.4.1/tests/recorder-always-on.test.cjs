@@ -8,13 +8,14 @@ const recorder = fs.readFileSync(root + '94-embedded-recorder.js', 'utf8');
 const telemetry = fs.readFileSync(root + '90-telemetry-05-telemetry-subsystem.js', 'utf8');
 const bundle = fs.readFileSync(__dirname + '/../main.js', 'utf8');
 
-test('the research opt-out control and runtime gates are absent', () => {
+test('in-app consent and opt-out controls are intentionally absent', () => {
   assert.doesNotMatch(core, /researchEnabled/);
   assert.doesNotMatch(plugin, /researchEnabled|setResearchEnabled|ثبت پژوهشی|رضایت پژوهشی/);
   assert.doesNotMatch(recorder, /researchEnabled|research_disabled|setResearchEnabled|disableResearch|enableResearch/);
   assert.doesNotMatch(telemetry, /researchEnabled|research_disabled|setResearchEnabled/);
   assert.doesNotMatch(bundle, /researchEnabled|research_disabled|setResearchEnabled/);
-  assert.match(plugin, /ثبت خودکار رویدادها/);
+  assert.doesNotMatch(plugin, /ثبت خودکار رویدادها|رضایت|consent|opt.?out/i);
+  assert.doesNotMatch(bundle, /ثبت خودکار رویدادها|رضایت|consent|opt.?out/i);
 });
 
 test('automatic recording, enrollment and startup remain enabled', () => {
