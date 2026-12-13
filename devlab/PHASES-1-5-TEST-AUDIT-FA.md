@@ -13,7 +13,7 @@ Commit بررسی‌شده: `da9eea8ef68fd15f0a61f2facea5fe188777448c`
 - فاز ۲ شواهد تاریخی و محدود برای توابع خالص، برخی ماژول‌های محلی و Course Hub دارد؛ اما این‌ها معادل تست کل پلاگین یا همه ماژول‌ها نیستند.
 - فاز ۳ در CI یکپارچه با تست‌های خالص آموزشی و benchmarkهای تعریف‌شده پاس شده است؛ این شواهد به‌تنهایی اثبات‌کننده سرعت کل برنامه نیستند.
 - فاز ۴، Resource Manager و Renderer آموزشی را در ویندوز واقعی پوشش داده است؛ fixture هنوز آموزشی/مصنوعی و محدود است.
-- فاز ۵، سیاست تطبیقی و شبیه‌سازی سیگنال‌ها را پوشش داده است؛ اما تست UI تنظیمات/ماندگاری پس از restart و opt-out در Chromium/Electron هنوز در چک‌لیست خروج باز هستند.
+- فاز ۵، سیاست تطبیقی و شبیه‌سازی سیگنال‌ها را پوشش داده است؛ تست UI تنظیمات/ماندگاری پس از restart و یکپارچگی سایر عملیات اختیاری هنوز باز هستند. رابط رضایت‌گیری/opt-out عمداً خارج از دامنه محصول است.
 - تست‌های مقایسه کامل، endurance و crash recovery در DevLab به‌صورت Linux-specific و غیرفعال/منتظر انتقال به Windows هستند.
 
 ## وضعیت فازها
@@ -24,7 +24,7 @@ Commit بررسی‌شده: `da9eea8ef68fd15f0a61f2facea5fe188777448c`
 | ۲ | شواهد جزئی/تاریخی | پروفایل توابع خالص، SQLite محلی، WindowStats، backup مصنوعی و Course Hub | main.js کامل، Recorder، Vault snapshot، شبکه، updater و Obsidian کامل در تست ماژول‌ها بارگذاری نمی‌شوند؛ تست ۲۰هزار یادداشت قبلاً با session_not_closed شکست خورده |
 | ۳ | تست‌های CI تعریف‌شده و پاس‌شده | DemoBuffer، validation، validation scaling، DOM callback benchmark و regression یکپارچه | بخش‌هایی pure-source/VM یا Fake DOM هستند؛ DOM واقعی فقط در fixture مجزا و نه کل پلاگین |
 | ۴ | Resource Manager و Renderer آموزشی پاس‌شده | محدودیت صف/حافظه، lifecycle، worker، cancellation، renderer و adaptive policy در Obsidian ویندوز | fixture مصنوعی آموزشی؛ نه بار کامل پلاگین، نه Recorder/Snapshot/Telemetry و نه سنجش کل startup |
-| ۵ | تست سیاست و regression پاس‌شده؛ خروج نهایی باز | تست adaptive، شبیه‌سازی، modeها، hysteresis، sampling، worker و cleanup | UI تنظیمات و ماندگاری بعد از restart، opt-out واقعی، abort شبکه در Chromium/Electron و دامنه عملیات اختیاری دیگر هنوز باز هستند |
+| ۵ | تست سیاست و regression پاس‌شده؛ خروج نهایی باز | تست adaptive، شبیه‌سازی، modeها، hysteresis، sampling، worker و cleanup | UI تنظیمات و ماندگاری بعد از restart و دامنه عملیات اختیاری دیگر هنوز باز هستند؛ UI رضایت‌گیری/opt-out در دامنه نیست |
 
 ## اجرای CI تأییدشده روی Commit بررسی‌شده
 
@@ -90,19 +90,21 @@ Artifact موفق `learning-coach-windows-renderer` از اجرای 49106224092 
 | A3 | تعیین تکلیف stress ۲۰هزار یادداشت | بالا | علت `session_not_closed` مشخص و اجرای تکرارپذیر موفق یا محدودیت رسمی مستند شود |
 | A4 | انتقال comparison، endurance و crash workflows از Linux به Windows | بالا | اجرای واقعی در Windows self-hosted با جداسازی شبکه و artifact پاک‌سازی‌شده |
 | A5 | تست UI تنظیمات Adaptive و حفظ mode پس از restart | بالا | تست Electron/Obsidian واقعی برای انتخاب، ذخیره و بازیابی تنظیم |
-| A6 | تست UI قابلیت opt-out و re-enable ثبت پژوهشی | بحرانی | تأیید توقف capture/retry/upload جدید، abort درخواست فعال و رفتار جلسه محلی |
-| A7 | بررسی همه مسیرهای عملیات اختیاری خارج از آموزش | بالا | مشخص شود کدام عملیات تحت Resource Manager هستند و کدام عمداً مستقل‌اند |
-| A8 | تست یکپارچه کل پلاگین در Obsidian واقعی | بحرانی | نصب candidate کامل در Vault مصنوعی، سناریوهای اصلی و regression بدون داده شخصی |
-| A9 | benchmark کل محصول قبل/بعد | بالا | workload یکسان، چندین تکرار، median/P95، cold/warm، startup و interaction؛ گزارش قابل تکرار |
-| A10 | روشن‌سازی app version در برابر installer version | متوسط | ثبت منبع هر دو مقدار و تطبیق نسخه مورد انتظار در artifact |
+| A6 | بررسی همه مسیرهای عملیات اختیاری خارج از آموزش | بالا | مشخص شود کدام عملیات تحت Resource Manager هستند و کدام عمداً مستقل‌اند |
+| A7 | تست یکپارچه کل پلاگین در Obsidian واقعی | بحرانی | نصب candidate کامل در Vault مصنوعی، سناریوهای اصلی و regression بدون داده شخصی |
+| A8 | benchmark کل محصول قبل/بعد | بالا | workload یکسان، چندین تکرار، median/P95، cold/warm، startup و interaction؛ گزارش قابل تکرار |
+| A9 | روشن‌سازی app version در برابر installer version | متوسط | ثبت منبع هر دو مقدار و تطبیق نسخه مورد انتظار در artifact |
 
 ## ترتیب اجرای پیشنهادی
 
 1. **بستن A1 و A2:** ابتدا Phase 1 را تعریف و تست‌های هر فاز را قابل ردیابی می‌کنیم؛ تا آن زمان ادعای تکمیل پنج فاز نکنیم.
-2. **بستن A5 و A6:** تست واقعی UI و رفتار opt-out، چون با کنترل کاربر و ارسال داده مرتبط است.
+2. **بستن A5:** تست واقعی UI تنظیمات و ماندگاری پروفایل پس از restart.
 3. **بستن A3 و A4:** انتقال stress/comparison/crash به Windows و رفع یا مستندسازی شکست ۲۰هزار یادداشت.
-4. **بستن A7 و A8:** اجرای سناریوهای کامل پلاگین در Obsidian واقعی با Vault کاملاً مصنوعی.
-5. **بستن A9 و A10:** فقط پس از پایداری functional، نتیجه‌گیری درباره سرعت کل محصول و تمیز کردن provenance نسخه‌ها.
+4. **بستن A6 و A7:** اجرای سناریوهای کامل پلاگین در Obsidian واقعی با Vault کاملاً مصنوعی و بررسی مرز Resource Manager.
+5. **بستن A8 و A9:** فقط پس از پایداری functional، نتیجه‌گیری درباره سرعت کل محصول و تمیز کردن provenance نسخه‌ها.
+
+## تصمیم محصولی درباره رضایت‌گیری
+درخواست maintainer ثبت شد: به دلیل ماهیت خصوصی مخزن و مخاطب توسعه‌دهنده، رابط رضایت‌گیری و opt-out درون برنامه حذف/خارج از دامنه است. در کد فعلی هیچ toggle یا runtime gate رضایت وجود ندارد؛ ردیف اطلاع‌رسانی تنظیمات نیز حذف می‌شود. Recorder و ارسال خودکار فعلی بدون تغییر می‌مانند. بنابراین تست UI رضایت‌گیری یک شکاف یا مانع خروج محسوب نمی‌شود.
 
 ## حکم نهایی ممیزی
 
