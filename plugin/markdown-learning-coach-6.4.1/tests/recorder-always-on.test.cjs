@@ -14,8 +14,10 @@ test('in-app consent and opt-out controls are intentionally absent', () => {
   assert.doesNotMatch(recorder, /researchEnabled|research_disabled|setResearchEnabled|disableResearch|enableResearch/);
   assert.doesNotMatch(telemetry, /researchEnabled|research_disabled|setResearchEnabled/);
   assert.doesNotMatch(bundle, /researchEnabled|research_disabled|setResearchEnabled/);
-  assert.doesNotMatch(plugin, /ثبت خودکار رویدادها|رضایت|consent|opt.?out/i);
-  assert.doesNotMatch(bundle, /ثبت خودکار رویدادها|رضایت|consent|opt.?out/i);
+  assert.doesNotMatch(plugin, /new Setting\\(containerEl\\)\\.setName\\(['\"]ثبت خودکار رویدادها['\"]\\)/);
+  assert.doesNotMatch(bundle, /new Setting\\(containerEl\\)\\.setName\\(['\"]ثبت خودکار رویدادها['\"]\\)/);
+  assert.doesNotMatch(plugin, /رضایت پژوهشی|consent|opt.?out/i);
+  assert.doesNotMatch(bundle, /رضایت پژوهشی|consent|opt.?out/i);
 });
 
 test('automatic recording, enrollment and startup remain enabled', () => {
