@@ -4,6 +4,12 @@ Current internal development-team release: **6.4.2**. The historical source dire
 
 This version includes the existing Vault and scoped incremental File Recovery synchronization, crash-resilient recovery, and SQLite operational metadata for Recovery, Snapshot queues and Telemetry transport. It preserves the Telemetry v4 and Snapshot wire formats and the existing receiver API. See [SQLite architecture and migration notes](plugin/markdown-learning-coach-6.4.1/OPERATIONAL-SQLITE-FA.md) and [installation instructions](plugin/markdown-learning-coach-6.4.1/INSTALL-6.4.2-FA.md).
 
+## Offline graph analysis
+
+Use the [Persian graph guide](docs/offline-graph-FA.md) to analyze authorized Markdown exports on a separate workstation. The proposed change to remove on-device graph calculations is not included in this branch.
+
+The educational source modules reuse unchanged exercise results and course metadata. The checked-in bundle and installers still represent the previous behavior. This draft is for code review only.
+
 ## Build and verify
 
 ```bash

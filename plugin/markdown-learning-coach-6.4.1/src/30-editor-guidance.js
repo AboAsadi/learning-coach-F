@@ -39,7 +39,6 @@ class ExerciseOverlay extends Component {
       try { view.editor.setCursor(view.editor.offsetToPos(ex.start)); view.editor.focus(); } catch (_) {}
     }
     await this.refresh();
-    this.reposition();
   }
 
   hide() {
@@ -56,22 +55,22 @@ class ExerciseOverlay extends Component {
     const active = getActiveFile(this.controller.app);
     if (!ex || !view || active?.path !== ex.notePath || view.getMode() !== 'source') { this.hide(); return; }
     this.el.addClass('is-visible');
-    const value = view.editor.getValue();
-    const region = locateExercise(value, ex);
+    const entry = this.controller.readExercise(view.editor, ex);
+    const { region } = entry;
     if (!region.valid) { this.hide(); return; }
     const start = region.start;
     ex.start = start;
     const text = region.text;
     const cursorOffset = view.editor.posToOffset(view.editor.getCursor());
     this.focus = cursorOffset >= start && cursorOffset <= region.end;
-    this.el.toggleClass('has-text', text.trim().length > 0);
-    this.el.toggleClass('is-focus', this.focus);
     const hasText = text.trim().length > 0;
+    this.el.toggleClass('has-text', hasText);
+    this.el.toggleClass('is-focus', this.focus);
     this.ghost.toggleClass('is-hidden', hasText);
-    const result = this.controller.lesson?.validate ? this.controller.lesson.validate(text) : null;
+    const result = this.controller.lesson?.validate ? (entry.guide ??= this.controller.lesson.validate(text)) : null;
     if (this.caretTip) this.caretTip.setText(getAdaptiveCaretGuide(this.controller.lesson, text, result));
     this.caretTip?.toggleClass('is-dimmed', !!result?.complete);
-    this.reposition();
+    this.reposition(region);
   }
 
   updateHover(pointer) {
@@ -81,7 +80,7 @@ class ExerciseOverlay extends Component {
     this.el.toggleClass('is-hover', this.hover);
   }
 
-  reposition() {
+  reposition(currentRegion) {
     if (!this.el?.hasClass('is-visible')) return;
     const ex = this.controller.state.exercise;
     const view = getActiveMarkdownView(this.controller.app);
@@ -90,8 +89,7 @@ class ExerciseOverlay extends Component {
     const editorDom = findActiveEditor();
     if (!editorDom) return;
     const editorRect = editorDom.getBoundingClientRect();
-    const value = view.editor.getValue();
-    const region = locateExercise(value, ex);
+    const region = currentRegion ?? this.controller.readExercise(view.editor, ex).region;
     if (!region.valid) { this.hide(); return; }
     const start = region.start;
     let top = editorRect.top + 80;
