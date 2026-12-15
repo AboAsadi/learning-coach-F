@@ -147,11 +147,13 @@ class EmbeddedSchoolResearchRecorder {
       this.telemetry.startPendingRetryWorker();
       // Enrollment and pending uploads continue even when the tutorial never opens.
       void this.telemetry.ensureUploadCredential().then(async () => {
+        if (this.unloading) return;
         this.telemetry.startClientStatusHeartbeat?.();
         await this.telemetry.reportPluginStatus?.({ force: true });
       }).catch(error => {
         console.error('[School Research Recorder] Automatic enrollment/status reporting will retry.', error);
       });
+      if (this.unloading) { this.telemetry.stopPendingRetryWorker(); return; }
       await this.telemetry.startLogging('obsidian_startup');
 
       // Clear a durable updater resume marker only after the new session is safely started.

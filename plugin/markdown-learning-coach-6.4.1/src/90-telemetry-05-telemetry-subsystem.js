@@ -290,6 +290,11 @@ class TelemetrySubsystem {
   registerEditorExtension(extension) { return this.host.registerEditorExtension(extension); }
   addCommand(command) { return this.host.addCommand(command); }
   addRibbonIcon(...args) { return this.host.addRibbonIcon(...args); }
+  trackActiveUploadRequest(request) {
+    this.activeUploadRequests.add(request);
+    request.once('close', () => this.activeUploadRequests.delete(request));
+    return request;
+  }
   async onload() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) ?? {});
     this.migrateSettings();
@@ -821,6 +826,7 @@ class TelemetrySubsystem {
           body: Buffer.concat(chunks).toString('utf8').slice(0, 1024 * 1024),
         }));
       });
+      this.trackActiveUploadRequest(request);
       request.on('error', reject);
       request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
         request.destroy(new Error('Live telemetry chunk upload timed out.'));
@@ -1068,6 +1074,7 @@ class TelemetrySubsystem {
           resolve({ status: response.statusCode ?? 0, body: text, json });
         });
       });
+      this.trackActiveUploadRequest(request);
       request.on('error', reject);
       request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
         request.destroy(new Error('Registration request timed out.'));
@@ -1183,6 +1190,7 @@ class TelemetrySubsystem {
           });
         });
       });
+      this.trackActiveUploadRequest(request);
       request.on('error', reject);
       request.setTimeout(Math.max(10, Number(this.settings.uploadTimeoutSeconds) || 120) * 1000, () => {
         request.destroy(new Error('Upload request timed out.'));

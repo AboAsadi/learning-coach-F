@@ -1,8 +1,12 @@
 import {browser,expect} from '@wdio/globals';
+const assertOfflinePolicy=()=>{
+ if(process.env.DEVLAB_NETWORK_ISOLATED!=='1')throw Error('network isolation required');
+ if(process.platform==='win32'&&process.env.DEVLAB_WINDOWS_EGRESS_BLOCKED!=='1')throw Error('Windows Obsidian egress firewall block required');
+};
 describe('adaptive educational resources in an isolated actual renderer',()=>{
  it('changes policy on controlled signals without changing educational DOM or bypassing limits',async function(){
   this.timeout(90000);
-  if(process.env.DEVLAB_NETWORK_ISOLATED!=='1')throw Error('network isolation required');
+  assertOfflinePolicy();
   const results=await browser.execute(async()=>{
    const p=window.app.plugins.plugins['devlab-course-only'];if(!p)throw Error('fixture absent');
    p.resetAdaptiveFixture();const r=p.educationalResources,f=p.__adaptiveFixture;
@@ -18,8 +22,6 @@ describe('adaptive educational resources in an isolated actual renderer',()=>{
    for(let i=6;i<=10;i++)sample(i*1000,good);
    const performance=r.report().adaptive.effective;
    const high=sample(11000,{...good,level:'high',system_cpu_busy_ratio:.96});
-   // The optional job is explicitly synthetic. Do not return an unresolved
-   // promise through the WebDriver synchronous bridge.
    f.ran=0;f.job='pending';
    r.schedule('education_cpu',()=>{f.ran++;return 7;},{bytes:1024}).then(v=>{f.job=v===7?'complete':'invalid';},()=>{f.job='rejected';});
    const queued=r.report().scheduler.queued;
@@ -39,6 +41,6 @@ describe('adaptive educational resources in an isolated actual renderer',()=>{
    return {modes,job:f.job,ran:f.ran,idle:!before.scheduler.timer_active&&!before.scheduler.active&&!before.scheduler.queued,closed:after.scheduler.closed,reserved_bytes:after.memory.reserved_bytes};
   });
   expect(end.job).toBe('complete');expect(end.ran).toBe(1);expect(end.modes).toEqual(['efficiency','balanced','performance','observe','adaptive']);expect(end.idle).toBe(true);expect(end.closed).toBe(true);expect(end.reserved_bytes).toBe(0);
-  console.log('DEVLAB_ADAPTIVE_RENDERER '+JSON.stringify({synthetic:true,scope:'actual educational-only Chromium renderer with injected pressure/clock; not physical hardware',...results,...end}));
+  console.log('DEVLAB_ADAPTIVE_RENDERER '+JSON.stringify({synthetic:true,network_policy:process.platform==='win32'?'windows-firewall-program-block':'linux-network-namespace',scope:'actual educational-only Chromium renderer with injected pressure/clock; not physical hardware',...results,...end}));
  });
 });

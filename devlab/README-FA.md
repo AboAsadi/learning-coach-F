@@ -23,3 +23,11 @@ DEVLAB_ONLY_CASE=balanced DEVLAB_REQUIRE_QUALITY=1 bash devlab/run-comparison.sh
 
 ## آزمایش قطع ناگهانی Recorder
 Workflow مستقل **Real Obsidian abrupt renderer recovery** فقط در محیط مصنوعی و شبکه ایزوله یک WAL معتبر را در فاصله بین نوشتن journal و append ایجاد می‌کند، Renderer همان Obsidian آزمایشی را با SIGKILL متوقف می‌کند و پیش از بازکردن مجدد، وجود WAL و manifest با وضعیت running و شواهد قطع Renderer را بررسی می‌کند. سپس همان Vault باز می‌شود و replay دقیقاً یک‌بار، interrupted، عدم ادعای completeness دقیق و شروع Session جدید آزموده می‌شود. این fault injection جایگزین آزمون قطع برق فیزیکی نیست. اجرای محلی: `DEVLAB_CRASH_ONLY=1 DEVLAB_REQUIRE_QUALITY=1 bash devlab/run-comparison.sh 100 1 0`.
+
+
+## Windows self-hosted renderer gate
+دروازه Renderer واقعی فاز ۴ از مخزن Learning Coach اجرا می‌شود و به مخزن جداگانه `helliprojects/obsidian-devlab` در زمان CI وابسته نیست؛ نسخه ثابت هارنس در `devlab/harness` همین مخزن قرار دارد. Workflow مربوطه فقط از `[self-hosted, windows, x64]` استفاده می‌کند و اسکریپت `devlab/phase4/run-resource-renderer.ps1` را اجرا می‌کند.
+
+اسکریپت ابتدا Obsidian 1.15.1 و installer همان نسخه را با افزونه مرجع no-op آماده می‌کند. سپس مسیر دقیق executable ذخیره‌شده در cache را پیدا کرده و پیش از اجرای fixture آموزشی، قانون موقت Windows Defender Firewall برای مسدودکردن ترافیک خروجی همان `Obsidian.exe` می‌سازد و بررسی می‌کند. Runner باید در نشست دسکتاپ تعاملی ویندوز (نه Windows Service در Session 0) و با دسترسی Administrator اجرا شود. نبود نشست تعاملی، دسترسی Administrator، سرویس Firewall یا امکان اعمال قانون محلی باعث توقف fail-closed می‌شود؛ fallback آنلاین وجود ندارد. قانون موقت در بخش cleanup حذف می‌شود. این کنترل در سطح executable است، نه network namespace کامل سیستم‌عامل؛ fixture مصنوعی Renderer فرایند خارجی فرزند ایجاد نمی‌کند.
+
+این Workflow فقط Renderer، Adaptive policy و Web Worker واقعی را پوشش می‌دهد. اسکریپت‌های Comparison، endurance و crash که در بالا آمده‌اند هنوز Linux-specific هستند و تا زمان انتقال جداگانه، جزو آزمایش Windows Renderer محسوب نمی‌شوند. Artifact این Workflow فقط گزارش aggregate و hash منابع fixture را نگه می‌دارد؛ log خام، DOM و screenshot از پوشه موقت پاک می‌شوند.

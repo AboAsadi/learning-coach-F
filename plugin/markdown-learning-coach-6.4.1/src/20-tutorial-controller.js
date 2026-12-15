@@ -47,6 +47,7 @@ class TutorialController extends Component {
     this.renderedStage = null;
     this.completePinnedPosition = null;
     this.demoPinnedPosition = null;
+    this.exerciseCache = null;
     this.celebratedLessons = new Set();
     this.finishCelebrated = false;
   }
@@ -801,12 +802,12 @@ class TutorialController extends Component {
     if (!ex || ex.lessonId !== l.id || view?.file?.path !== ex.notePath || view.getMode() !== 'source') {
       new Notice('برای افزودن نمونه، یادداشت تمرین را در حالت ویرایش باز کن.'); return;
     }
-    const region = locateExercise(view.editor.getValue(), ex);
+    const { region, length } = this.readExercise(view.editor, ex);
     if (!region.valid) { new Notice('محدودهٔ تمرین پیدا نشد؛ از «فضای تمرین تازه» استفاده کن.'); return; }
     const sample = getAssistExerciseText(l.id);
     if (!sample) return;
     const at = view.editor.offsetToPos(region.end);
-    const hasFollowingSection = region.end < view.editor.getValue().length;
+    const hasFollowingSection = region.end < length;
     const prefix = region.text.trim() ? (region.text.endsWith('\n') ? '\n' : '\n\n') : '';
     view.editor.replaceRange(prefix + sample + (hasFollowingSection ? '\n\n' : ''), at);
     await this.markAssisted('exercise');
@@ -1279,16 +1280,27 @@ class TutorialController extends Component {
       await this.persistState();
       if (this.isDestroyed) return;
       await this.render();
+      let lastPaint = null;
       const editor = new DemoBuffer(buffer => {
         if (this.isDestroyed || !this.demoSourceEl?.isConnected) return;
-        this.demoSourceEl.empty();
-        if (buffer.selection) {
-          const [start, end] = buffer.selection;
-          this.demoSourceEl.appendText(buffer.value.slice(0, start));
-          this.demoSourceEl.createEl('mark', { text: buffer.value.slice(start, end) });
-          this.demoSourceEl.appendText(buffer.value.slice(end));
-        } else this.demoSourceEl.setText(buffer.value);
-        this.demoSourceEl.scrollTop = this.demoSourceEl.scrollHeight;
+        const el = this.demoSourceEl;
+        const selection = buffer.selection;
+        const from = selection ? selection[0] : null;
+        const to = selection ? selection[1] : null;
+        // A cursor-only update often follows insertion. If the displayed value
+        // and highlight are identical, do not recreate text and mark nodes.
+        if (!lastPaint || lastPaint.el !== el || lastPaint.value !== buffer.value ||
+            lastPaint.selected !== !!selection || lastPaint.from !== from || lastPaint.to !== to) {
+          el.empty();
+          if (selection) {
+            el.appendText(buffer.value.slice(0, from));
+            el.createEl('mark', { text: buffer.value.slice(from, to) });
+            el.appendText(buffer.value.slice(to));
+          } else el.setText(buffer.value);
+          lastPaint = { el, value: buffer.value, selected: !!selection, from, to };
+        }
+        // Preserve the original scroll behavior, including cursor-only updates.
+        el.scrollTop = el.scrollHeight;
       });
       const reduced = this.plugin.settings.demoSpeed === 'instant' || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const factor = this.plugin.settings.demoSpeed === 'normal' ? 0.45 : 1;
@@ -1371,6 +1383,21 @@ class TutorialController extends Component {
     } finally { this.isBusy = false; }
   }
 
+  readExercise(editor, exercise) {
+    // CodeMirror 6 replaces its immutable Text object on each document edit.
+    // Without that version marker always read from the editor again.
+    const doc = editor.cm?.state?.doc;
+    const cached = this.exerciseCache;
+    if (doc && cached?.doc === doc && cached.anchor === exercise.anchor && cached.lesson === this.lesson) {
+      return cached;
+    }
+    const value = editor.getValue();
+    const region = locateExercise(value, exercise);
+    const entry = { doc, anchor: exercise.anchor, lesson: this.lesson, region, length: value.length };
+    this.exerciseCache = doc ? entry : null;
+    return entry;
+  }
+
   async validateCurrentExercise() {
     const ex = this.state.exercise, l = this.lesson;
     if (!ex || ex.lessonId !== l.id) return { complete: false, next: l.task };
@@ -1378,10 +1405,12 @@ class TutorialController extends Component {
     if (!(file instanceof TFile)) return { complete: false, next: 'یادداشت تمرین پیدا نشد؛ آن را بازیابی کن یا دوره را دوباره شروع کن.' };
     const view = getActiveMarkdownView(this.app);
     if (view?.file?.path !== ex.notePath || view.getMode() !== 'source') return { complete: false, next: 'برای ادامه، یادداشت تمرین را در حالت ویرایش باز کن.' };
-    const region = locateExercise(view.editor.getValue(), ex);
+    const entry = this.readExercise(view.editor, ex);
+    const { region } = entry;
     if (!region.valid) return { complete: false, next: ex.anchor ? 'عنوان محدودهٔ تمرین تغییر کرده یا تکراری است. «فضای تمرین تازه» را بزن و پاسخ را آنجا بنویس.' : 'این تمرین از نسخهٔ قدیمی است. «فضای تمرین تازه» را بزن و پاسخ قبلی را به آن منتقل کن.' };
     ex.start = region.start;
-    return validateLesson(l.id, region.text);
+    entry.result ??= validateLesson(l.id, region.text);
+    return entry.result;
   }
 
   async advanceAfterSuccess() {
@@ -1542,6 +1571,7 @@ class TutorialController extends Component {
 
   onunload() {
     this.isDestroyed = true;
+    this.exerciseCache = null;
     this.demoAbort = true;
     this.dragCleanup?.();
     for (const layer of this.confettiLayers) layer.remove();

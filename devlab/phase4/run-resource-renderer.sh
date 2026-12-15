@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# LEGACY Linux-only local runner. Windows CI uses run-resource-renderer.ps1.
 # Synthetic-only course fixture. Warm public desktop assets using the no-op plugin first.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"

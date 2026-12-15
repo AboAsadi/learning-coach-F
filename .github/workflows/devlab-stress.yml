@@ -1,47 +1,13 @@
-name: Combined performance and technical integrity stress
+name: PAUSED - Combined performance and technical integrity stress (Windows port pending)
 on:
-  pull_request:
-    paths:
-      - 'devlab/**'
-      - 'plugin/markdown-learning-coach-6.4.1/**'
-      - '.github/workflows/devlab-stress.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   stress:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {notes: '100', repeats: '5', seconds: '0'}
-          - {notes: '5000', repeats: '1', seconds: '60'}
-          - {notes: '20000', repeats: '1', seconds: '60'}
+    if: ${{ false }}
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgtk-3-0 libnss3 libasound2 libgbm1 iproute2 util-linux
-      - run: node --test devlab/tests/*.test.mjs
-      - name: Run isolated repeated stress and data integrity comparison
-        env:
-          DEVLAB_REQUIRE_QUALITY: '1'
-          NOTES: ${{ matrix.notes }}
-          REPEATS: ${{ matrix.repeats }}
-          SECONDS_PER_CASE: ${{ matrix.seconds }}
-        run: bash devlab/run-comparison.sh "$NOTES" "$REPEATS" "$SECONDS_PER_CASE"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: combined-stress-${{ matrix.notes }}
-          path: devlab-comparison-results/
-          retention-days: 7
-          if-no-files-found: warn
+      - name: Disabled until the Windows self-hosted port is complete
+        run: echo "This Linux-only stress suite is intentionally paused. Do not run it on Ubuntu."

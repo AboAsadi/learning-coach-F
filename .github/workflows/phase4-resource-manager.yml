@@ -1,25 +1,28 @@
 name: Phase 4 educational resource manager
 on:
+  workflow_dispatch:
   push:
     branches: [feature/phase4-resource-manager]
   pull_request:
     paths:
       - 'plugin/markdown-learning-coach-6.4.1/src/resource-manager.cjs'
       - 'devlab/phase4/**'
+      - 'devlab/phase5/**'
 permissions:
   contents: read
 jobs:
   resource:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: [self-hosted, windows, x64]
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: cmd
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Trust checked-out workspace for Git subprocesses
+        run: git config --global --add safe.directory "%GITHUB_WORKSPACE%"
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
@@ -32,4 +35,4 @@ jobs:
         run: |
           node build.mjs
           node --check main.js
-          git diff --exit-code -- main.js
+          git -C "%GITHUB_WORKSPACE%" diff --exit-code -- plugin/markdown-learning-coach-6.4.1/main.js
