@@ -4,7 +4,11 @@
 // No markup or script is written to a learner's Markdown notes by this view.
 // ============================================================================
 class LearningCourseHubView extends ItemView {
-  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; }
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.plugin = plugin;
+    this.courseMetadata = new Map();
+  }
   getViewType() { return COURSE_HUB_VIEW_TYPE; }
   getDisplayText() { return 'مرکز آموزش'; }
   getIcon() { return 'book-open'; }
@@ -23,7 +27,10 @@ class LearningCourseHubView extends ItemView {
     });
     this.render();
   }
-  async onClose() { this.contentEl.removeClass('mlh-library'); }
+  async onClose() {
+    this.courseMetadata.clear();
+    this.contentEl.removeClass('mlh-library');
+  }
   render() {
     const resources=this.plugin.educationalResources;
     return resources ? resources.measureInteractive(()=>this.renderContent()) : this.renderContent();
@@ -55,20 +62,23 @@ class LearningCourseHubView extends ItemView {
         top.createSpan({ cls: 'mlh-course-length', text: course.lengthLabel });
         card.createEl('p', { cls: 'mlh-course-description', text: course.description });
         if (available) {
-          const lessons = course.lessonBuilder();
+          if (!this.courseMetadata.has(course.id)) {
+            const lessons = course.lessonBuilder();
+            this.courseMetadata.set(course.id, { length: lessons.length, validIds: new Set(lessons.map(lesson => lesson.id)) });
+          }
+          const { length, validIds } = this.courseMetadata.get(course.id);
           const state = this.plugin.data.courses?.[course.id];
           const completed = new Set(Array.isArray(state?.completed) ? state.completed : []);
-          const validIds = new Set(lessons.map(lesson => lesson.id));
           const done = [...completed].filter(id => validIds.has(id)).length;
-          const percent = Math.round(100 * done / Math.max(1, lessons.length));
+          const percent = Math.round(100 * done / Math.max(1, length));
           const progress = card.createDiv({ cls: 'mlh-progress' });
           const label = progress.createDiv({ cls: 'mlh-progress-label' });
-          label.createSpan({ text: `${done} از ${lessons.length} گام` });
+          label.createSpan({ text: `${done} از ${length} گام` });
           label.createSpan({ text: `${percent}٪` });
-          const rail = progress.createDiv({ cls: 'mlh-progress-rail', attr: { role: 'progressbar', 'aria-label': `پیشرفت ${course.title}`, 'aria-valuemin': '0', 'aria-valuemax': String(lessons.length), 'aria-valuenow': String(done) } });
+          const rail = progress.createDiv({ cls: 'mlh-progress-rail', attr: { role: 'progressbar', 'aria-label': `پیشرفت ${course.title}`, 'aria-valuemin': '0', 'aria-valuemax': String(length), 'aria-valuenow': String(done) } });
           rail.createDiv({ cls: 'mlh-progress-fill', attr: { style: `width:${percent}%` } });
           const isCurrent = this.plugin.controller && this.plugin.activeCourseId === course.id;
-          card.createEl('button', { cls: 'mlh-launch', text: done >= lessons.length ? 'مرور دوره' : isCurrent ? 'باز کردن مربی' : done || state?.lessonIndex ? 'ادامه آموزش' : 'شروع آموزش', attr: { type: 'button', 'data-course-id': course.id, 'aria-label': `${course.title}، ${done} گام انجام شده` } });
+          card.createEl('button', { cls: 'mlh-launch', text: done >= length ? 'مرور دوره' : isCurrent ? 'باز کردن مربی' : done || state?.lessonIndex ? 'ادامه آموزش' : 'شروع آموزش', attr: { type: 'button', 'data-course-id': course.id, 'aria-label': `${course.title}، ${done} گام انجام شده` } });
         } else card.createDiv({ cls: 'mlh-coming', text: 'به‌زودی' });
       }
     }

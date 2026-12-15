@@ -1,9 +1,9 @@
 {
   "id": "markdown-learning-coach-v5",
   "name": "مرکز آموزش · مربی تعاملی + ثبت پژوهشی",
-  "version": "6.4.3",
+  "version": "6.5.0",
   "minAppVersion": "1.7.2",
-  "description": "Learning Coach desktop: SQLite Recovery, Snapshot queue and Telemetry metadata; JSON compatibility.",
+  "description": "مربی آموزشی با مشارکت اختیاری در پژوهش و ثبت نوع و زمان فعالیت‌های والت بدون محتوای یادداشت‌ها",
   "author": "Learning Tools",
   "isDesktopOnly": true
 }

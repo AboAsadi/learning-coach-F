@@ -5,8 +5,6 @@
 // ============================================================================
 class MarkdownLearningCoachV5Plugin extends Plugin {
   async onload() {
-    // Recover an interrupted signed update before trusting the installed runtime files.
-    await PluginAutoUpdater.recoverInterruptedInstall(this);
     const loaded = await this.loadData();
     this.data = loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded : {};
     this.settings = normalizeSettings(this.data.settings);
@@ -33,49 +31,24 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
       const modal=new Modal(this.app);modal.titleEl.setText('Learning Coach — Educational resources');
       modal.contentEl.createEl('pre',{text:JSON.stringify(this.educationalResources.report(),null,2)});modal.open();
     }});
-    this.performanceManager = new LearningCoachPerformance.PerformanceManager({queue:()=>{
-      const t=this.telemetry || this.researchRecorder?.telemetry;
-      return t?.settings ? {bytes:t.queueBytes||0,limit:Number(t.settings.maxBufferedBytes),records:t.queue?.length||0,recordLimit:Number(t.settings.maxBufferedRecords)} : null;
-    }});
-    this.performanceManager.start();
-    this.addCommand({id:'performance-report',name:'گزارش عملکرد محلی Learning Coach',callback:()=>{
-      const modal=new Modal(this.app);modal.titleEl.setText('Learning Coach — Performance');
-      modal.contentEl.createEl('p',{text:'آمار فرایند مشترک Obsidian است؛ زمان عملیات پلاگین جداگانه اندازه‌گیری می‌شود.'});
-      modal.contentEl.createEl('pre',{text:JSON.stringify(this.getPerformanceReport(),null,2)});
-      modal.open();
-    }});
-    for(const profile of ['observe','efficiency','balanced','performance'])this.addCommand({id:'performance-profile-'+profile,name:'Performance profile: '+profile,callback:()=>{
-      this.performanceManager.setProfile(profile);new Notice('Performance: '+profile+' (until restart)');
-    }});
     this.registerView(COURSE_HUB_VIEW_TYPE, leaf => new LearningCourseHubView(leaf, this));
     this.addSettingTab(new CoachSettingsTab(this.app, this));
-    // Snapshot and historical recovery exports are strictly local and opt-in.
-    this.snapshotManager = new VaultSnapshotManager(this);
-    this.snapshotManager.register();
-    // The private Obsidian File Recovery settings API is not stable.
-    // Independent scheduled capture works without rewriting core settings.
-    this.app.workspace.onLayoutReady(() => void this.snapshotManager.startAutomatic());
+    this.addCommand({id:'open-native-file-recovery',name:'باز کردن بازیابی محلی فایل‌ها',callback:()=>{
+      const settings = this.app.setting;
+      if (settings?.openTabById && settings?.open && this.app.internalPlugins?.plugins?.['file-recovery']?.enabled) {
+        settings.open();
+        settings.openTabById('file-recovery');
+      } else new Notice('در تنظیمات Obsidian، افزونهٔ اصلی File Recovery را فعال و بخش Snapshots را باز کن.');
+    }});
     this.addRibbonIcon('book-open', 'مرکز آموزش', () => this.openHub());
     this.addCommand({ id: 'open-course-library', name: 'باز کردن مرکز آموزش', callback: () => this.openHub() });
     // Keep existing commands for upgrades, shortcuts and user muscle memory.
     this.addCommand({ id: 'start-contextual-markdown-coach', name: 'شروع / ادامه آموزش Markdown', callback: () => this.startCourse('markdown') });
     this.addCommand({ id: 'restart-contextual-markdown-coach', name: 'شروع دوباره آموزش Markdown؛ یادداشت‌ها حفظ می‌شوند', callback: () => this.startCourse('markdown', true) });
     this.addCommand({ id: 'stop-contextual-markdown-coach', name: 'بستن مربی شناور', callback: () => this.stop(true) });
-    // Telemetry is isolated: a recorder failure must not block lessons or notes.
-    this.researchRecorder = new EmbeddedSchoolResearchRecorder(this);
-    try { await this.researchRecorder.onload(); }
-    catch (error) { console.error('[School Research Recorder] Embedded startup failed; the coach stays available.', error); }
-
-    // Compatibility bridge: the signed updater and assignment client use the same
-    // host-facing telemetry contract while the recorder remains independently hosted.
-    this.telemetry = this.researchRecorder.telemetry;
-    this.updater = new PluginAutoUpdater.AutoUpdater(this);
-    this.managedPluginClient = new AssignedPluginsClient.Client(this);
-    try { await this.updater.onload(); }
-    catch (error) { console.error('[Learning Coach Updater] Startup deferred safely.', error); }
-
     this.app.workspace.onLayoutReady(async () => {
       if (this.unloading) return;
+      initializeStudy(this);
       const saved = this.data.courses[this.activeCourseId];
       const updaterState = this.data.updater || {};
       // A manual update records this durable marker before replacing files.
@@ -165,31 +138,20 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
       const saved = reset ? DEFAULT_STATE : this.data.courses[id];
       const state = normalizeState(saved, DEFAULT_STATE, lessons.map(lesson => lesson.id));
       state.active = true;
-      let previousCompleted=new Set(state.completed||[]);
       const controller = new TutorialController(this, state, next => {
         if (generation !== this.generation || this.unloading) return Promise.resolve();
-        const completed=new Set(next.completed||[]);
-        for(const lessonId of completed)if(!previousCompleted.has(lessonId)){
-          const assistance=next.assisted?.[lessonId]||[];
-          this.researchRecorder?.telemetry?.rQualityExercise?.(assistance.some(kind=>kind==='exercise'||kind==='hint'||kind==='question'));
-        }
-        previousCompleted=completed;
         this.data.courses[id] = next;
         // Keep the old field up to date for backward-compatible backups.
         if (id === 'markdown') this.data.tutorial = next;
         this.data.activeCourseId = id;
         const pending = this.saveQueued(this.data);
-        // Course milestones are semantic telemetry, only while logging.
-        this.researchRecorder?.recordLearningEvent('learning_progress', {
-          course_id: id, lesson_id: lessons[next.lessonIndex]?.id ?? null,
-          stage: next.stage, completed_count: next.completed?.length ?? 0,
-        });
+        this.study?.record('progress');
         this.refreshHub();
         return pending;
       }, definition);
       this.controller = this.addChild(controller);
       try { await controller.start();
-        this.researchRecorder?.recordLearningEvent('learning_course_started', {course_id: id, restarted: Boolean(reset)});
+        this.study?.record('course_start');
       }
       catch (error) { this.reportError(error); controller.destroy(); }
       this.refreshHub();
@@ -210,7 +172,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
       }
     }
     controller?.destroy();
-    if (userInitiated) this.researchRecorder?.recordLearningEvent('learning_course_closed', {course_id: this.activeCourseId});
+    if (userInitiated && controller) this.study?.record('course_close');
     this.controller = null;
     ++this.generation;
     try { await saving; } catch (error) { this.reportError(error); }
@@ -226,15 +188,11 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     console.error('[Learning Center]', error);
     new Notice('اجرای این عمل ناموفق بود؛ داده‌های قبلی را پاک نکردم. دوباره تلاش کن.');
   }
-  getPerformanceReport() { return this.performanceManager?.report() ?? null; }
   onunload() {
     this.unloading = true;
     this.educationalResources?.close();
-    this.performanceManager?.stop();
-    this.snapshotManager?.stopAutomatic();
-    try { this.updater?.onunload(); } catch (error) { console.error('[Learning Coach Updater] Shutdown cleanup failed.', error); }
-    try { this.researchRecorder?.onunload(); }
-    catch (error) { console.error('[School Research Recorder] Embedded shutdown failed.', error); }
+    this.studyDialog?.close();
+    this.study?.stop();
     this.stop(false);
     this.app.workspace.detachLeavesOfType(COURSE_HUB_VIEW_TYPE);
   }
@@ -269,98 +227,7 @@ class CoachSettingsTab extends PluginSettingTab {
         .onChange(async value => { this.plugin.settings.fixedPosition = value; await this.plugin.saveSettings(); this.plugin.controller?.scheduleReposition(); }));
     new Setting(containerEl).setName('مدیریت منابع بخش آموزش').setDesc('تنظیم خودکار پیش‌فرض است؛ فقط کارهای اختیاری آموزشی، بدون تغییر در ذخیره‌سازی یا ثبت رویدادها.')
       .addDropdown(d=>d.addOptions({adaptive:'Adaptive — خودکار',efficiency:'Efficiency — کم‌مصرف',balanced:'Balanced — متعادل',performance:'Performance — سریع‌تر',observe:'Observe — مشاهده'}).setValue(this.plugin.educationalResources.adaptive.mode).onChange(mode=>this.plugin.setEducationalResourceMode(mode)));
-    // Keep recorder settings accessible without a second settings page.
-
-const recorder = this.plugin.researchRecorder;
-if (recorder) {
-    new Setting(containerEl).setName('تلاش دوبارهٔ ارسال')
-        .addButton(button => button.setButtonText('ارسال').onClick(async () => {
-            button.setDisabled(true);
-            try { await recorder.telemetry?.retryPendingUploads({ showNotice: false }); }
-            catch (error) { console.error('[School Research Recorder] Manual retry failed.', error); }
-            finally { button.setDisabled(false); }
-        }));
-}
-
-    this.plugin.snapshotManager?.renderSettings(containerEl);
-
-    containerEl.createEl('h3', { text: 'افزونه‌های تخصیص‌یافته از سرور' });
-    new Setting(containerEl)
-      .setName('مشاهده پیشنهادهای مدیر')
-      .setDesc('فهرست افزونه‌های اختصاص‌داده‌شده را ببین. هیچ افزونه‌ای بدون تأیید صریح تو نصب یا غیرفعال نمی‌شود.')
-      .addButton(button => button.setButtonText('مشاهده پیشنهادها').onClick(() => {
-        new AssignedPluginsModal(this.app, this.plugin).open();
-      }));
-
-    containerEl.createEl('h3', { text: 'به‌روزرسان امن افزونه' });
-    const updater = this.plugin.updater;
-    const updaterState = this.plugin.data?.updater || {};
-    const updaterStatusLabels = {
-      unknown: 'بررسی نشده',
-      checking: 'در حال بررسی',
-      available: 'نسخه جدید موجود است',
-      downloading: 'در حال دریافت و نصب',
-      deferred: 'به تعویق افتاده',
-      up_to_date: 'آخرین نسخه نصب است',
-      outside_rollout: 'هنوز در گروه انتشار نیست',
-      installed_pending_restart: 'نصب شد؛ راه‌اندازی مجدد لازم است',
-      reloading: 'در حال بارگذاری مجدد',
-      installed: 'نصب موفق',
-      rolled_back: 'بازگشت به نسخه قبلی',
-      rollback_failed: 'خطای بازگردانی',
-    };
-    const updateStatus = updaterStatusLabels[updaterState.update_status] || updaterState.update_status || 'بررسی نشده';
-    const updateDetails = [
-      `نسخه نصب‌شده: ${this.plugin.manifest?.version || 'نامشخص'}`,
-      `کانال: ${updaterState.channel || updater?.channel || 'stable'}`,
-      `وضعیت: ${updateStatus}`,
-      updaterState.pending_version ? `نسخه در انتظار: ${updaterState.pending_version}` : null,
-      updaterState.last_check_utc ? `آخرین بررسی: ${new Date(updaterState.last_check_utc).toLocaleString()}` : null,
-      updaterState.last_error_code ? `کد خطا: ${updaterState.last_error_code}` : null,
-    ].filter(Boolean).join(' · ');
-    containerEl.createEl('p', { text: updateDetails });
-
-    new Setting(containerEl)
-      .setName('کانال انتشار')
-      .setDesc('Stable برای انتشار عمومی؛ Pilot برای آزمایش نسخه‌های آزمایشی.')
-      .addDropdown(dropdown => dropdown
-        .addOptions({ stable: 'Stable', pilot: 'Pilot' })
-        .setValue(['stable', 'pilot'].includes(updater?.channel) ? updater.channel : 'stable')
-        .onChange(async value => {
-          if (!updater || !['stable', 'pilot'].includes(value)) return;
-          updater.channel = value;
-          await updater.persistState({ channel: value, pending_version: null, update_status: 'unknown' });
-          this.display();
-        }));
-
-    new Setting(containerEl)
-      .setName('بررسی و نصب به‌روزرسانی')
-      .setDesc('نسخه‌ها با امضای Ed25519 و SHA-256 بررسی می‌شوند. ثبت خودکار رویدادها پیش از نصب به‌صورت امن متوقف و پس از آن بازیابی می‌شود.')
-      .addButton(button => {
-        button.setButtonText('بررسی و به‌روزرسانی');
-        button.setDisabled(!updater);
-        button.onClick(async () => {
-          if (!updater) { new Notice('به‌روزرسان در این محیط در دسترس نیست.'); return; }
-          button.setDisabled(true);
-          button.setButtonText('در حال بررسی...');
-          try {
-            const result = await updater.checkForUpdates({ manual: true });
-            if (result?.status === 'updated') new Notice(`نسخه ${result.version || ''} با موفقیت نصب شد.`);
-            else if (result?.status === 'installed_pending_restart') new Notice('فایل‌های نسخه جدید نصب شدند؛ Obsidian را راه‌اندازی مجدد کن.');
-            else if (result?.status === 'up_to_date') new Notice('نسخه فعلی آخرین نسخه است.');
-            else if (result?.status === 'outside_rollout') new Notice('این نصب هنوز در گروه انتشار این نسخه قرار ندارد.');
-            else if (result?.status === 'deferred') new Notice(`به‌روزرسانی ایمن به تعویق افتاد: ${result.error || 'خطای نامشخص'}`);
-            else if (result?.status === 'already_handled') new Notice('این انتشار قبلاً پردازش شده است.');
-            else if (result?.status === 'busy' || result?.status === 'already_checking') new Notice('یک عملیات به‌روزرسانی دیگر در حال اجراست.');
-            else if (result?.status === 'unavailable') new Notice('به‌روزرسان در این محیط در دسترس نیست.');
-            else new Notice(`وضعیت بررسی: ${result?.status || 'نامشخص'}`);
-          } catch (error) {
-            new Notice(`بررسی به‌روزرسانی ناموفق بود: ${String(error?.message || error)}`);
-          } finally {
-            if (!this.plugin.unloading) this.display();
-          }
-        });
-      });
+    renderStudy(this);
 
     new Setting(containerEl).setName('شروع دوباره آموزش Markdown')
       .setDesc('فقط پیشرفت این دوره از ابتدا شروع می‌شود؛ یادداشت‌های ساخته‌شده حذف نمی‌شوند.')
