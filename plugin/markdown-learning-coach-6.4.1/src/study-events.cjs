@@ -22,7 +22,10 @@ function post(path, body, token, signal) {
       });
       res.on('end', () => {
         try {
-          if (res.statusCode !== 200) throw new Error('receipt unavailable');
+          if (res.statusCode < 200 || res.statusCode >= 300) {
+            const operation=path === '/register' ? 'registration' : 'activity_upload';
+            throw new Error(operation + '_http_' + (res.statusCode || 0));
+          }
           resolve(JSON.parse(text));
         } catch (e) { reject(e); }
       });
@@ -58,28 +61,21 @@ class Study {
     this.run = 0;
     this.ticks = 0;
   }
-  get choice() { return this.storage.getItem(this.prefix + 'choice'); }
   get pending() { return this.state ? this.state.next - this.state.first : 0; }
   key(index) { return this.prefix + 'batch.' + (index % capacity); }
   save(state) {
     this.storage.setItem(this.prefix + 'state', JSON.stringify(state));
     this.state = state;
   }
-  choose(yes, app) {
-    this.stop(false);
-    // Drop the previous grant first, even if a full quota prevents new writes.
-    this.storage.removeItem(this.prefix + 'choice');
-    this.storage.removeItem(this.prefix + 'state');
-    for (let i=0; i<capacity; i++) this.storage.removeItem(this.key(i));
-    this.state = null;
-    this.error = '';
-    if (yes) this.save({id:randomId(), install:randomId(), consented:Math.floor(Date.now()/1000), first:0, next:0});
-    this.storage.setItem(this.prefix + 'choice', yes ? 'yes' : 'no');
-    if (yes) this.start(app);
-  }
   start(app) {
-    if (this.active || this.choice !== 'yes') return;
-    const s = JSON.parse(this.storage.getItem(this.prefix + 'state'));
+    if (this.active) return;
+    const saved = this.storage.getItem(this.prefix + 'state');
+    if (saved === null) {
+      this.save({id:randomId(), install:randomId(), consented:Math.floor(Date.now()/1000), first:0, next:0});
+    } else {
+      this.state = JSON.parse(saved);
+    }
+    const s = this.state;
     if (!s || ![s.id,s.install].every(x => typeof x === 'string' && /^[a-f0-9]{32}$/.test(x)) ||
         !Number.isSafeInteger(s.consented) || s.consented <= 0 ||
         ![s.first,s.next].every(n => Number.isSafeInteger(n) && n >= 0) || s.next < s.first ||
@@ -167,8 +163,9 @@ class Study {
         this.storage.removeItem(this.key(i));
       }
       if (this.error === 'network') this.error = '';
-    } catch {
+    } catch (error) {
       if (run === this.run) {
+        console.error('[Learning Coach Study] Activity upload failed; queued events will retry.', error);
         if (!this.error) this.error = 'network';
         this.retryAt = Date.now()+60000;
       }

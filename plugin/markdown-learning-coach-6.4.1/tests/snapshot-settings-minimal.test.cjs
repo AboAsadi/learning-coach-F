@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-function makeManager() {
+function makeManager(snapshotIdentity={settings:{}}) {
   const commands=[];
   const notices=[];
   const statusBar={text:null,title:null,
@@ -37,6 +37,7 @@ function makeManager() {
   vm.runInNewContext(source+'\n;this.VaultSnapshotManager=VaultSnapshotManager;',context);
   const plugin={
     app:{},manifest:{id:'markdown-learning-coach-v5',version:'6.4.2-beta.6'},
+    snapshotIdentity,
     addStatusBarItem:()=>statusBar,
     addCommand:command=>{commands.push(command);},
   };
@@ -44,6 +45,14 @@ function makeManager() {
   manager.register();
   return {manager,commands,notices,statusBar};
 }
+
+test('status command reads the lightweight snapshot identity',()=>{
+  const identity={settings:{uploadToken:'t'.repeat(64),uploadClientId:'client-'+'a'.repeat(32)}};
+  const {commands,notices}=makeManager(identity);
+  commands.find(x=>x.id==='team-autobackup-status').callback();
+  assert.ok(notices[0].includes('Telemetry: ثبت‌شده'));
+  assert.ok(notices[0].includes(identity.settings.uploadClientId));
+});
 
 test('no Vault/Recovery/auto-backup settings panels are rendered',()=>{
   const {manager,commands}=makeManager();

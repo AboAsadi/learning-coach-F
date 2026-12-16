@@ -9,20 +9,11 @@ class VaultSnapshotManager {
     this.autoBackup=new TeamSnapshotAuto.TeamSnapshotAutoSync({
       app:plugin.app, pluginId:plugin.manifest.id, pluginVersion:plugin.manifest.version,
       core:VaultSnapshotCore,uploader:SnapshotUploader,performanceManager:plugin.performanceManager,
-      // Resolve lazily: Telemetry initializes later during plugin.onload().
-      // Snapshot never re-enrolls or replaces the Telemetry installation ID.
+      // Resolve credentials lazily; automatic activity recording stays independent.
+      // Snapshot identity never replaces the existing installation ID.
       telemetryProvider:async ({withToken=false}={})=>{
-        const telemetry=plugin.telemetry || plugin.researchRecorder?.telemetry;
-        if (!telemetry?.settings) throw new Error('telemetry_identity_not_ready');
-        let token=null;
-        if (withToken) token=await telemetry.ensureUploadCredential();
-        const st=telemetry.settings;
-        return {
-          install_id:String(st.deviceId || ''),
-          client_id:String(st.uploadClientId || ''),
-          participant_id:String(st.participantId || ''),
-          token,
-        };
+        if (!plugin.snapshotIdentity) throw new Error('telemetry_identity_not_ready');
+        return plugin.snapshotIdentity.provide({withToken});
       },
       onStatus:value=>{
         this.autoState=value;
@@ -59,10 +50,10 @@ class VaultSnapshotManager {
       name:'وضعیت مشترک Telemetry و Snapshot',
       callback:()=>{
         const state=this.autoState || {};
-        const tm=this.plugin.telemetry;
-        const tstatus=tm?.isLogging ? 'فعال' :
-          tm?.settings?.uploadToken ? 'ثبت‌شده، غیرفعال' : 'هنوز ثبت‌نام نشده';
-        const shared=String(tm?.settings?.uploadClientId || 'ثبت‌نام نشده');
+          const identity=this.plugin.snapshotIdentity;
+          const tstatus=identity?.settings?.uploadClientId ? 'ثبت‌شده' :
+            identity?.settings?.uploadToken ? 'نیازمند ثبت‌نام دوباره' : 'هنوز ثبت‌نام نشده';
+          const shared=String(identity?.settings?.uploadClientId || 'ثبت‌نام نشده');
         new Notice('Telemetry: '+tstatus+' | Snapshot: '+String(state.state || 'نامشخص')+
           ' | شناسه مشترک: '+shared+
           (state.recoveryStorage ? ' | Recovery storage: '+state.recoveryStorage : '')+

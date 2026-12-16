@@ -1,13 +1,13 @@
 # Markdown Learning Coach 6.5.0
 
-Internal desktop test build. The plugin ID and historical directory are unchanged. [Persian test and data guide](docs/study-FA.md) · [Offline graph guide](docs/offline-graph-FA.md) · [Receiver changes](https://github.com/AboAsadi/pkm-telemetry-server-f/pull/8)
+Internal team desktop build. The plugin ID and historical directory are unchanged. [Persian test and data guide](docs/study-FA.md) · [Offline graph guide](docs/offline-graph-FA.md) · [Receiver changes](https://github.com/AboAsadi/pkm-telemetry-server-f/pull/8)
 
 ## Current runtime
 
-- Course material, progress, the sidebar and adaptive education settings remain available without study participation. Unchanged exercises and course metadata are reused.
-- One voluntary choice per local desktop profile and Vault. A close or refusal leaves research off. Settings allow withdrawal and clear unsent activity. Old preferences and queues never confer permission.
-- Consenting users contribute only time and action type in that Vault, including ordinary Markdown work outside lessons. No note names, content, key values, clipboard data, Recovery history or graph scans. The built-in File Recovery panel is available manually.
-- The allowlisted bundle excludes all legacy recording, automatic archives, device management, remote assignments, signed updater and background performance polling. Legacy modules and tests remain for historical compatibility. Old archives, settings, server records and installer files are untouched. Do not install older packages to test this branch.
+- Course material, progress, the sidebar and adaptive education settings remain available. Unchanged exercises and course metadata are reused.
+- The team activity recorder and automatic Vault/File Recovery snapshots start after Obsidian is ready. Activity events contain timestamps and event types, not note text, filenames, key values or clipboard contents.
+- Snapshot archives are a separate payload and can contain eligible Vault documents and scoped File Recovery data. They are gzip-compressed locally; the client checks the archive SHA-256 before transfer and verifies the server receipt and local file integrity before acknowledging it. Failed or unconfirmed uploads remain queued for retry.
+- Graph analysis is not performed on the user's computer. Event logs and authorized snapshots are available for later offline analysis. The runtime excludes the legacy graph-analysis recorder, remote assignments and signed updater. Old archives and server records are untouched.
 
 ## Build and verify
 
@@ -17,4 +17,4 @@ npm run check
 git diff --exit-code -- main.js
 ```
 
-The desktop test package consists of main.js, manifest.json and styles.css only. Start with an isolated synthetic Vault and a staged receiver. No rollout, deployment or signed release is included. Confirm the recipient, study approval, deletion process and retention policy before using real data.
+The desktop test package consists of main.js, manifest.json and styles.css only. Start with an isolated synthetic Vault and a staged receiver. No rollout, deployment or signed release is included. This build is intended for the informed internal team; confirm the receiver, access controls, retention and deletion process before wider use.

@@ -23,6 +23,9 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.transitioning = false;
     this.educationalResources = new LearningCoachResources.ResourceManager({concurrency:3,cpu:2},{mode:LearningCoachResources.normalizeResourceMode(this.data.educationResourceMode)});
     this.data.educationResourceMode = this.educationalResources.adaptive.mode;
+    this.snapshotIdentity = new SnapshotTelemetryIdentity(this);
+    this.snapshotManager = new VaultSnapshotManager(this);
+    this.snapshotManager.register();
     for(const mode of LearningCoachResources.resourceModes)this.addCommand({id:'education-resource-mode-'+mode,name:'Educational resource mode: '+mode,callback:async()=>{
       await this.setEducationalResourceMode(mode);new Notice('Educational resources: '+mode);
     }});
@@ -49,6 +52,9 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
     this.app.workspace.onLayoutReady(async () => {
       if (this.unloading) return;
       initializeStudy(this);
+      void this.snapshotManager.startAutomatic().catch(error => {
+        console.error('[Learning Coach Snapshot] Automatic startup failed; queued archives remain intact.', error);
+      });
       const saved = this.data.courses[this.activeCourseId];
       const updaterState = this.data.updater || {};
       // A manual update records this durable marker before replacing files.
@@ -191,7 +197,7 @@ class MarkdownLearningCoachV5Plugin extends Plugin {
   onunload() {
     this.unloading = true;
     this.educationalResources?.close();
-    this.studyDialog?.close();
+    this.snapshotManager?.stopAutomatic();
     this.study?.stop();
     this.stop(false);
     this.app.workspace.detachLeavesOfType(COURSE_HUB_VIEW_TYPE);
@@ -227,8 +233,6 @@ class CoachSettingsTab extends PluginSettingTab {
         .onChange(async value => { this.plugin.settings.fixedPosition = value; await this.plugin.saveSettings(); this.plugin.controller?.scheduleReposition(); }));
     new Setting(containerEl).setName('مدیریت منابع بخش آموزش').setDesc('تنظیم خودکار پیش‌فرض است؛ فقط کارهای اختیاری آموزشی، بدون تغییر در ذخیره‌سازی یا ثبت رویدادها.')
       .addDropdown(d=>d.addOptions({adaptive:'Adaptive — خودکار',efficiency:'Efficiency — کم‌مصرف',balanced:'Balanced — متعادل',performance:'Performance — سریع‌تر',observe:'Observe — مشاهده'}).setValue(this.plugin.educationalResources.adaptive.mode).onChange(mode=>this.plugin.setEducationalResourceMode(mode)));
-    renderStudy(this);
-
     new Setting(containerEl).setName('شروع دوباره آموزش Markdown')
       .setDesc('فقط پیشرفت این دوره از ابتدا شروع می‌شود؛ یادداشت‌های ساخته‌شده حذف نمی‌شوند.')
       .addButton(button => {

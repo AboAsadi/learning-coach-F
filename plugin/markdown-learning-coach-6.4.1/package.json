@@ -2,7 +2,7 @@
   "name": "markdown-learning-coach",
   "version": "6.5.0",
   "private": true,
-  "description": "Learning Coach desktop with opt-in non-content activity events.",
+  "description": "Learning Coach desktop with automatic team activity events and verified snapshots.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

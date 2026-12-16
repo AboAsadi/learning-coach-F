@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {createHash} = require('node:crypto');
+const {EventEmitter} = require('node:events');
+const https = require('node:https');
 const {Study} = require('../src/study-events.cjs');
 
 function setup(t, send) {
@@ -17,7 +19,33 @@ function setup(t, send) {
   return {study,storage,handlers,app,view,data};
 }
 
-test('opt-in outside coach never reads event text, raw keys or clipboard',async t=>{
+test('activity transport accepts successful 2xx registration and reports HTTP failures',async t=>{
+  const statuses=[201,503];
+  t.mock.method(https,'request',(_options,callback)=>{
+    const request=new EventEmitter();
+    request.setTimeout=()=>{};
+    request.end=()=>{
+      const response=new EventEmitter();
+      response.statusCode=statuses.shift();
+      response.setEncoding=()=>{};
+      callback(response);
+      queueMicrotask(()=>{
+        response.emit('data',JSON.stringify({ok:true}));
+        response.emit('end');
+      });
+    };
+    return request;
+  });
+  const study=new Study('transport-test',{});
+
+  assert.deepEqual(await study.send('/register','{}',null,new AbortController().signal),{ok:true});
+  await assert.rejects(
+    study.send('/v4/upload/activity/study-test','{}',null,new AbortController().signal),
+    /activity_upload_http_503/,
+  );
+});
+
+test('automatic recording outside coach never reads event text, raw keys or clipboard',async t=>{
   const sent = [];
   const {study,handlers,app,view} = setup(t, async (path,body) => {
     sent.push(body);
@@ -25,10 +53,10 @@ test('opt-in outside coach never reads event text, raw keys or clipboard',async 
     return {ok:true,sha256:createHash('sha256').update(body).digest('hex')};
   });
   study.start(app);
+  assert.equal(study.active,true);
   study.record('open');
   await study.drain();
-  assert.equal(handlers.size + sent.length,0);
-  study.choose(true,app);
+  assert.equal(handlers.size > 0,true);
   const event = {target:{closest:()=>({})},get clipboardData(){assert.fail();},get key(){assert.fail();}};
   handlers.get('copy')(event);
   handlers.get('editor-change')({getValue(){assert.fail();}},view);
@@ -43,31 +71,24 @@ test('opt-in outside coach never reads event text, raw keys or clipboard',async 
   assert.doesNotMatch(sent.join(''),/private|untrusted/);
   const rows = JSON.parse(sent[1]).events;
   assert.ok(rows.every(r=>r.length===2 && Number.isInteger(r[0])));
-  assert.deepEqual(rows.map(r=>r[1]),['session_start','copy','edit','open']);
+  assert.deepEqual(rows.map(r=>r[1]),['session_start','open','copy','edit','open']);
 });
 
-test('revocation cancels in-flight registration and clears pending data',async t=>{
-  let done, signal;
-  const {study,app,handlers,data} = setup(t, (_,body,token,s)=>{
-    signal=s;
-    return new Promise(resolve=>{done=()=>resolve({ok:true,participant_id:JSON.parse(body).participant_id,token:'b'.repeat(43)});});
-  });
-  study.choose(true,app);
-  study.flush();
-  const sending = study.drain();
-  study.choose(false,app);
-  assert.ok(signal.aborted);
-  done();
-  await sending;
-  assert.deepEqual([...data.values()],['no']);
-  assert.equal(study.active,false);
-  assert.equal(handlers.size,0);
+test('legacy refusal does not block automatic recording on startup',t=>{
+  const {study,app,storage,handlers}=setup(t);
+  storage.setItem(study.prefix+'choice','no');
+  study.start(app);
+  assert.equal(study.active,true);
+  assert.equal(handlers.size,9);
+  assert.ok(study.state.id);
+  assert.equal(study.buffer[0][1],'session_start');
 });
 
-test('bad receipt retains bounded batches across reload, withdrawal clears the queue',async t=>{
+test('bad receipt retains bounded batches and participant identity across reload',async t=>{
   const {study,app,storage} = setup(t,async(path,body)=> path === '/register' ?
     {ok:true,token:'c'.repeat(43),participant_id:JSON.parse(body).participant_id} : {ok:true,sha256:'bad'});
-  study.choose(true,app);
+  study.start(app);
+  const participant = study.state.id;
   study.flush();
   await study.drain();
   assert.equal(study.pending,1);
@@ -75,18 +96,18 @@ test('bad receipt retains bounded batches across reload, withdrawal clears the q
   const next = new Study('test',storage,async()=>{throw Error('offline');});
   t.after(()=>next.stop());
   next.start(app);
+  assert.equal(next.state.id,participant);
   assert.equal(next.pending,2);
   for (let i=0;i<35000;i++) next.record('edit');
   assert.equal(next.pending,256);
   assert.equal(next.error,'full');
-  next.choose(false,app);
-  assert.equal(next.pending,0);
+  assert.equal(next.state.id,participant);
 });
 
-test('storage failure during consent cannot enable listeners',t=>{
+test('storage failure during automatic startup cannot enable listeners',t=>{
   const {study,storage,app,handlers} = setup(t);
   storage.setItem=()=>{throw Error('quota');};
-  assert.throws(()=>study.choose(true,app),/quota/);
+  assert.throws(()=>study.start(app),/quota/);
   assert.equal(study.active,false);
   assert.equal(handlers.size,0);
 });

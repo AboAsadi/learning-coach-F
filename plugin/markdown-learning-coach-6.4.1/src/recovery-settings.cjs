@@ -1,6 +1,6 @@
 'use strict';
 // Unofficial File Recovery internals. Never guess units or write unknown fields.
-// A persisted opt-in in Learning Coach is required before calling tryApply.
+// Automatic Snapshot capture does not call this settings-mutation helper.
 const TARGET = Object.freeze({ snapshot_interval_minutes: 1, history_length_days: 30 });
 const CANDIDATE_FIELDS = Object.freeze([
   ['snapshotInterval', 'historyLength'],
