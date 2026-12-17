@@ -276,25 +276,6 @@ function exactSerializableMetadata(record) {
   return decoded;
 }
 
-function graphSnapshotRecords(app) {
-  const cache = app?.metadataCache;
-  const resolved = cache?.resolvedLinks;
-  const unresolved = cache?.unresolvedLinks;
-  const records = [];
-  for (const [kind, graph] of [['resolved', resolved], ['unresolved', unresolved]]) {
-    if (!graph || typeof graph !== 'object') continue;
-    for (const [source, targets] of Object.entries(graph)) {
-      if (!safePath(source) || !isObsidianNativePath(source) || !targets || typeof targets !== 'object') continue;
-      for (const [target, count] of Object.entries(targets)) {
-        if (!Number.isFinite(count) || count <= 0) continue;
-        records.push({ kind, source, target, count });
-      }
-    }
-  }
-  records.sort((a, b) => [a.kind,a.source,a.target].join('\0').localeCompare([b.kind,b.source,b.target].join('\0')));
-  return records;
-}
-
 function makeExportLines(app, mode, config, summary) {
   const started = new Date().toISOString();
   const runningHash = crypto.createHash('sha256');
@@ -332,10 +313,6 @@ function makeExportLines(app, mode, config, summary) {
       const currentPaths = stableFileList(app.vault).files.map(f => f.path);
       if (currentPaths.join('\0') !== config.vault.files.map(f=>f.path).join('\0'))
         throw new Error('vault_files_changed_during_capture');
-      for (const edge of graphSnapshotRecords(app)) {
-        count.graph_edges++;
-        yield serialize({ type: 'graph_edge', ...edge, source_tag: 'obsidian_metadata_cache' });
-      }
     }
     if (config.recovery) {
       if (mode !== 'recovery-all' && mode !== 'recovery-incremental' && config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
@@ -557,5 +534,5 @@ async function withRecoveryReceiptStore(appId,directory,filename,clientId,work){
 module.exports = {
   withRecoveryReceiptStore, SCHEMA, LIMITS, safePath, isObsidianNativePath, recoveryRelativePath, stableFileList, stableFolders,
   inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, diagnoseRecoveryPaths, selectAllRecoveryRows, perVaultRecoveryDatabaseConfirmed,
-  readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics, RecoveryIncremental,
+  readStableVaultFile, captureLocal, RecoveryForensics, RecoveryIncremental,
 };

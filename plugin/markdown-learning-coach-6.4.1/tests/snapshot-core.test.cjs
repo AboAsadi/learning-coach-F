@@ -114,19 +114,23 @@ test('recovery non-serializable and invalid records are not silently dropped', a
     assert.deepEqual(await fs.readdir(dir),[]);
   } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
-test('Vault archives contain native Obsidian text and canvas, excluding PDF bytes, with valid hashes', async () => {
+test('Vault archives preserve native file bytes without scanning the link graph', async () => {
   const dir=await tempDir();
   try {
     const app=appWith();
+    Object.defineProperty(app, 'metadataCache', {
+      get() { throw new Error('Vault export must not read the link cache'); },
+    });
     const result=await S.captureLocal(app,'both',{directory:dir});
     assert.equal(result.counts.files,3);
     assert.equal(result.counts.folders,4);
     assert.equal(result.counts.recovery_snapshots,3);
-    assert.equal(result.counts.graph_edges,1);
+    assert.equal(result.counts.graph_edges,0);
     assert.equal(result.excluded_recovery_records,1);
     const rows=await unpack(result.file);
     assert.equal(rows[0].type,'header');
     assert.equal(rows.at(-1).type,'footer');
+    assert.equal(rows.some(x=>x.type==='graph_edge'),false);
     const md=rows.find(x=>x.type==='file'&&x.path.endsWith('شیمی.md'));
     assert.equal(Buffer.from(md.base64,'base64').toString('utf8'),'سلام\r\n# اتم\n');
     assert.equal(md.sha256,sha(Buffer.from(md.base64,'base64')));

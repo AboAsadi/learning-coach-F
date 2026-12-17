@@ -5371,7 +5371,6 @@ const DEFAULT_SETTINGS = {
   // Checkpoints
   captureFullContentInCheckpoints: true,
   activeFileCheckpointSeconds: 300,
-  graphCheckpointSeconds: 900,
 
   // Live semantic aggregation
   editBurstGapMs: 800,
@@ -5629,11 +5628,9 @@ class TelemetrySubsystem {
     this.heartbeatTimer = null;
     this.idleTimer = null;
     this.activeCheckpointTimer = null;
-    this.graphCheckpointTimer = null;
     this.liveUploadTimer = null;
     this.settingsSaveTimer = null;
     this.checkpointTimers = new Map();
-    this.graphDebounceTimer = null;
 
     this.leafIds = new WeakMap();
     this.nextLeafId = 1;
@@ -5641,7 +5638,6 @@ class TelemetrySubsystem {
     this.dirtyFiles = new Set();
     this.baselineFiles = new Set();
     this.lastEditorChangeAt = new Map();
-    this.lastGraphCaptureAt = 0;
     this.lastInteractionT = 0;
     this.idleStartT = null;
     this.windowFocused = document.hasFocus();
@@ -5673,8 +5669,6 @@ class TelemetrySubsystem {
       files_deleted: 0,
       files_renamed_or_moved: 0,
     };
-    this.graphStartStats = null;
-    this.graphEndStats = null;
 
     this.registerCodeMirrorTelemetry();
     this.registerWorkspaceEvents();
@@ -6643,7 +6637,6 @@ class TelemetrySubsystem {
     this.dirtyFiles.clear();
     this.baselineFiles.clear();
     this.lastEditorChangeAt.clear();
-    this.lastGraphCaptureAt = 0;
     this.lastPointerMoveWrittenT = -Infinity;
     this.resetCountsAndMetrics();
     this.isLogging = true;
@@ -6657,7 +6650,6 @@ class TelemetrySubsystem {
     const sourceQ = this.logForensic('logger', 'session_started', 'logger', { reason });
     this.logResearch('session_started', { reason }, {}, sourceQ ? [sourceQ, sourceQ] : null);
     await this.captureWorkspaceCheckpoint('session_start');
-    await this.captureGraphCheckpoint('session_start');
     this.startTimers();
 
     const activeFile = this.app.workspace.getActiveFile();
@@ -6685,8 +6677,6 @@ class TelemetrySubsystem {
       files_deleted: 0,
       files_renamed_or_moved: 0,
     };
-    this.graphStartStats = null;
-    this.graphEndStats = null;
   }
 
   async stopLogging(reason = 'manual_stop') {
@@ -6709,7 +6699,6 @@ class TelemetrySubsystem {
       // No repeated full-document snapshot on normal session end: initial baseline +
       // ordered editor patches are enough; server derives interval/final checkpoints.
       if (activeFile && !this.baselineFiles.has(activeFile.path)) await this.captureFileCheckpoint(activeFile, 'session_end_baseline');
-      await this.captureGraphCheckpoint('session_end');
 
       const sourceQ = this.logForensic('logger', 'session_ended', 'logger', { reason });
       this.logResearch('session_ended', { reason }, {}, sourceQ ? [sourceQ, sourceQ] : null);
@@ -6775,10 +6764,6 @@ class TelemetrySubsystem {
       // Full periodic snapshots are derived from baseline and change log on the server.
     }, Math.max(30, this.settings.activeFileCheckpointSeconds) * 1000);
 
-    this.graphCheckpointTimer = window.setInterval(() => {
-      void this.captureGraphCheckpoint('periodic');
-    }, Math.max(60, this.settings.graphCheckpointSeconds) * 1000);
-
     this.liveUploadTimer = window.setInterval(() => {
       const state = this.liveUploadState;
       if (state?.pending.length) this.queueLiveForensicChunk(state, 'interval');
@@ -6786,19 +6771,16 @@ class TelemetrySubsystem {
   }
 
   stopTimers() {
-    for (const timer of [this.heartbeatTimer, this.idleTimer, this.activeCheckpointTimer, this.graphCheckpointTimer, this.liveUploadTimer]) {
+    for (const timer of [this.heartbeatTimer, this.idleTimer, this.activeCheckpointTimer, this.liveUploadTimer]) {
       if (timer) window.clearInterval(timer);
     }
     this.heartbeatTimer = null;
     this.idleTimer = null;
     this.activeCheckpointTimer = null;
-    this.graphCheckpointTimer = null;
     this.liveUploadTimer = null;
 
     for (const timer of this.checkpointTimers.values()) window.clearTimeout(timer);
     this.checkpointTimers.clear();
-    window.clearTimeout(this.graphDebounceTimer);
-    this.graphDebounceTimer = null;
 
     for (const burst of this.editBursts.values()) window.clearTimeout(burst.timer);
     if (this.scrollEpisode?.timer) window.clearTimeout(this.scrollEpisode.timer);
@@ -6867,12 +6849,11 @@ class TelemetrySubsystem {
 
     this.addCommand({
       id: 'capture-learning-telemetry-checkpoints',
-      name: 'ثبت آموزش: گرفتن Checkpoint از Note و Graph',
+      name: 'ثبت آموزش: گرفتن Checkpoint از یادداشت',
       callback: async () => {
         const file = this.app.workspace.getActiveFile();
         if (file) await this.captureFileCheckpoint(file, 'manual_command');
-        await this.captureGraphCheckpoint('manual_command');
-        new Notice('Checkpointهای آموزش ثبت شدند.', 2000);
+        new Notice('Checkpoint یادداشت ثبت شد.', 2000);
       },
     });
 
@@ -7061,14 +7042,12 @@ class TelemetrySubsystem {
       if (previous) {
         this.emitMetadataDiff(file, previous, current, rawQ);
       }
-      this.scheduleGraphCheckpoint('metadata_changed');
     }));
 
     this.registerEvent(this.app.metadataCache.on('deleted', (file, previousCache) => {
       this.metadataState.delete(file.path);
       const payload = this.settings.captureRawMetadata ? { cache: cloneMetadata(previousCache) } : {};
       this.logForensic('metadata', 'metadata_deleted', 'obsidian_api', payload, this.fileContext(file));
-      this.scheduleGraphCheckpoint('metadata_deleted');
     }));
 
     this.registerEvent(this.app.metadataCache.on('resolve', (file) => {
@@ -7575,58 +7554,6 @@ class TelemetrySubsystem {
     }
   }
 
-  scheduleGraphCheckpoint(reason) {
-    window.clearTimeout(this.graphDebounceTimer);
-    const wait = Math.max(2500, 60000 - (Date.now() - (this.lastGraphCaptureAt || 0)));
-    this.graphDebounceTimer = window.setTimeout(() => {
-      this.graphDebounceTimer = null;
-      void this.captureGraphCheckpoint(reason);
-    }, wait);
-  }
-
-  async captureGraphCheckpoint(reason) {
-    if (!this.isLogging) return;
-    if (!['session_start','session_end','manual_command'].includes(reason) && Date.now() - (this.lastGraphCaptureAt || 0) < 60000) return;
-    this.lastGraphCaptureAt = Date.now();
-    try {
-      const files = this.app.vault.getMarkdownFiles();
-      const nodes = files.map((file) => ({ f: this.getFileId(file), path: file.path, size: file.stat.size, mtime: file.stat.mtime }));
-      const resolved = [];
-      const unresolved = [];
-
-      for (const [sourcePath, targets] of Object.entries(this.app.metadataCache.resolvedLinks ?? {})) {
-        for (const [targetPath, count] of Object.entries(targets ?? {})) {
-          resolved.push({ s: this.getFileId(sourcePath), t: this.getFileId(targetPath), n: count });
-        }
-      }
-      for (const [sourcePath, targets] of Object.entries(this.app.metadataCache.unresolvedLinks ?? {})) {
-        for (const [targetText, count] of Object.entries(targets ?? {})) {
-          unresolved.push({ s: this.getFileId(sourcePath), target: targetText, n: count });
-        }
-      }
-
-      const degree = new Map(nodes.map((node) => [node.f, 0]));
-      for (const edge of resolved) {
-        degree.set(edge.s, (degree.get(edge.s) ?? 0) + edge.n);
-        degree.set(edge.t, (degree.get(edge.t) ?? 0) + edge.n);
-      }
-      const orphans = Array.from(degree.entries()).filter(([, d]) => d === 0).map(([f]) => f);
-      const stats = {
-        nodes: nodes.length,
-        resolved_pairs: resolved.length,
-        resolved_occurrences: resolved.reduce((sum, edge) => sum + Number(edge.n), 0),
-        unresolved_pairs: unresolved.length,
-        unresolved_occurrences: unresolved.reduce((sum, edge) => sum + Number(edge.n), 0),
-        orphans: orphans.length,
-      };
-      if (reason === 'session_start') this.graphStartStats = stats;
-      if (reason === 'session_end') this.graphEndStats = stats;
-      this.logCheckpoint('graph_checkpoint', { reason, stats, nodes, resolved_edges: resolved, unresolved_edges: unresolved, orphan_file_ids: orphans });
-    } catch (error) {
-      this.captureError('graph_checkpoint_failed', error, { reason });
-    }
-  }
-
   async captureWorkspaceCheckpoint(reason) {
     if (!this.isLogging) return;
     try {
@@ -7705,6 +7632,7 @@ class TelemetrySubsystem {
   async writeSessionManifest(status, reason) {
     const data = {
       schema_version: SCHEMA_VERSION,
+      graph_capture: 'link_observations',
       status,
       participant_id: this.settings.participantId,
       session_id: this.sessionId,
@@ -7759,15 +7687,9 @@ class TelemetrySubsystem {
         unique_notes_opened: this.metrics.unique_notes_opened.size,
         active_ratio: duration > 0 ? this.metrics.active_ms / duration : null,
       },
-      graph_start: this.graphStartStats,
-      graph_end: this.graphEndStats,
-      graph_change: this.graphStartStats && this.graphEndStats ? {
-        nodes: this.graphEndStats.nodes - this.graphStartStats.nodes,
-        resolved_pairs: this.graphEndStats.resolved_pairs - this.graphStartStats.resolved_pairs,
-        resolved_occurrences: this.graphEndStats.resolved_occurrences - this.graphStartStats.resolved_occurrences,
-        unresolved_pairs: this.graphEndStats.unresolved_pairs - this.graphStartStats.unresolved_pairs,
-        orphans: this.graphEndStats.orphans - this.graphStartStats.orphans,
-      } : null,
+      graph_start: null,
+      graph_end: null,
+      graph_change: null,
       file_dictionary: this.fileDictionary(),
     };
     await this.app.vault.adapter.write(this.summaryPath(), safeStringify(summary, true));
@@ -7814,10 +7736,10 @@ class TelemetrySubsystem {
       'forensic-raw-<id>.jsonl(.gz)  Compact raw events for reconstruction',
       'research-events-<id>.jsonl    Live semantic PKM events',
       'research-episodes-<id>.jsonl  Aggregated note visits, edit bursts, scrolling, restructuring, idle',
-      'checkpoints-<id>.jsonl        File baselines/recovery snapshots, graph and workspace checkpoints',
+      'checkpoints-<id>.jsonl        File baselines/recovery snapshots and workspace checkpoints',
       'wal-<id>.json                Atomic recovery journal (transient)',
       'recorder-health.json         Latest known local recording health (best effort)',
-      'summary-<id>.json             Final session metrics and graph change',
+      'summary-<id>.json             Final session metrics',
       'errors-<id>.jsonl             Logger errors and dropped records',
       'upload-status-<id>.json        Local upload state; never contains the API token',
       '',
@@ -13250,25 +13172,6 @@ function exactSerializableMetadata(record) {
   return decoded;
 }
 
-function graphSnapshotRecords(app) {
-  const cache = app?.metadataCache;
-  const resolved = cache?.resolvedLinks;
-  const unresolved = cache?.unresolvedLinks;
-  const records = [];
-  for (const [kind, graph] of [['resolved', resolved], ['unresolved', unresolved]]) {
-    if (!graph || typeof graph !== 'object') continue;
-    for (const [source, targets] of Object.entries(graph)) {
-      if (!safePath(source) || !isObsidianNativePath(source) || !targets || typeof targets !== 'object') continue;
-      for (const [target, count] of Object.entries(targets)) {
-        if (!Number.isFinite(count) || count <= 0) continue;
-        records.push({ kind, source, target, count });
-      }
-    }
-  }
-  records.sort((a, b) => [a.kind,a.source,a.target].join('\0').localeCompare([b.kind,b.source,b.target].join('\0')));
-  return records;
-}
-
 function makeExportLines(app, mode, config, summary) {
   const started = new Date().toISOString();
   const runningHash = crypto.createHash('sha256');
@@ -13306,10 +13209,6 @@ function makeExportLines(app, mode, config, summary) {
       const currentPaths = stableFileList(app.vault).files.map(f => f.path);
       if (currentPaths.join('\0') !== config.vault.files.map(f=>f.path).join('\0'))
         throw new Error('vault_files_changed_during_capture');
-      for (const edge of graphSnapshotRecords(app)) {
-        count.graph_edges++;
-        yield serialize({ type: 'graph_edge', ...edge, source_tag: 'obsidian_metadata_cache' });
-      }
     }
     if (config.recovery) {
       if (mode !== 'recovery-all' && mode !== 'recovery-incremental' && config.recovery.stats.unsupported) throw new Error('unsupported_recovery_records_export_refused');
@@ -13531,7 +13430,7 @@ async function withRecoveryReceiptStore(appId,directory,filename,clientId,work){
 module.exports = {
   withRecoveryReceiptStore, SCHEMA, LIMITS, safePath, isObsidianNativePath, recoveryRelativePath, stableFileList, stableFolders,
   inspectVault, readCoreRecovery, inspectRecoveryRows, inspectRecovery, diagnoseRecoveryPaths, selectAllRecoveryRows, perVaultRecoveryDatabaseConfirmed,
-  readStableVaultFile, graphSnapshotRecords, captureLocal, RecoveryForensics, RecoveryIncremental,
+  readStableVaultFile, captureLocal, RecoveryForensics, RecoveryIncremental,
 };
 
 return module.exports; })();
