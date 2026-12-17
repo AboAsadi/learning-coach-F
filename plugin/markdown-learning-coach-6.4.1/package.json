@@ -1,6 +1,6 @@
 {
   "name": "markdown-learning-coach",
-  "version": "6.4.3",
+  "version": "6.4.4",
   "private": true,
   "description": "Learning Coach desktop: transactional Recovery, Snapshot and Telemetry metadata.",
   "type": "module",

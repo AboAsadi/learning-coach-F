@@ -1,7 +1,7 @@
 {
   "id": "markdown-learning-coach-v5",
   "name": "مرکز آموزش · مربی تعاملی + ثبت پژوهشی",
-  "version": "6.4.3",
+  "version": "6.4.4",
   "minAppVersion": "1.7.2",
   "description": "Learning Coach desktop: SQLite Recovery, Snapshot queue and Telemetry metadata; JSON compatibility.",
   "author": "Learning Tools",
